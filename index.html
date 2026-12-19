@@ -230,6 +230,14 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, monospace; color: var(--ivory); background: var(--hull); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; -webkit-user-select: text; user-select: text; }
 .menu .row { min-height: 60px; }
 .menu .row .ic.go { color: var(--mute); width: 18px; height: 18px; }
+/* Liegt die Seite unter der Statusleiste (Icon wurde noch mit durchscheinender Leiste angelegt, oder iOS schiebt sie
+   trotzdem darunter), zeichnet iOS 26 dort und gut 40 px darunter alles weich. Dann rückt der Kopfinhalt aus dieser Zone
+   heraus; die Fläche darüber bleibt einfarbig, und eine weichgezeichnete Farbfläche fällt nicht auf.
+   Ohne gemeldeten Abstand oben (deckende Statusleiste) ändert sich nichts. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  #top { padding-top: max(8px, calc(env(safe-area-inset-top, 0px) + min(44px, env(safe-area-inset-top, 0px)))); }
+  #toasts { top: calc(max(8px, calc(env(safe-area-inset-top, 0px) + min(44px, env(safe-area-inset-top, 0px)))) + 2px); }
+}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 </style>
@@ -350,7 +358,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   'use strict';
   const D = {};
 
-  D.VERSION = '1.0.1';
+  D.VERSION = '1.0.2';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
