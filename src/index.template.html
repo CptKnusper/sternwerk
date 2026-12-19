@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Sternwerk</title>
+<meta name="claude:search" content="Sternwerk ist ein Weltraum-Aufbauspiel für das Handy, angelehnt an klassische Browser-Strategiespiele wie OGame. Man fördert Erz, Silikat und Helium-3, baut Gebäude, forscht, baut Schiffe und Verteidigung, plündert Piratennester, gründet Kolonien und schickt Expeditionen los. Dunkle petrolblaue Oberfläche mit gelben Schaltflächen und fünf Reitern am unteren Rand. Einzelspieler, Echtzeit mit Offline-Fortschritt, Space-Strategie, Idle-Game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15323E">
+<meta name="format-detection" content="telephone=no">
+<!--PWA_HEAD-->
+<style>
+/*FONTS*/
+/*CSS*/
+</style>
+</head>
+<body>
+<!--SPRITE-->
+<div id="app">
+  <header id="top">
+    <div class="top-row">
+      <button class="planet-btn grow" data-a="planets" aria-label="Planet wechseln">
+        <span id="plDisc" class="pd sm t-fels"></span>
+        <span class="nm" id="plName">Sternwerk</span>
+        <span class="co" id="plCo"></span>
+        <svg class="ic" aria-hidden="true"><use href="#i-chevd"/></svg>
+      </button>
+      <button class="top-btn rel" data-a="go" data-v="haendler" aria-label="Relikte, zum Händler">
+        <svg class="ic" aria-hidden="true"><use href="#i-relikte"/></svg><span id="relN">0</span>
+      </button>
+      <button class="top-btn" data-a="go" data-v="nachrichten" aria-label="Nachrichten">
+        <svg class="ic" aria-hidden="true"><use href="#i-funk"/></svg><span class="dot" id="funkN" hidden>0</span>
+      </button>
+    </div>
+    <div class="gauges">
+      <div class="gauge g-erz" id="g-erz"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-erz"/></svg>Erz</span><span class="v">0</span><i class="bar"><b></b></i></div>
+      <div class="gauge g-sil" id="g-sil"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-sil"/></svg>Silikat</span><span class="v">0</span><i class="bar"><b></b></i></div>
+      <div class="gauge g-he3" id="g-he3"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-he3"/></svg>He-3</span><span class="v">0</span><i class="bar"><b></b></i></div>
+      <div class="gauge g-en" id="g-en"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-en"/></svg>Energie</span><span class="v">0</span><i class="bar"><b></b></i></div>
+    </div>
+    <button class="alarm-bar" id="alarmBar" data-a="tab" data-v="basis" hidden><svg class="ic" aria-hidden="true"><use href="#i-alarm"/></svg><span id="alarmTxt"></span></button>
+  </header>
+  <main id="main"><p class="empty">Sternwerk lädt …</p></main>
+  <nav id="tabs" aria-label="Hauptnavigation"></nav>
+  <div id="sheet-root"></div>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+<script>
+/*JS*/
+</script>
+<script>SWUI.start();</script>
+<!--PWA_SW-->
+</body>
+</html>

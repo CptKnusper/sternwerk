@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1D4352"/>
+      <stop offset="1" stop-color="#0E222B"/>
+    </linearGradient>
+    <radialGradient id="planet" cx="36%" cy="32%" r="78%">
+      <stop offset="0" stop-color="#FAD27A"/>
+      <stop offset="0.55" stop-color="#F2B13A"/>
+      <stop offset="1" stop-color="#9A4A16"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g fill="#F0E9D8">
+    <circle cx="190" cy="210" r="9"/><circle cx="820" cy="170" r="13"/><circle cx="880" cy="760" r="8"/><circle cx="150" cy="800" r="11"/><circle cx="330" cy="120" r="6"/>
+  </g>
+  <g transform="translate(512 528) rotate(-24)">
+    <path d="M -372 0 A 372 112 0 0 1 372 0" fill="none" stroke="#F0E9D8" stroke-width="30" stroke-linecap="round"/>
+  </g>
+  <circle cx="512" cy="528" r="226" fill="url(#planet)"/>
+  <path d="M 512 302 A 226 226 0 0 1 512 754 A 300 300 0 0 0 512 302 Z" fill="#0E222B" opacity="0.28"/>
+  <g transform="translate(512 528) rotate(-24)">
+    <path d="M -372 0 A 372 112 0 0 0 372 0" fill="none" stroke="#F0E9D8" stroke-width="30" stroke-linecap="round"/>
+    <circle cx="-262" cy="80" r="30" fill="#F0E9D8"/>
+  </g>
+</svg>

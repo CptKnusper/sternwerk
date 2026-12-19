@@ -1,0 +1,778 @@
+/* Sternwerk – Welt: Galaxie, KI-Gegner, Flotten, Kampf, Expeditionen, Ereignisse, Händler, Aufträge.
+   Erweitert den Spielkern aus engine.js. Kein DOM. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./engine.js'));
+  else factory(root.SW);
+})(typeof self !== 'undefined' ? self : this, function (E) {
+  'use strict';
+  const D = E.D, K = D.K, I = E._;
+  const rnd = I.rnd, rint = I.rint, pick = I.pick, clamp = I.clamp, weighted = I.weighted, hash = I.hash, mulberry = I.mulberry;
+  const makePlanet = I.makePlanet, addRes = I.addRes, addUnits = I.addUnits, msg = I.msg, log = I.log, stat = I.stat, ok = I.ok, fail = I.fail;
+  const HOUR = I.HOUR, MIN = I.MIN, sum3 = E.sum3;
+
+  const key = (sys, pos) => sys + ':' + pos;
+  const coord = c => '[' + c[0] + ':' + c[1] + ']';
+  const copy = o => Object.assign({}, o);
+  const nonZero = o => { const r = {}; for (const k in o) if (o[k] >= 1) r[k] = Math.floor(o[k]); return r; };
+  const fmt = n => Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  E.fmt = fmt;
+  function lootText(r) {
+    const parts = [];
+    if (r.erz >= 1) parts.push(fmt(r.erz) + ' Erz');
+    if (r.sil >= 1) parts.push(fmt(r.sil) + ' Silikat');
+    if (r.he3 >= 1) parts.push(fmt(r.he3) + ' Helium-3');
+    return parts.length ? parts.join(', ') : 'nichts';
+  }
+  E.lootText = lootText;
+  E.MISSION = { angriff: 'Angreifen', spionage: 'Ausspähen', transport: 'Transport', stationieren: 'Stationieren', kolonie: 'Kolonisieren', bergung: 'Bergen', expedition: 'Expedition', raid: 'Überfall' };
+
+  /* ================= Galaxie ================= */
+  function levelFor(sys, R) {
+    const d = Math.abs(sys - K.homeSys);
+    if (d <= 1) return 1;
+    return clamp(Math.round(1 + 0.62 * d + (R() * 2.4 - 0.8)), 1, 40);
+  }
+  E.hooks.genGalaxy = function (s) {
+    const R = mulberry(s.seed ^ 0x5bd1e995);
+    const used = {}; used[key(K.homeSys, K.homePos)] = 1;
+    const free = sys => { const c = []; for (let p = 1; p <= K.positions; p++) if (!used[key(sys, p)]) c.push(p); return c; };
+    const take = (sys, pos) => { used[key(sys, pos)] = 1; return key(sys, pos); };
+    const factions = Object.keys(D.FACTION).map(id => D.FACTION[id]);
+    for (const fid in D.FACTION) {
+      const F = D.FACTION[fid]; let ni = 0;
+      for (let sys = F.from; sys <= F.to; sys++) {
+        if (sys === F.cap[0]) s.npc[take(sys, F.cap[1])] = { k: fid === 'feste' ? 'feste' : 'reich', f: fid, l: levelFor(sys, R) + 4, n: F.capName, cap: 1, t: s.created };
+        if (fid === 'feste') continue;
+        const n = R() < 0.5 ? 2 : 1;
+        for (let i = 0; i < n; i++) {
+          const c = free(sys); if (!c.length) break;
+          s.npc[take(sys, c[Math.floor(R() * c.length)])] = { k: 'reich', f: fid, l: levelFor(sys, R) + 2, n: F.prefix + ' ' + F.names[ni++ % F.names.length], cap: 0, t: s.created };
+        }
+      }
+    }
+    const usedNames = {};
+    const pname = () => {
+      for (let i = 0; i < 30; i++) {
+        const n = D.PIRATE_A[Math.floor(R() * D.PIRATE_A.length)] + D.PIRATE_B[Math.floor(R() * D.PIRATE_B.length)];
+        if (!usedNames[n]) { usedNames[n] = 1; return n; }
+      }
+      return 'Piratennest';
+    };
+    for (let sys = 1; sys <= K.systems; sys++) {
+      const inEmpire = factions.some(F => sys >= F.from && sys <= F.to);
+      let n = R() < 0.2 ? 0 : R() < 0.6 ? 1 : 2;
+      if (inEmpire) n = Math.min(n, 1);
+      if (Math.abs(sys - K.homeSys) <= 2) n = Math.max(n, 1);   // in der Nachbarschaft gibt es immer ein erstes Ziel
+      if (sys === K.systems) n = 0;
+      for (let i = 0; i < n; i++) {
+        const c = free(sys); if (!c.length) break;
+        s.npc[take(sys, c[Math.floor(R() * c.length)])] = { k: 'pirat', f: null, l: levelFor(sys, R), n: pname(), cap: 0, t: s.created };
+      }
+      if (R() < 0.2 && sys !== K.homeSys && sys !== K.systems) {
+        const c = free(sys);
+        if (c.length) s.npc[take(sys, c[Math.floor(R() * c.length)])] = { k: 'wrack', f: null, l: levelFor(sys, R), n: 'Verlassener Außenposten', cap: 0, t: s.created };
+      }
+      if (R() < 0.3) {
+        const pos = 1 + Math.floor(R() * K.positions), m = Math.pow(1.3, levelFor(sys, R));
+        s.debris[key(sys, pos)] = { erz: Math.round(3000 * m * (0.5 + R())), sil: Math.round(1800 * m * (0.5 + R())) };
+      }
+    }
+    if (!s.debris[key(K.homeSys, 7)]) s.debris[key(K.homeSys, 7)] = { erz: 6000, sil: 3500 };
+  };
+
+  /* ================= KI-Planeten ================= */
+  E.npcLvl = function (s, n, now) {
+    return n.k === 'reich' ? n.l + Math.min(6, Math.floor(Math.max(0, now - s.created) / (36 * HOUR))) : n.l;
+  };
+  const mixFor = (table, lvl) => table.find(x => lvl <= x[0])[1];
+  function allocate(budget, mix, defs, min1) {
+    const o = {}; let any = false;
+    for (const id in mix) { const n = Math.floor(budget * mix[id] / sum3(defs[id].cost)); if (n > 0) { o[id] = n; any = true; } }
+    if (!any && min1) o[Object.keys(mix)[0]] = 1;
+    return o;
+  }
+  E.npcTemplate = function (kind, lvl) {
+    const mult = kind === 'feste' ? 2 : kind === 'reich' ? 1.3 : 1;
+    const B = D.NPC.budget * Math.pow(D.NPC.budgetGrow, lvl) * mult;
+    const share = kind === 'pirat' ? 0.7 : 0.5;
+    const ships = allocate(B * share, mixFor(D.NPC_SHIPS, lvl), D.SHIP, true);
+    const def = allocate(B * (1 - share), mixFor(D.NPC_DEF, lvl), D.DEF, false);
+    if (lvl >= 19) def.kuppel = 1;
+    const rm = Math.pow(D.NPC.resGrow, lvl) * (kind === 'reich' ? 1.6 : kind === 'feste' ? 3 : 1);
+    return { ships: ships, def: def, res: D.NPC.res.map(x => Math.round(x * rm)), tech: Math.floor(lvl / 3), budget: B };
+  };
+  /* Bringt einen KI-Planeten auf den Stand von now: Rohstoffe und Truppen wachsen langsam nach. */
+  function touchNpc(s, n, now) {
+    const lvl = E.npcLvl(s, n, now), tpl = E.npcTemplate(n.k === 'wrack' ? 'pirat' : n.k, lvl);
+    if (n.k === 'wrack') {
+      if (!n.r) n.r = tpl.res.map(x => Math.round(x * 1.5));
+      n.s = {}; n.d = {}; n.t = now;
+      return tpl;
+    }
+    if (!n.r) { n.r = tpl.res.slice(); n.s = copy(tpl.ships); n.d = copy(tpl.def); n.t = now; return tpl; }
+    const dt = Math.max(0, now - n.t) / HOUR;
+    if (dt > 0) {
+      for (let i = 0; i < 3; i++) if (n.r[i] < tpl.res[i]) n.r[i] = Math.min(tpl.res[i], n.r[i] + tpl.res[i] * dt / K.npcResRegenH);
+      for (const pair of [[n.s, tpl.ships], [n.d, tpl.def]]) {
+        const cur = pair[0], full = pair[1];
+        for (const id in full) { const c = cur[id] || 0; if (c < full[id]) cur[id] = Math.min(full[id], c + full[id] * dt / K.npcUnitRegenH); }
+      }
+      n.t = now;
+    }
+    return tpl;
+  }
+  E.touchNpc = touchNpc;
+
+  E.target = function (s, sys, pos, now) {
+    const k = key(sys, pos);
+    if (pos === K.deepPos) return { kind: 'tief', sys: sys, pos: pos, debris: null };
+    const info = E.slotInfo(s, sys, pos), deb = s.debris[k] || null;
+    const p = E.planetAt(s, sys, pos);
+    if (p) return { kind: 'own', sys: sys, pos: pos, planet: p, debris: deb, info: info };
+    const n = s.npc[k];
+    if (n) return { kind: 'npc', sys: sys, pos: pos, npc: n, lvl: E.npcLvl(s, n, now), debris: deb, info: info };
+    return { kind: 'frei', sys: sys, pos: pos, debris: deb, info: info };
+  };
+  E.systemView = function (s, sys, now) {
+    const rows = [];
+    for (let p = 1; p <= K.positions; p++) rows.push(E.target(s, sys, p, now));
+    rows.push(E.target(s, sys, K.deepPos, now));
+    return rows;
+  };
+  E.missionsFor = function (s, from, t) {
+    const m = [];
+    if (t.kind === 'tief') m.push('expedition');
+    if (t.kind === 'npc') { m.push('angriff'); if (t.npc.k !== 'wrack') m.push('spionage'); }
+    if (t.kind === 'own' && t.planet.id !== from.id) m.push('transport', 'stationieren');
+    if (t.kind === 'frei') m.push('kolonie');
+    if (t.debris) m.push('bergung');
+    return m;
+  };
+
+  /* ================= Flotten ================= */
+  E.fleetSlots = s => 1 + (s.tech.computer || 0);
+  E.fleetsOut = s => s.fleets.filter(f => f.own === 'p').length;
+  E.expSlots = s => (s.tech.astro || 0) >= 1 ? 1 + Math.floor(s.tech.astro / 4) : 0;
+  E.expOut = s => s.fleets.filter(f => f.own === 'p' && f.m === 'expedition').length;
+  E.maxPlanets = s => Math.min(K.maxPlanets, 1 + Math.ceil((s.tech.astro || 0) / 2));
+  E.countShips = function (s, id) {
+    let n = 0;
+    for (const p of s.planets) n += p.ships[id] || 0;
+    for (const f of s.fleets) if (f.own === 'p') n += f.ships[id] || 0;
+    return n;
+  };
+  E.fleetStats = function (s, ships) {
+    let speed = Infinity, cargo = 0, fuel = 0, count = 0, value = 0, attack = 0, berg = 0;
+    const sp = 1 + 0.1 * (s.tech.antrieb || 0), cg = 1 + 0.08 * (s.tech.hyper || 0);
+    for (const id in ships) {
+      const n = ships[id]; if (!(n > 0)) continue;
+      const d = D.SHIP[id];
+      speed = Math.min(speed, d.speed * sp); cargo += d.cargo * cg * n; fuel += d.fuel * n; count += n;
+      value += sum3(d.cost) * n; attack += d.a * n;
+      if (id === 'berger') berg += d.cargo * cg * n;
+    }
+    return { speed: count ? speed : 0, cargo: Math.floor(cargo), fuel: fuel, count: count, value: value, attack: attack, bergCargo: Math.floor(berg) };
+  };
+  E.dist = (a, b) => a[0] === b[0] ? 500 + 100 * Math.abs(a[1] - b[1]) : 2000 + 1000 * Math.abs(a[0] - b[0]);
+  E.flightMs = (dist, speed) => Math.round((K.flightBase + K.flightK * Math.sqrt(dist / speed)) * 1000);
+  E.fuelFor = (fuelBase, dist) => Math.ceil(fuelBase * (0.3 + dist / 15000));
+
+  /* Prüft einen Flottenauftrag und rechnet Flugzeit, Verbrauch und Laderaum aus. Verändert nichts. */
+  E.planFleet = function (s, p, o, now) {
+    const ships = {}; let any = false;
+    const res = { ok: true, ships: ships, cargo: { erz: 0, sil: 0, he3: 0 } };
+    const bad = err => { res.ok = false; res.err = err; return res; };
+    for (const id in (o.ships || {})) {
+      const n = Math.floor(Number(o.ships[id]) || 0);
+      if (n > 0) { if (!D.SHIP[id] || n > (p.ships[id] || 0)) return bad('So viele Schiffe stehen hier nicht'); ships[id] = n; any = true; }
+    }
+    const to = o.to;
+    if (!(to && to[0] >= 1 && to[0] <= K.systems && to[1] >= 1 && to[1] <= K.deepPos)) return bad('Das Ziel liegt außerhalb der Karte');
+    const t = E.target(s, to[0], to[1], now), st = E.fleetStats(s, ships), dist = E.dist([p.sys, p.pos], to);
+    res.target = t; res.st = st; res.dist = dist; res.cap = st.cargo;
+    res.dur = any ? E.flightMs(dist, st.speed) : 0; res.fuel = E.fuelFor(st.fuel, dist);
+    if (o.cargo) for (const k of D.RES) res.cargo[k] = Math.max(0, Math.floor(Number(o.cargo[k]) || 0));
+    if (E.missionsFor(s, p, t).indexOf(o.m) < 0) return bad('Dieser Auftrag ist für das Ziel nicht möglich');
+    if (!any) return bad('Wähle mindestens ein Schiff');
+    if (E.fleetsOut(s) >= E.fleetSlots(s)) return bad('Alle Flottenslots belegt. Leitrechner erforschen bringt mehr.');
+    if (o.m === 'spionage') {
+      if (!ships.sonde) return bad('Zum Ausspähen brauchst du Spähsonden');
+      if (Object.keys(ships).length > 1) return bad('Beim Ausspähen fliegen nur Spähsonden');
+    }
+    if (o.m === 'kolonie') {
+      if (!ships.siedler) return bad('Dafür brauchst du ein Siedlerschiff');
+      const under = s.fleets.filter(f => f.own === 'p' && f.m === 'kolonie' && f.st === 'hin').length;
+      if (s.planets.length + under >= E.maxPlanets(s)) return bad('Für eine weitere Kolonie fehlt Astrokartografie');
+    }
+    if (o.m === 'bergung' && !ships.berger) return bad('Dafür brauchst du Bergungsschiffe');
+    if (o.m === 'expedition') {
+      if (!((s.tech.astro || 0) >= 1)) return bad('Benötigt Astrokartografie 1');
+      if (E.expOut(s) >= E.expSlots(s)) return bad('Es ist schon eine Expedition unterwegs');
+    }
+    const c = res.cargo, total = c.erz + c.sil + c.he3;
+    if (total > 0 && ['transport', 'stationieren', 'kolonie'].indexOf(o.m) < 0) return bad('Fracht geht nur bei Transport, Stationieren und Kolonisieren mit');
+    if (total > st.cargo) return bad('Zu viel Fracht für den Laderaum');
+    if (c.erz > p.res.erz || c.sil > p.res.sil) return bad('So viel liegt nicht im Lager');
+    if (res.fuel + c.he3 > p.res.he3) return bad('Zu wenig Helium-3: Der Flug braucht ' + fmt(res.fuel));
+    return res;
+  };
+  E.sendFleet = function (s, p, o) {
+    const now = s.t, r = E.planFleet(s, p, o, now);
+    if (!r.ok) return r;
+    for (const id in r.ships) { p.ships[id] -= r.ships[id]; if (p.ships[id] <= 0) delete p.ships[id]; }
+    p.res.he3 -= r.fuel + r.cargo.he3; p.res.erz -= r.cargo.erz; p.res.sil -= r.cargo.sil;
+    const f = { id: s.nextId++, own: 'p', m: o.m, pid: p.id, from: [p.sys, p.pos], to: [o.to[0], o.to[1]], ships: r.ships, cargo: r.cargo, t0: now, t1: now + r.dur, dur: r.dur, st: 'hin' };
+    s.fleets.push(f);
+    if (o.m === 'expedition') stat(s, 'expeditions');
+    s._dirty = true;
+    return ok({ fleet: f });
+  };
+  E.recall = function (s, id) {
+    const f = s.fleets.find(x => x.id === id && x.own === 'p');
+    if (!f) return fail('Flotte nicht gefunden');
+    if (f.st === 'rueck') return fail('Die Flotte ist schon auf dem Rückweg');
+    f.t3 = f.st === 'hin' ? s.t + (s.t - f.t0) : s.t + f.dur;
+    f.st = 'rueck'; f.recalled = 1; s._dirty = true;
+    return ok();
+  };
+
+  function removeFleet(s, f) { s.fleets = s.fleets.filter(x => x !== f); s._dirty = true; }
+  function back(s, f, T, dur) { f.st = 'rueck'; f.t3 = T + Math.round(dur || f.dur); s._dirty = true; }
+  function cargoSum(f) { return f.cargo.erz + f.cargo.sil + f.cargo.he3; }
+  function trimCargo(s, f) {
+    const cap = E.fleetStats(s, f.ships).cargo, tot = cargoSum(f);
+    if (tot > cap && tot > 0) { const k = cap / tot; for (const r of D.RES) f.cargo[r] = Math.floor(f.cargo[r] * k); }
+  }
+  function takeLoot(s, f, arr, share) {
+    const room = Math.max(0, E.fleetStats(s, f.ships).cargo - cargoSum(f));
+    const want = arr.map(x => Math.floor(x * share)), tot = want[0] + want[1] + want[2];
+    const k = tot > room ? room / Math.max(1, tot) : 1, got = {};
+    D.RES.forEach((r, i) => { const n = Math.floor(want[i] * k); got[r] = n; arr[i] -= n; f.cargo[r] += n; });
+    return got;
+  }
+  function rebuildDef(before, after) {
+    const o = {};
+    for (const id in before) {
+      const lost = before[id] - (after[id] || 0);
+      const back2 = clamp(Math.round(lost * K.defRebuild + (E.rand() - 0.5)), 0, lost);
+      o[id] = (after[id] || 0) + back2;
+    }
+    return o;
+  }
+  function addDebris(s, k, r) {
+    let erz = 0, sil = 0;
+    for (const side of [r.att, r.def.ships]) for (const id in side.before) {
+      const lost = side.before[id] - (side.after[id] || 0);
+      if (lost > 0) { erz += D.SHIP[id].cost[0] * lost * K.debrisShare; sil += D.SHIP[id].cost[1] * lost * K.debrisShare; }
+    }
+    erz = Math.floor(erz); sil = Math.floor(sil);
+    if (erz + sil > 0 && k) { const d = s.debris[k] || (s.debris[k] = { erz: 0, sil: 0 }); d.erz += erz; d.sil += sil; }
+    return { erz: erz, sil: sil };
+  }
+
+  E.hooks.fleetEvent = function (s, f, T) {
+    if (f.own === 'n') return raidArrive(s, f, T);
+    if (f.st === 'hin') return arrive(s, f, T);
+    if (f.st === 'halt') return expedition(s, f, T);
+    return home(s, f, T);
+  };
+  function home(s, f, T) {
+    const p = E.planet(s, f.pid) || s.planets[0], tot = cargoSum(f);
+    addUnits(p.ships, f.ships); addRes(p, f.cargo);
+    log(s, 'flotte', 'Flotte zurück auf ' + p.name + (tot >= 1 ? ' mit ' + fmt(tot) + ' Rohstoffen' : ''));
+    removeFleet(s, f);
+  }
+  function arrive(s, f, T) {
+    const tp = E.planetAt(s, f.to[0], f.to[1]);
+    switch (f.m) {
+      case 'transport':
+        if (tp) { addRes(tp, f.cargo); log(s, 'flotte', 'Transport hat ' + tp.name + ' erreicht'); f.cargo = { erz: 0, sil: 0, he3: 0 }; }
+        return back(s, f, T);
+      case 'stationieren':
+        if (!tp) return back(s, f, T);
+        addRes(tp, f.cargo); addUnits(tp.ships, f.ships);
+        log(s, 'flotte', 'Flotte auf ' + tp.name + ' stationiert');
+        return removeFleet(s, f);
+      case 'kolonie': return colonize(s, f, T);
+      case 'spionage': return spy(s, f, T);
+      case 'bergung': return salvage(s, f, T);
+      case 'angriff': return attack(s, f, T);
+      case 'expedition': f.st = 'halt'; f.t2 = T + K.expeditionHold; s._dirty = true; return;
+    }
+    back(s, f, T);
+  }
+
+  function colonize(s, f, T) {
+    const t = E.target(s, f.to[0], f.to[1], T);
+    if (t.kind !== 'frei' || s.planets.length >= E.maxPlanets(s) || !f.ships.siedler) {
+      msg(s, 'flotte', 'Kolonisierung gescheitert', 'Der Platz ' + coord(f.to) + ' ist nicht mehr frei oder deine Astrokartografie reicht nicht für eine weitere Kolonie. Die Flotte kehrt um.');
+      return back(s, f, T);
+    }
+    const p = makePlanet(s, 'Kolonie ' + s.planets.length, f.to[0], f.to[1], T);
+    p.res = { erz: 500 + f.cargo.erz, sil: 500 + f.cargo.sil, he3: f.cargo.he3 };
+    f.ships.siedler -= 1;
+    addUnits(p.ships, nonZero(f.ships));
+    s.planets.push(p); stat(s, 'colonies');
+    msg(s, 'flotte', 'Kolonie gegründet: ' + p.name,
+      'Auf ' + coord(f.to) + ' steht jetzt deine neue Kolonie: ' + t.info.typeName + ', ' + p.fields + ' Felder' + (p.trait ? ', ' + D.TRAIT[p.trait].name + ' (' + D.TRAIT[p.trait].text + ')' : '') + '. Tippe oben links auf den Planetennamen, um zu wechseln.');
+    removeFleet(s, f);
+  }
+
+  function spy(s, f, T) {
+    const n = s.npc[key(f.to[0], f.to[1])];
+    if (!n || n.k === 'wrack') { log(s, 'flotte', 'Ausspähen ' + coord(f.to) + ': kein Ziel mehr'); return back(s, f, T); }
+    touchNpc(s, n, T);
+    const lvl = E.npcLvl(s, n, T), probes = f.ships.sonde || 0, npcSpio = Math.floor(lvl / 4);
+    const depth = probes + (s.tech.spio || 0) - npcSpio;
+    const rep = { t: T, lvl: lvl, res: n.r.map(Math.floor) };
+    if (depth >= 2) rep.ships = nonZero(n.s);
+    if (depth >= 3) rep.def = nonZero(n.d);
+    n.spy = rep; stat(s, 'spied');
+    const guarded = Object.keys(nonZero(n.s)).length > 0;
+    const lost = guarded && E.rand() < clamp(0.08 * (npcSpio - (s.tech.spio || 0) + 1), 0, 0.6);
+    let body = '';
+    if (lost) body = 'Die Sonden wurden entdeckt und abgeschossen. Der Bericht kam noch durch.';
+    else if (depth < 2) body = 'Zu Flotte und Abwehr liegen keine Daten vor. Schick mehr Sonden oder verbessere die Sensortechnik.';
+    else if (depth < 3) body = 'Die Abwehr blieb verborgen. Schick mehr Sonden oder verbessere die Sensortechnik.';
+    msg(s, 'spio', 'Spähbericht: ' + n.n + ' ' + coord(f.to), body, { kind: 'spy', co: f.to, name: n.n, rep: rep });
+    if (lost) return removeFleet(s, f);
+    back(s, f, T);
+  }
+
+  function salvage(s, f, T) {
+    const k = key(f.to[0], f.to[1]), d = s.debris[k];
+    const room = Math.max(0, E.fleetStats(s, f.ships).bergCargo - cargoSum(f));
+    if (!d || room <= 0) { log(s, 'flotte', 'Bergung ' + coord(f.to) + ': nichts zu holen'); return back(s, f, T); }
+    const tot = d.erz + d.sil, share = Math.min(1, room / Math.max(1, tot));
+    const e = Math.floor(d.erz * share), si = Math.floor(d.sil * share);
+    f.cargo.erz += e; f.cargo.sil += si; d.erz -= e; d.sil -= si;
+    const rest = d.erz + d.sil >= 2;
+    if (!rest) delete s.debris[k];
+    stat(s, 'recycledRuns'); stat(s, 'recycled', e + si);
+    msg(s, 'flotte', 'Trümmerfeld ' + coord(f.to) + ' abgebaut', 'Geborgen: ' + fmt(e) + ' Erz und ' + fmt(si) + ' Silikat.' + (rest ? ' Es ist noch etwas übrig.' : ''));
+    back(s, f, T);
+  }
+
+  function attack(s, f, T) {
+    const k = key(f.to[0], f.to[1]), n = s.npc[k], co = coord(f.to);
+    if (!n) { log(s, 'flotte', 'Angriff ' + co + ': Das Ziel gibt es nicht mehr'); return back(s, f, T); }
+    const tpl = touchNpc(s, n, T), lvl = E.npcLvl(s, n, T);
+    if (n.k === 'wrack') {
+      const got = takeLoot(s, f, n.r, 1), left = n.r[0] + n.r[1] + n.r[2];
+      stat(s, 'looted', got.erz + got.sil + got.he3);
+      msg(s, 'flotte', 'Außenposten geplündert ' + co, 'Niemand zu Hause. Mitgenommen: ' + lootText(got) + '.' + (left >= 3 ? ' Es liegt noch mehr dort. Bring beim nächsten Mal mehr Laderaum mit.' : ''));
+      if (left < 3) delete s.npc[k];
+      return back(s, f, T);
+    }
+    const r = E.battle({ ships: f.ships, tech: s.tech }, { ships: nonZero(n.s), def: nonZero(n.d), tech: { waffen: tpl.tech, schild: tpl.tech, panzer: tpl.tech } });
+    f.ships = nonZero(r.att.after);
+    n.s = copy(r.def.ships.after);
+    n.d = rebuildDef(r.def.def.before, r.def.def.after);
+    n.spy = null;
+    const deb = addDebris(s, k, r);
+    const data = { kind: 'battle', co: f.to, name: n.n, lvl: lvl, r: r, debris: deb };
+    if (r.winner === 'att') {
+      data.loot = takeLoot(s, f, n.r, K.lootShare);
+      n.b = (n.b || 0) + 1;
+      stat(s, 'won'); stat(s, 'looted', data.loot.erz + data.loot.sil + data.loot.he3);
+      s.stats.maxBeaten = Math.max(s.stats.maxBeaten || 0, lvl);
+      if (n.f) { stat(s, 'won_' + n.f); if (n.cap) stat(s, 'cap_' + n.f); }
+      if (lvl >= 4 && E.rand() < 0.1) { s.relikte += 1; data.relikte = 1; }
+    }
+    const head = r.winner === 'att' ? 'Sieg: ' : r.winner === 'def' ? 'Niederlage: ' : 'Unentschieden: ';
+    const body = r.winner === 'att' ? 'Beute: ' + lootText(data.loot) + '.'
+      : r.winner === 'def' ? 'Deine Flotte wurde vollständig zerstört.'
+      : 'Nach sechs Runden stand keine Seite als Sieger fest. Deine Flotte hat sich zurückgezogen.';
+    msg(s, 'kampf', head + n.n + ' ' + co, body, data);
+    if (n.f) retaliate(s, n, f, T, lvl);
+    if (n.cap && n.f === 'feste' && r.winner === 'att' && !s.won) {
+      s.won = true;
+      msg(s, 'system', 'Die Schwarze Werft ist gefallen',
+        'Der Piratenkönig ist geschlagen, der Sternenarm gehört dir. Dein Werk läuft weiter: Die Rangliste, die Imperien und der Tiefraum warten.');
+    }
+    if (!Object.keys(f.ships).length) return removeFleet(s, f);
+    trimCargo(s, f);
+    back(s, f, T);
+  }
+
+  /* ================= Kampf =================
+     Bis zu 6 Runden. Jede Einheit feuert je Runde auf ein zufälliges Ziel (verteilt nach Stückzahl).
+     Schilde laden jede Runde neu, ein Schuss kann höchstens ein Ziel zerstören, Salven (rf) geben Mehrfachschüsse.
+     Gerechnet wird je Einheitentyp statt je Einzelschiff, damit auch Flotten mit Zehntausenden Schiffen sofort ausgewertet sind. */
+  E.battle = function (att, def) {
+    const side = (ships, defs, tech) => {
+      const list = [], t = tech || {};
+      const add = (src, table, isDef) => {
+        for (const id in src) {
+          const n = Math.floor(src[id]); if (!(n > 0)) continue;
+          const d = table[id];
+          list.push({ id: id, isDef: isDef, n0: n, n: n, A: d.a * (1 + 0.1 * (t.waffen || 0)), S: d.s * (1 + 0.1 * (t.schild || 0)), H: d.h * (1 + 0.1 * (t.panzer || 0)), rf: d.rf || null, hp: 0 });
+        }
+      };
+      add(ships || {}, D.SHIP, false);
+      if (defs) add(defs, D.DEF, true);
+      for (const u of list) u.hp = u.n * u.H;
+      return list;
+    };
+    const A = side(att.ships, null, att.tech), B = side(def.ships, def.def || {}, def.tech);
+    const alive = L => { let a = 0; for (const u of L) a += u.n; return a; };
+    const fire = (X, Y) => {
+      const M = alive(Y), dmg = Y.map(() => 0), shots = Y.map(() => 0);
+      for (const x of X) {
+        if (!x.n || x.A <= 0) continue;
+        const d = x.A * (0.9 + 0.2 * E.rand());
+        for (let j = 0; j < Y.length; j++) {
+          const y = Y[j]; if (!y.n) continue;
+          if (d < 0.01 * y.S) continue;                                   // prallt am Schild ab
+          const rf = x.rf ? (x.rf[y.id] || (y.isDef && x.rf._def) || 1) : 1;
+          const sh = x.n * (y.n / M) * rf;
+          dmg[j] += sh * Math.min(d, y.H + y.S); shots[j] += sh;
+        }
+      }
+      return { dmg: dmg, shots: shots };
+    };
+    const apply = (Y, r) => {
+      for (let j = 0; j < Y.length; j++) {
+        const y = Y[j]; if (!y.n || !r.dmg[j]) continue;
+        const hit = 1 - Math.exp(-r.shots[j] / y.n);
+        const absorbed = Math.min(r.dmg[j], y.n * y.S * hit);
+        y.hp -= r.dmg[j] - absorbed;
+        y.n = y.hp <= 0 ? 0 : Math.min(y.n, Math.ceil(y.hp / y.H - 1e-9));
+      }
+    };
+    let rounds = 0;
+    while (rounds < 6 && alive(A) > 0 && alive(B) > 0) {
+      rounds++;
+      const ra = fire(A, B), rb = fire(B, A);
+      apply(B, ra); apply(A, rb);
+    }
+    const out = (L, isDef, field) => { const o = {}; for (const u of L) if (u.isDef === isDef) o[u.id] = u[field]; return o; };
+    const a = alive(A), b = alive(B);
+    return {
+      rounds: rounds, winner: b === 0 ? (a > 0 ? 'att' : 'draw') : a === 0 ? 'def' : 'draw',
+      att: { before: out(A, false, 'n0'), after: out(A, false, 'n') },
+      def: { ships: { before: out(B, false, 'n0'), after: out(B, false, 'n') }, def: { before: out(B, true, 'n0'), after: out(B, true, 'n') } }
+    };
+  };
+  /* Prognose aus einem Spähbericht: mehrere Probeläufe, Anteil der Siege und mittlere Verluste (in Rohstoffwert). */
+  E.forecast = function (s, ships, rep) {
+    if (!rep || !rep.ships || !rep.def) return null;
+    const t = Math.floor(rep.lvl / 3), runs = 7;
+    let wins = 0, lost = 0;
+    const value = E.fleetStats(s, ships).value;
+    for (let i = 0; i < runs; i++) {
+      const r = E.battle({ ships: ships, tech: s.tech }, { ships: rep.ships, def: rep.def, tech: { waffen: t, schild: t, panzer: t } });
+      if (r.winner === 'att') wins++;
+      for (const id in r.att.before) lost += (r.att.before[id] - (r.att.after[id] || 0)) * sum3(D.SHIP[id].cost);
+    }
+    return { win: wins / runs, loss: value > 0 ? lost / runs / value : 0 };
+  };
+
+  /* ================= Überfälle auf den Spieler ================= */
+  function fleetForBudget(budget) {
+    const lvl = clamp(Math.round(Math.log(Math.max(1, budget / (D.NPC.budget * 0.7))) / Math.log(D.NPC.budgetGrow)), 1, 32);
+    const mix = mixFor(D.NPC_SHIPS, lvl), ships = {};
+    let any = false;
+    for (const id in mix) { const c = Math.floor(budget * mix[id] / sum3(D.SHIP[id].cost)); if (c > 0) { ships[id] = c; any = true; } }
+    if (!any) ships.wespe = Math.max(1, Math.floor(budget / sum3(D.SHIP.wespe.cost)));
+    return { ships: ships, lvl: lvl, tech: Math.floor(lvl / 3) };
+  }
+  E.fleetForBudget = fleetForBudget;
+  function spawnRaid(s, T, o) {
+    const fl = fleetForBudget(o.budget), p = o.target;
+    s.fleets.push({ id: s.nextId++, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
+    const who = D.FACTION[o.src] ? 'Eine Flotte ' + D.FACTION[o.src].adj : 'Eine Piratenflotte';
+    msg(s, 'alarm', 'Angriff auf ' + p.name + ' im Anflug',
+      who + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Gib sie vorher aus oder verstärke die Abwehr.');
+  }
+  function retaliate(s, n, f, T, lvl) {
+    s.hostility[n.f] = Math.min(5, (s.hostility[n.f] || 0) + 1);
+    if (s.settings.raids === 'aus') return;
+    if (E.rand() > 0.35 + 0.1 * s.hostility[n.f]) return;
+    if (s.fleets.some(x => x.own === 'n' && x.src === n.f)) return;
+    const eco = E.spent(s).eco;
+    const budget = Math.min(E.npcTemplate(n.k, lvl).budget * 0.4, Math.max(6000, eco * 0.12 * (1 + 0.15 * s.hostility[n.f])));
+    spawnRaid(s, T, { budget: budget, src: n.f, target: E.planet(s, f.pid) || s.planets[0], delay: rnd(15, 30) * MIN });
+  }
+  function raidArrive(s, f, T) {
+    const p = E.planet(s, f.tpid);
+    removeFleet(s, f);
+    if (!p) return;
+    const who = D.FACTION[f.src] ? D.FACTION[f.src].name : 'Piraten';
+    const r = E.battle({ ships: f.ships, tech: { waffen: f.tech, schild: f.tech, panzer: f.tech } }, { ships: p.ships, def: p.def, tech: s.tech });
+    const fought = Object.keys(r.def.ships.before).length + Object.keys(r.def.def.before).length > 0;
+    p.ships = nonZero(r.def.ships.after);
+    p.def = nonZero(rebuildDef(r.def.def.before, r.def.def.after));
+    const data = { kind: 'battle', defend: true, co: [p.sys, p.pos], name: who, r: r, debris: addDebris(s, key(p.sys, p.pos), r) };
+    let title, body;
+    if (r.winner === 'att') {
+      const want = D.RES.map(k => p.res[k] * K.lootShare), tot = want[0] + want[1] + want[2];
+      const k = tot > f.budget * 0.5 ? f.budget * 0.5 / tot : 1, loot = {};
+      D.RES.forEach((res, i) => { loot[res] = Math.floor(want[i] * k); p.res[res] -= loot[res]; });
+      data.loot = loot; stat(s, 'raidsLost');
+      title = 'Geplündert: ' + p.name;
+      body = (fought ? 'Deine Verteidiger wurden überrannt. ' : 'Niemand hat sich gewehrt. ') + who + ' erbeuten ' + lootText(loot) + '. Zerstörte Anlagen werden zum Teil automatisch repariert.';
+    } else {
+      stat(s, 'raidsRepelled');
+      title = 'Angriff abgewehrt: ' + p.name;
+      body = who + ' sind an deiner Verteidigung gescheitert.' + (data.debris.erz + data.debris.sil > 0 ? ' Über dem Planeten treibt jetzt ein Trümmerfeld.' : '');
+    }
+    msg(s, 'kampf', title, body, data);
+  }
+
+  /* ================= Expeditionen ================= */
+  function prodPerHour(s, T) {
+    const o = { erz: 0, sil: 0, he3: 0, sum: 0 };
+    for (const p of s.planets) { const r = E.rates(s, p, T); o.erz += r.prod.erz; o.sil += r.prod.sil; o.he3 += Math.max(0, r.prod.he3); }
+    o.sum = o.erz + o.sil + o.he3;
+    return o;
+  }
+  E.prodPerHour = prodPerHour;
+  /* Gegner im Tiefraum fliegen dieselben Schiffsklassen wie die Expedition, nur weniger davon.
+     So bleibt ein Hinterhalt auf jeder Ausbaustufe ein Kampf auf Augenhöhe. */
+  function ambushFleet(ships, value, factor) {
+    const o = {}; let any = false;
+    for (const id in ships) if (D.SHIP[id].a >= 40 && id !== 'siedler') { const n = Math.round(ships[id] * factor); if (n > 0) { o[id] = n; any = true; } }
+    if (!any) o.wespe = Math.max(1, Math.round(value * factor * 0.25 / sum3(D.SHIP.wespe.cost)));
+    return o;
+  }
+  function expedition(s, f, T) {
+    const co = coord(f.to), st = E.fleetStats(s, f.ships), depth = Math.abs(f.to[0] - K.homeSys);
+    const X = Math.max(4000, prodPerHour(s, T).sum * 0.6) * (1 + depth / 25);
+    const o = weighted(D.EXPEDITION.filter(x => !(x[0] === 'haendler' && s.trader)));
+    const room = () => Math.max(0, E.fleetStats(s, f.ships).cargo - cargoSum(f));
+    const data = { kind: 'exp', co: f.to };
+    let title = 'Expedition ' + co, body = '', ret = f.dur, type = 'expedition';
+    switch (o) {
+      case 'fund': {
+        const amt = Math.min(room(), X * rnd(0.6, 2));
+        const w = [rnd(0.3, 0.6), rnd(0.2, 0.4), rnd(0.05, 0.2)], ws = w[0] + w[1] + w[2];
+        const got = { erz: Math.floor(amt * w[0] / ws), sil: Math.floor(amt * w[1] / ws), he3: Math.floor(amt * w[2] / ws) };
+        for (const r of D.RES) f.cargo[r] += got[r];
+        data.got = got;
+        body = amt < 1 ? 'Die Flotte hat ein altes Depot gefunden, hatte aber keinen Laderaum frei. Nimm beim nächsten Mal Frachter mit.'
+          : 'Die Flotte hat ein altes Depot aufgespürt und verladen: ' + lootText(got) + '.';
+        break;
+      }
+      case 'relikte': {
+        const n = 1 + (E.rand() < 0.4 ? 1 : 0) + (depth > 20 && E.rand() < 0.5 ? 1 : 0);
+        s.relikte += n; data.relikte = n;
+        body = 'In einer Ruine lag etwas, das nicht von Menschen stammt: ' + n + (n === 1 ? ' Relikt.' : ' Relikte.');
+        break;
+      }
+      case 'wrack': {
+        const origin = E.planet(s, f.pid) || s.planets[0];
+        const cands = D.SHIP_ORDER.filter(id => ['siedler', 'titan', 'sonde'].indexOf(id) < 0 && E.reqMissing(s, origin, D.SHIP[id].req).length === 0);
+        const id = cands.length ? pick(cands) : 'kurier';
+        const n = Math.max(1, Math.floor(X * rnd(0.4, 0.9) / sum3(D.SHIP[id].cost)));
+        f.ships[id] = (f.ships[id] || 0) + n; data.ships = {}; data.ships[id] = n;
+        body = 'Verlassene Schiffe trieben im Dunkeln. Die Crew hat ' + n + '× ' + D.SHIP[id].name + ' wieder flottgemacht.';
+        break;
+      }
+      case 'nichts': body = pick(D.EXP_NICHTS); break;
+      case 'piraten': case 'fremde': {
+        const strong = o === 'fremde';
+        const enemy = ambushFleet(f.ships, st.value, strong ? rnd(0.7, 1.1) : rnd(0.25, 0.55));
+        const avg = Math.floor(((s.tech.waffen || 0) + (s.tech.schild || 0) + (s.tech.panzer || 0)) / 3);
+        const tech = Math.max(0, avg - 1) + (strong ? 2 : 0);
+        const r = E.battle({ ships: f.ships, tech: s.tech }, { ships: enemy, def: {}, tech: { waffen: tech, schild: tech, panzer: tech } });
+        f.ships = nonZero(r.att.after);
+        data.kind = 'battle'; data.r = r; data.exp = true; data.name = strong ? 'Fremde Wächter' : 'Piratenhinterhalt';
+        type = 'kampf';
+        title = (strong ? 'Fremde Wächter' : 'Hinterhalt') + ' bei Expedition ' + co;
+        if (r.winner === 'att') {
+          const amt = Math.min(room(), X * rnd(0.3, 0.7));
+          const got = { erz: Math.floor(amt * 0.55), sil: Math.floor(amt * 0.35), he3: Math.floor(amt * 0.1) };
+          for (const k of D.RES) f.cargo[k] += got[k];
+          data.loot = got; stat(s, 'won');
+          if (strong && E.rand() < 0.5) { s.relikte += 2; data.relikte = 2; }
+          body = (strong ? 'Fremde Schiffe haben die Flotte gestellt und verloren.' : 'Piraten haben der Flotte aufgelauert und den Kürzeren gezogen.') + ' Aus den Wracks geborgen: ' + lootText(got) + '.';
+        } else if (r.winner === 'def') body = strong ? 'Fremde Schiffe haben die Flotte gestellt. Niemand ist zurückgekehrt.' : 'Piraten haben der Flotte aufgelauert. Niemand ist zurückgekehrt.';
+        else body = 'Nach hartem Gefecht konnte sich die Flotte absetzen.';
+        break;
+      }
+      case 'abkuerzung': ret = f.dur * 0.4; body = 'Nichts gefunden, aber ein Gravitationsstrom trägt die Flotte deutlich schneller heim.'; break;
+      case 'verzoegerung': ret = f.dur * 1.8; body = 'Ein Ionensturm hat die Navigation lahmgelegt. Der Rückflug dauert deutlich länger.'; break;
+      case 'haendler': spawnTrader(s, T); body = 'Die Flotte ist einem Wanderhändler begegnet. Er hat angedockt und bleibt 45 Minuten (Mehr → Händler).'; break;
+      case 'anomalie': {
+        const lost = {};
+        for (const id in f.ships) { const n = Math.floor(f.ships[id] * rnd(0.2, 0.35)); if (n > 0) { lost[id] = n; f.ships[id] -= n; } }
+        f.ships = nonZero(f.ships); data.lost = lost;
+        body = Object.keys(lost).length ? 'Eine Gravitationsanomalie hat einen Teil der Flotte zerrissen.' : 'Eine Gravitationsanomalie hat die Flotte durchgeschüttelt. Alle Schiffe sind heil geblieben.';
+        break;
+      }
+    }
+    msg(s, type, title, body, data);
+    if (!Object.keys(f.ships).length) return removeFleet(s, f);
+    trimCargo(s, f);
+    back(s, f, T, ret);
+  }
+
+  /* ================= Zufallsereignisse & Händler ================= */
+  function niceRound(x) { const m = Math.pow(10, Math.max(2, Math.floor(Math.log10(Math.max(1, x))) - 1)); return Math.max(m, Math.round(x / m) * m); }
+  function spawnTrader(s, T) {
+    const P = prodPerHour(s, T), offers = [];
+    offers.push({ id: 1, t: '2 Relikte', d: 'Fundstücke aus dem Tiefraum.', pay: { erz: niceRound(Math.max(4000, P.erz * 1.2)) }, get: { relikte: 2 } });
+    let best = null, yard = s.planets[0];
+    for (const p of s.planets) if ((p.bld.werft || 0) > (yard.bld.werft || 0)) yard = p;
+    for (const id of ['dread', 'kreuzer', 'korvette', 'falke', 'wespe']) if (!E.reqMissing(s, yard, D.SHIP[id].req).length) { best = id; break; }
+    if (best) {
+      const d = D.SHIP[best], n = clamp(Math.round(P.sum * 1.2 / sum3(d.cost)), 2, 80), get = { ships: {} };
+      get.ships[best] = n;
+      offers.push({ id: 2, t: n + '× ' + d.name, d: 'Gebrauchte Schiffe, ein Drittel unter Werftpreis. Sofort einsatzbereit.',
+        pay: { erz: niceRound(d.cost[0] * n * 0.65), sil: niceRound(d.cost[1] * n * 0.65) }, get: get });
+    } else {
+      const a = niceRound(Math.max(1500, P.sil * 1.5));
+      offers.push({ id: 2, t: fmt(a * 2.2) + ' Erz', d: 'Der Händler braucht dringend Silikat und zahlt gut.', pay: { sil: a }, get: { erz: Math.round(a * 2.2) } });
+    }
+    offers.push({ id: 3, t: 'Rohstoffkiste', d: 'Volle Container gegen Relikte.', pay: { relikte: 3 },
+      get: { erz: niceRound(Math.max(6000, P.erz * 2.5)), sil: niceRound(Math.max(4000, P.sil * 2.5)), he3: niceRound(Math.max(1500, P.he3 * 2.5)) } });
+    s.trader = { until: T + 45 * MIN, offers: offers };
+    s._dirty = true;
+  }
+  E.traderBuy = function (s, p, id) {
+    const t = s.trader;
+    if (!t || t.until <= s.t) return fail('Der Händler ist weitergezogen');
+    const o = t.offers.find(x => x.id === id);
+    if (!o || o.used) return fail('Das Angebot gibt es nicht mehr');
+    if ((o.pay.relikte || 0) > s.relikte) return fail('Zu wenig Relikte');
+    for (const k of D.RES) if ((o.pay[k] || 0) > p.res[k]) return fail('Auf ' + p.name + ' fehlen Rohstoffe');
+    for (const k of D.RES) p.res[k] -= o.pay[k] || 0;
+    s.relikte -= o.pay.relikte || 0;
+    give(s, p, o.get);
+    o.used = true; stat(s, 'traderDeals'); s._dirty = true;
+    return ok();
+  };
+  function give(s, p, r) {
+    addRes(p, r);
+    if (r.relikte) s.relikte += r.relikte;
+    if (r.ships) addUnits(p.ships, r.ships);
+  }
+  function randomEvent(s, T) {
+    const e = weighted(D.EVENTS.filter(x => !(x.id === 'haendler' && s.trader)).map(x => [x, x.w]));
+    const p = pick(s.planets);
+    if (e.key) {
+      s.boosts.push({ key: e.key, mult: e.mult, pid: e.global ? null : p.id, until: T + e.mins * MIN, t: e.t });
+      msg(s, 'ereignis', e.t, e.d.replace('{p}', p.name));
+    } else if (e.id === 'meteor') {
+      const r = E.rates(s, p, T), k = key(p.sys, p.pos), d = s.debris[k] || (s.debris[k] = { erz: 0, sil: 0 });
+      d.erz += Math.round(Math.max(1500, r.prod.erz * rnd(0.8, 1.6)));
+      d.sil += Math.round(Math.max(900, r.prod.sil * rnd(0.8, 1.6)));
+      msg(s, 'ereignis', e.t, e.d.replace('{p}', p.name));
+    } else if (e.id === 'haendler') {
+      spawnTrader(s, T);
+      msg(s, 'ereignis', e.t, e.d);
+    }
+  }
+  E.hooks.timer = function (s, name, T) {
+    if (name === 'event') { s.timers.event = T + rnd(50, 110) * MIN; randomEvent(s, T); return; }
+    if (name === 'raid') {
+      const hard = s.settings.raids === 'hart';
+      s.timers.raid = T + (hard ? rnd(2, 4) : rnd(4, 8)) * HOUR;
+      if (s.settings.raids === 'aus') return;
+      if (s._catch) { if (s._catch.raids >= s._catch.limit) return; s._catch.raids++; }
+      const budget = Math.max(6000, E.spent(s).eco * 0.08 * rnd(0.7, 1.3) * (hard ? 1.8 : 1));
+      let tgt = s.planets[0], best = -1;
+      for (const p of s.planets) { const v = p.res.erz + p.res.sil * 1.6 + p.res.he3 * 3.2; if (v > best) { best = v; tgt = p; } }
+      spawnRaid(s, T, { budget: budget, target: tgt, delay: rnd(8, 12) * MIN });
+    }
+  };
+
+  /* ================= Rohstoffbörse ================= */
+  E.marketMult = function (s, res, now) { return 0.8 + 0.45 * hash(s.seed, Math.floor(now / (30 * MIN)), D.RES.indexOf(res), 7); };
+  E.marketRate = function (s, from, to, now) {
+    const v = K.resValue;
+    return (v[from] * E.marketMult(s, from, now)) / (v[to] * E.marketMult(s, to, now)) * (1 - K.marketFee);
+  };
+  E.trade = function (s, p, from, to, amt) {
+    amt = Math.floor(Number(amt) || 0);
+    if (from === to || D.RES.indexOf(from) < 0 || D.RES.indexOf(to) < 0) return fail('Wähle zwei verschiedene Rohstoffe');
+    if (amt < 1) return fail('Menge fehlt');
+    if (amt > p.res[from]) return fail('So viel ' + D.RES_NAME[from] + ' liegt nicht im Lager');
+    const got = Math.floor(amt * E.marketRate(s, from, to, s.t));
+    if (got < 1) return fail('Die Menge ist zu klein');
+    p.res[from] -= amt; p.res[to] += got; stat(s, 'trades'); s._dirty = true;
+    return ok({ got: got });
+  };
+
+  /* ================= Aufträge ================= */
+  E.missionState = function (s) {
+    const m = D.MISSIONS[s.mission];
+    if (!m) return null;
+    const c = m.c;
+    let cur = 0, need = c[0] === 'planets' ? c[1] : c[2];
+    switch (c[0]) {
+      case 'bld': cur = Math.max.apply(null, s.planets.map(p => p.bld[c[1]] || 0)); break;
+      case 'tech': cur = s.tech[c[1]] || 0; break;
+      case 'ship': cur = Math.max(E.countShips(s, c[1]), s.stats['built_' + c[1]] || 0); break;
+      case 'def': cur = Math.max(s.planets.reduce((a, p) => a + (p.def[c[1]] || 0), 0), s.stats['built_' + c[1]] || 0); break;
+      case 'stat': cur = s.stats[c[1]] || 0; break;
+      case 'planets': cur = s.planets.length; break;
+    }
+    return { m: m, idx: s.mission, total: D.MISSIONS.length, cur: Math.min(cur, need), need: need, done: cur >= need };
+  };
+  E.claimMission = function (s, p) {
+    const st = E.missionState(s);
+    if (!st || !st.done) return fail('Der Auftrag ist noch nicht erfüllt');
+    give(s, p, st.m.r); s.mission++; s._dirty = true;
+    return ok({ r: st.m.r });
+  };
+  function dayKey(now) { const d = new Date(now); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function needOk(s, need) {
+    if (!need) return true;
+    for (const id in (need.bld || {})) if (!s.planets.some(p => (p.bld[id] || 0) >= need.bld[id])) return false;
+    for (const id in (need.tech || {})) if ((s.tech[id] || 0) < need.tech[id]) return false;
+    for (const id in (need.stat || {})) if ((s.stats[id] || 0) < need.stat[id]) return false;
+    return true;
+  }
+  function rollDaily(s, now) {
+    const tasks = [];
+    let cands = D.DAILY.filter(t => needOk(s, t.need));
+    if (cands.length < 3) cands = cands.concat(D.DAILY.filter(t => cands.indexOf(t) < 0).slice(0, 3 - cands.length));   // am Anfang mit dem Nächstliegenden auffüllen
+    while (tasks.length < 3 && cands.length) {
+      const t = cands.splice(Math.floor(E.rand() * cands.length), 1)[0], n = rint(t.n[0], t.n[1]);
+      tasks.push({ k: t.k, n: n, base: s.stats[t.k] || 0, t: t.t.replace('{n}', n), claimed: false });
+    }
+    s.daily = { day: dayKey(now), tasks: tasks };
+  }
+  /* Belohnung richtet sich nach der Förderung im Moment des Abholens: eine halbe Stunde Erz und Silikat plus 1 Relikt */
+  E.dailyReward = function (s) {
+    const P = prodPerHour(s, s.t);
+    return { erz: niceRound(Math.max(1000, P.erz * 0.5)), sil: niceRound(Math.max(600, P.sil * 0.5)), relikte: 1 };
+  };
+  E.dailyState = function (s) {
+    if (!s.daily) return [];
+    const r = E.dailyReward(s);
+    return s.daily.tasks.map(t => { const cur = clamp((s.stats[t.k] || 0) - t.base, 0, t.n); return { t: t, cur: cur, done: cur >= t.n, r: r }; });
+  };
+  E.claimDaily = function (s, p, idx) {
+    const st = E.dailyState(s)[idx];
+    if (!st || !st.done || st.t.claimed) return fail('Noch nicht erfüllt');
+    give(s, p, st.r); st.t.claimed = true; s._dirty = true;
+    return ok({ r: st.r });
+  };
+  E.claimable = function (s) {
+    const m = E.missionState(s);
+    return (m && m.done ? 1 : 0) + E.dailyState(s).filter(x => x.done && !x.t.claimed).length;
+  };
+
+  /* ================= Laufende Pflege (nach jedem Zeitschritt) ================= */
+  E.hooks.housekeeping = function (s, now) {
+    if (!s.daily || s.daily.day !== dayKey(now)) rollDaily(s, now);
+    if (s.timers.protect && (s._ecoCheck || 0) <= now) {
+      s._ecoCheck = now + 20000;
+      if (E.spent(s).eco >= 60000) {
+        s.timers.protect = false; s.timers.raid = now + rnd(40, 80) * MIN;
+        if (s.settings.raids !== 'aus') msg(s, 'alarm', 'Piraten haben dein Werk bemerkt',
+          'Dein Werk ist groß genug, um Piraten anzulocken. Ab jetzt kommen gelegentlich Überfälle. Flakbatterien und Pulslaser halten kleine Trupps auf, und abgewehrte Angreifer hinterlassen ein Trümmerfeld. In den Einstellungen kannst du Überfälle abschalten.');
+      }
+    }
+    if (now - s.hostT > 12 * HOUR) {
+      const n = Math.floor((now - s.hostT) / (12 * HOUR));
+      for (const k in s.hostility) s.hostility[k] = Math.max(0, s.hostility[k] - n);
+      s.hostT += n * 12 * HOUR;
+    }
+  };
+
+  return E;
+});

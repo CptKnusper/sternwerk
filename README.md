@@ -1,1 +1,42 @@
-# sternwerk
+# Sternwerk
+
+Weltraum-Aufbauspiel fürs iPhone, als Homescreen-App (PWA). Einzelspieler, schnelle Echtzeit, Fortschritt läuft auch bei geschlossener App weiter.
+
+Rohstoffe fördern (Erz, Silikat, Helium-3), Gebäude ausbauen, forschen, Schiffe und Abwehr bauen, Piratennester und KI-Imperien angreifen, Kolonien gründen, Trümmerfelder bergen, Expeditionen in den Tiefraum schicken.
+
+## Aufs iPhone bringen
+
+1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.
+2. Die Adresse `https://<benutzername>.github.io/<repo>/` am iPhone in Safari öffnen.
+3. Teilen-Symbol → **Zum Home-Bildschirm**. Danach startet Sternwerk im Vollbild mit eigenem Icon und funktioniert auch ohne Netz.
+
+Der Spielstand liegt nur auf dem Gerät (localStorage, Schlüssel `sternwerk:save`). Updates der App lassen ihn unangetastet. Unter **Mehr → Einstellungen → Spielstand sichern** gibt es eine Sicherung als Text, etwa für ein neues Gerät.
+
+## Aufbau
+
+| Ordner / Datei | Inhalt |
+| --- | --- |
+| `index.html`, `sw.js`, `manifest.webmanifest`, `icons/` | Die fertige App. Wird gebaut, nicht von Hand bearbeiten. |
+| `src/data.js` | Alle Spieldaten und Stellschrauben: Kosten, Werte, Tempo, Aufträge, Fraktionen. |
+| `src/engine.js` | Spielkern: Formeln, Bauschleifen, Zeitrechnung (auch Offline-Fortschritt), Speichern. |
+| `src/world.js` | Galaxie, KI-Gegner, Flotten, Kampf, Expeditionen, Händler, Aufträge. |
+| `src/ui-*.js`, `src/style.css`, `src/icons.js` | Oberfläche. |
+| `pwa/` | Vorlagen für Service Worker und Manifest, App-Icon als SVG. |
+| `tools/` | Bauen, Tests, Tempo-Simulation. |
+
+## Ändern und neu bauen
+
+```
+npm install            # einmalig, holt die Schrift (Barlow, OFL-Lizenz)
+node tools/test.js     # prüft den Spielkern
+node tools/sim.js 48   # ein Bot spielt 48 Stunden und zeigt, wann welche Meilensteine fallen
+node tools/build.js    # schreibt index.html, sw.js und Icons neu
+```
+
+Balancing-Wünsche („Schiffe billiger“, „Minen schneller“) sind fast immer eine Zahl in `src/data.js`. Danach Tests und Simulation laufen lassen, bauen, hochladen.
+
+Spielstände älterer Versionen bleiben gültig: `E.migrate` in `src/engine.js` ergänzt fehlende Felder. Wer neue Felder im Spielstand einführt, trägt dort den Startwert ein.
+
+## Schrift
+
+In der App steckt die Schrift Barlow (Jeremy Tribby), lizenziert unter der SIL Open Font License 1.1. Der Lizenztext liegt in `pwa/OFL-Barlow.txt`.

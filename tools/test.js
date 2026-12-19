@@ -1,0 +1,287 @@
+/* Prüft den Spielkern: node tools/test.js */
+'use strict';
+const assert = require('assert');
+const E = require('../src/world.js');
+const D = E.D, K = D.K, MIN = 60e3, HOUR = 3600e3;
+
+let seed = 12345;
+E.rand = (function () { let a = seed; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+
+let passed = 0;
+function test(name, fn) { try { fn(); passed++; console.log('  ok  ' + name); } catch (e) { console.log('FAIL  ' + name + '\n      ' + (e.stack || e)); process.exitCode = 1; } }
+const T0 = Date.UTC(2026, 11, 19, 12, 0, 0);
+const rich = (s, n) => { const p = s.planets[0]; p.res = { erz: n, sil: n, he3: n }; s.settings.raids = 'aus'; s.timers.event = 0; return p; };
+
+test('Neues Spiel: Heimatwelt, Galaxie, Aufträge', () => {
+  const s = E.newGame(T0, 777);
+  assert.strictEqual(s.planets.length, 1);
+  assert.strictEqual(s.planets[0].sys, K.homeSys);
+  const npcs = Object.values(s.npc);
+  assert(npcs.length > 60, 'zu wenige KI-Planeten: ' + npcs.length);
+  assert(npcs.filter(n => n.cap).length === 4, 'vier Hauptwelten');
+  assert(E.missionState(s).m.t === D.MISSIONS[0].t);
+  // Nachbarschaft: mindestens ein Stufe-1-Nest in Reichweite
+  let near = 0; for (const k in s.npc) { const sys = +k.split(':')[0]; if (Math.abs(sys - K.homeSys) <= 2 && s.npc[k].k === 'pirat') near++; }
+  assert(near >= 1, 'kein Piratennest in der Nähe');
+});
+
+test('Förderung läuft und stoppt am Lager', () => {
+  const s = E.newGame(T0, 1), p = s.planets[0];
+  E.advance(s, T0 + HOUR);
+  assert(Math.abs(p.res.erz - (800 + K.baseProd.erz)) < 1, 'Erz nach 1 h: ' + p.res.erz);
+  E.advance(s, T0 + 1000 * HOUR);
+  assert.strictEqual(p.res.erz, E.storage(0));
+});
+
+test('Bauen: Kosten, Schleife, Fertigstellung, Abbruch', () => {
+  const s = E.newGame(T0, 2), p = s.planets[0];
+  const i = E.buildInfo(s, p, 'erzmine');
+  assert.deepStrictEqual(i.cost, [50, 12, 0]);
+  assert(E.build(s, p, 'erzmine').ok);
+  assert(E.build(s, p, 'erzmine').ok);
+  assert.strictEqual(p.bq.length, 2);
+  assert.strictEqual(p.bq[1].lvl, 2);
+  assert.strictEqual(Math.round(p.res.erz), 800 - 50 - 75);
+  E.advance(s, T0 + 5 * MIN);
+  assert.strictEqual(p.bld.erzmine, 2);
+  assert.strictEqual(p.bq.length, 0);
+  const before = p.res.erz;
+  assert(E.build(s, p, 'solar').ok); assert(E.build(s, p, 'solar').ok);
+  assert(E.cancelBuild(s, p, 0).ok);
+  assert.strictEqual(p.bq.length, 0, 'Abbruch entfernt auch Folgestufen');
+  assert(Math.abs(p.res.erz - before) < 1e-6, 'volle Rückerstattung');
+  assert(!E.build(s, p, 'werft').ok, 'Werft braucht Montagehalle 2');
+});
+
+test('Energie drosselt die Minen', () => {
+  const s = E.newGame(T0, 3), p = s.planets[0];
+  p.bld.erzmine = 10; p.bld.solar = 0;
+  let r = E.rates(s, p, T0);
+  assert.strictEqual(r.factor, 0);
+  assert.strictEqual(r.prod.erz, K.baseProd.erz);
+  p.bld.solar = 12;
+  r = E.rates(s, p, T0);
+  assert.strictEqual(r.factor, 1);
+  assert(r.prod.erz > 20000);
+});
+
+test('Forschung und Werft', () => {
+  const s = E.newGame(T0, 4), p = rich(s, 1e7);
+  p.bld.labor = 3; p.bld.robo = 2; p.bld.werft = 2;
+  assert(E.research(s, p, 'energie').ok);
+  assert(E.research(s, p, 'computer').ok);
+  E.advance(s, T0 + HOUR);
+  assert.strictEqual(s.tech.energie, 1); assert.strictEqual(s.tech.computer, 1);
+  assert(!E.produce(s, p, 's', 'wespe', 3).ok, 'Wespe braucht Triebwerke');
+  assert(E.research(s, p, 'antrieb').ok);
+  E.advance(s, T0 + 2 * HOUR);
+  assert(E.produce(s, p, 's', 'wespe', 5).ok);
+  assert(E.produce(s, p, 'd', 'flak', 3).ok);
+  E.advance(s, T0 + 3 * HOUR);
+  assert.strictEqual(p.ships.wespe, 5); assert.strictEqual(p.def.flak, 3);
+  assert.strictEqual(s.stats.built_wespe, 5);
+});
+
+test('Kampf: Übermacht gewinnt, Titan fegt Jäger weg, Schildkuppel hält Wespen aus', () => {
+  const s = E.newGame(T0, 5);
+  let r = E.battle({ ships: { wespe: 50 }, tech: {} }, { ships: { wespe: 5 }, def: { flak: 2 }, tech: {} });
+  assert.strictEqual(r.winner, 'att');
+  assert(r.att.after.wespe >= 40, 'Verluste zu hoch: ' + r.att.after.wespe);
+  r = E.battle({ ships: { wespe: 5 }, tech: {} }, { ships: { wespe: 50 }, def: {}, tech: {} });
+  assert.strictEqual(r.winner, 'def');
+  r = E.battle({ ships: { titan: 1 }, tech: {} }, { ships: { wespe: 200 }, def: {}, tech: {} });
+  assert.strictEqual(r.winner, 'att'); assert.strictEqual(r.att.after.titan, 1);
+  r = E.battle({ ships: { wespe: 3 }, tech: {} }, { ships: {}, def: { kuppel: 1 }, tech: {} });
+  assert.strictEqual(r.def.def.after.kuppel, 1, 'Wespenschüsse müssen abprallen');
+  r = E.battle({ ships: { wespe: 10 }, tech: {} }, { ships: {}, def: {}, tech: {} });
+  assert.strictEqual(r.winner, 'att'); assert.strictEqual(r.rounds, 0);
+  // Gleich starke Flotten: beide Seiten verlieren Schiffe
+  r = E.battle({ ships: { kreuzer: 20 }, tech: {} }, { ships: { kreuzer: 20 }, def: {}, tech: {} });
+  assert(r.att.after.kreuzer < 20 && r.def.ships.after.kreuzer < 20);
+});
+
+test('Flotte: Angriff auf Piratennest bringt Beute und Trümmer', () => {
+  const s = E.newGame(T0, 6), p = rich(s, 1e6);
+  s.tech.antrieb = 3; s.tech.computer = 3;
+  p.ships = { wespe: 40, kurier: 10 };
+  let k = null; for (const kk in s.npc) if (s.npc[kk].k === 'pirat' && s.npc[kk].l <= 2) { k = kk; break; }
+  const to = k.split(':').map(Number);
+  const plan = E.planFleet(s, p, { to: to, m: 'angriff', ships: { wespe: 40, kurier: 10 } }, T0);
+  assert(plan.ok, plan.err);
+  assert(plan.dur > 20e3 && plan.dur < 10 * MIN, 'Flugzeit ' + plan.dur);
+  const he3 = p.res.he3;
+  assert(E.sendFleet(s, p, { to: to, m: 'angriff', ships: { wespe: 40, kurier: 10 } }).ok);
+  assert(p.res.he3 < he3, 'Treibstoff abgezogen');
+  assert.strictEqual(p.ships.wespe, undefined);
+  E.advance(s, T0 + plan.dur + 1000);
+  assert.strictEqual(s.fleets[0].st, 'rueck');
+  assert(s.fleets[0].cargo.erz > 0, 'Beute an Bord');
+  assert.strictEqual(s.stats.won, 1);
+  const erz = p.res.erz;
+  E.advance(s, T0 + 2 * plan.dur + 2000);
+  assert.strictEqual(s.fleets.length, 0);
+  assert(p.res.erz > erz, 'Beute entladen');
+  assert(p.ships.wespe >= 35);
+  assert(s.msgs.some(m => m.type === 'kampf' && m.data && m.data.r));
+});
+
+test('Ausspähen, Bergen, Kolonisieren, Transport, Rückruf', () => {
+  const s = E.newGame(T0, 7), p = rich(s, 1e6);
+  Object.assign(s.tech, { antrieb: 5, computer: 6, spio: 4, astro: 1 });
+  p.ships = { sonde: 5, berger: 3, siedler: 1, kurier: 5, wespe: 5 };
+  let k = null; for (const kk in s.npc) if (s.npc[kk].k === 'pirat') { k = kk; break; }
+  assert(E.sendFleet(s, p, { to: k.split(':').map(Number), m: 'spionage', ships: { sonde: 3 } }).ok);
+  assert(!E.sendFleet(s, p, { to: k.split(':').map(Number), m: 'spionage', ships: { wespe: 1 } }).ok);
+  const dk = Object.keys(s.debris)[0];
+  assert(E.sendFleet(s, p, { to: dk.split(':').map(Number), m: 'bergung', ships: { berger: 3 } }).ok);
+  let free = null; for (let pos = 1; pos <= 8 && !free; pos++) if (E.target(s, K.homeSys, pos, T0).kind === 'frei') free = [K.homeSys, pos];
+  assert(E.sendFleet(s, p, { to: free, m: 'kolonie', ships: { siedler: 1, kurier: 2 }, cargo: { erz: 3000, sil: 2000 } }).ok);
+  const r = E.sendFleet(s, p, { to: [20, 9], m: 'expedition', ships: { wespe: 5, kurier: 3 } });
+  assert(r.ok, r.err);
+  assert(E.recall(s, r.fleet.id).ok);
+  E.advance(s, T0 + 3 * HOUR);
+  assert.strictEqual(s.fleets.length, 0, 'alle Flotten zurück');
+  assert.strictEqual(s.planets.length, 2, 'Kolonie gegründet');
+  assert(s.planets[1].res.erz >= 3500);
+  assert.strictEqual(s.planets[1].ships.kurier, 2);
+  assert.strictEqual(s.stats.spied, 1);
+  assert(s.npc[k].spy && s.npc[k].spy.def, 'voller Spähbericht');
+  assert.strictEqual(s.stats.recycledRuns, 1);
+  assert.strictEqual(p.ships.wespe, 5, 'zurückgerufene Flotte ist wieder da');
+  // Transport zur Kolonie
+  const c = s.planets[1];
+  assert(E.sendFleet(s, p, { to: [c.sys, c.pos], m: 'transport', ships: { kurier: 3 }, cargo: { erz: 5000 } }).ok);
+  const e0 = c.res.erz;
+  E.advance(s, T0 + 4 * HOUR);
+  assert(c.res.erz >= e0 + 5000);
+  // Kolonielimit
+  p.ships.siedler = 1;
+  assert(!E.planFleet(s, p, { to: [K.homeSys + 1, 3], m: 'kolonie', ships: { siedler: 1 } }, s.t).ok || E.target(s, K.homeSys + 1, 3, s.t).kind !== 'frei');
+});
+
+test('Expeditionen liefern alle Ergebnisarten ohne Fehler', () => {
+  const s = E.newGame(T0, 8), p = rich(s, 1e9);
+  Object.assign(s.tech, { antrieb: 8, computer: 10, astro: 4, waffen: 5, schild: 5, panzer: 5 });
+  p.bld.werft = 9; p.bld.erzmine = 15; p.bld.solar = 18;
+  let t = T0; const seen = {};
+  for (let i = 0; i < 150; i++) {
+    p.ships = { kreuzer: 30, frachter: 20, falke: 50 };
+    p.res.he3 = 1e9;
+    const r = E.sendFleet(s, p, { to: [15 + (i % 30), 9], m: 'expedition', ships: p.ships });
+    assert(r.ok, r.err);
+    t += 2 * HOUR; E.advance(s, t);
+    assert.strictEqual(E.expOut(s), 0);
+    const m = s.msgs.find(x => x.type === 'expedition' || (x.data && x.data.exp)); if (m) seen[m.data.kind + (m.data.got ? 'fund' : m.data.relikte ? 'rel' : m.data.ships ? 'wrack' : m.data.lost ? 'anom' : '')] = 1;
+  }
+  assert(Object.keys(seen).length >= 4, 'Ergebnisse: ' + Object.keys(seen));
+  assert.strictEqual(s.stats.expeditions, 150);
+});
+
+test('Überfall: Abwehr schlägt ihn zurück, ohne Abwehr geht Beute verloren', () => {
+  let s = E.newGame(T0, 9), p = rich(s, 500000);
+  s.settings.raids = 'normal';
+  p.bld.erzmine = 12; p.bld.silmine = 10; p.bld.solar = 14;
+  E.advance(s, T0 + 30000);
+  assert.strictEqual(s.timers.protect, false, 'Schonfrist endet bei 60.000 Ausbauwert');
+  assert(s.timers.raid > s.t);
+  E.advance(s, s.timers.raid + 1000);
+  const raid = s.fleets.find(f => f.own === 'n');
+  assert(raid, 'Piratenflotte unterwegs');
+  const erz = p.res.erz;
+  E.advance(s, raid.t1 + 1000);
+  assert(p.res.erz < erz, 'geplündert');
+  assert.strictEqual(s.stats.raidsLost, 1);
+  // mit starker Abwehr
+  s = E.newGame(T0, 9); p = rich(s, 500000);
+  s.settings.raids = 'normal';
+  p.bld.erzmine = 12; p.bld.silmine = 10; p.bld.solar = 14; p.def = { flak: 200, pulslaser: 100 };
+  E.advance(s, T0 + 30000); E.advance(s, s.timers.raid + 1000);
+  const r2 = s.fleets.find(f => f.own === 'n');
+  E.advance(s, r2.t1 + 1000);
+  assert.strictEqual(s.stats.raidsRepelled, 1);
+  assert(p.def.flak > 150);
+});
+
+test('Offline: 3 Tage Abwesenheit werden sauber nachgerechnet', () => {
+  const s = E.newGame(T0, 10), p = rich(s, 1e6);
+  s.settings.raids = 'normal'; s.timers.event = T0 + 15 * MIN;
+  p.bld.erzmine = 14; p.bld.solar = 16; p.bld.robo = 4; p.bld.werft = 3; p.bld.labor = 3; s.tech.antrieb = 2;
+  for (let i = 0; i < 5; i++) E.build(s, p, 'silmine');
+  E.research(s, p, 'energie'); E.research(s, p, 'energie');
+  E.produce(s, p, 's', 'wespe', 50); E.produce(s, p, 'd', 'flak', 30);
+  const t0 = Date.now();
+  E.advance(s, T0 + 72 * HOUR);
+  const ms = Date.now() - t0;
+  assert(ms < 2000, 'Nachrechnen zu langsam: ' + ms + ' ms');
+  assert.strictEqual(p.bld.silmine, 5); assert.strictEqual(s.tech.energie, 2);
+  assert.strictEqual((s.stats.built_wespe || 0), 50);
+  assert((s.stats.raidsLost || 0) + (s.stats.raidsRepelled || 0) <= 2, 'höchstens 2 Überfälle je Abwesenheit');
+  assert(s.daily && s.daily.tasks.length === 3);
+  for (const k of D.RES) assert(isFinite(p.res[k]) && p.res[k] >= 0, k + ' = ' + p.res[k]);
+});
+
+test('Speichern, Laden, Migration, Uhr zurückgestellt', () => {
+  const s = E.newGame(T0, 11), p = rich(s, 1e6);
+  E.build(s, p, 'erzmine'); E.advance(s, T0 + 1000);
+  const json = E.serialize(s);
+  assert(json.indexOf('_log') < 0 && json.indexOf('_dirty') < 0, 'flüchtige Felder werden nicht gespeichert');
+  const s2 = E.deserialize(json);
+  assert.strictEqual(s2.planets[0].bq.length, 1);
+  delete s2.settings; delete s2.planets[0].bld.terra; delete s2.tech.hyper;
+  E.migrate(s2);
+  assert.strictEqual(s2.planets[0].bld.terra, 0); assert.strictEqual(s2.tech.hyper, 0); assert(s2.settings);
+  const end = s2.planets[0].bq[0].end - s2.t;
+  E.advance(s2, s2.t - 5 * HOUR);
+  assert.strictEqual(s2.planets[0].bq[0].end - s2.t, end, 'Restzeit bleibt gleich');
+  assert.throws(() => E.deserialize('{"foo":1}'));
+  assert(json.length < 40000, 'Spielstand ' + json.length + ' Zeichen');
+});
+
+test('Händler, Börse, Aufträge, Tagesaufträge, Relikte', () => {
+  const s = E.newGame(T0, 12), p = rich(s, 1e6);
+  const rate = E.marketRate(s, 'erz', 'he3', T0);
+  assert(rate > 0.15 && rate < 0.5, 'Kurs ' + rate);
+  const r = E.trade(s, p, 'erz', 'he3', 10000);
+  assert(r.ok && r.got === Math.floor(10000 * rate));
+  // Hin- und Rücktausch darf sich nie lohnen
+  for (let i = 0; i < 200; i++) { const t = T0 + i * 31 * MIN; for (const a of D.RES) for (const b of D.RES) if (a !== b) assert(E.marketRate(s, a, b, t) * E.marketRate(s, b, a, t) < 1); }
+  p.bld.solar = 1;
+  let ms = E.missionState(s); assert(ms.done);
+  assert(E.claimMission(s, p).ok); assert.strictEqual(s.mission, 1);
+  assert(!E.claimMission(s, p).ok);
+  E.advance(s, T0 + 1000);
+  assert.strictEqual(E.dailyState(s).length, 3);
+  E.build(s, p, 'labor');
+  const cost = E.speedCost(p.bq[0].end - s.t), rel = s.relikte;
+  assert(E.speedUp(s, 'bld', p).ok);
+  assert.strictEqual(p.bld.labor, 1); assert.strictEqual(s.relikte, rel - cost);
+  // Händler
+  s.timers.event = s.t + 1000;
+  const orig = E.rand; E.rand = () => 0.999;      // letztes Ereignis in der Liste = Wanderhändler
+  E.advance(s, s.t + 2000); E.rand = orig;
+  assert(s.trader && s.trader.offers.length === 3, 'Händler da');
+  s.relikte = 10;
+  assert(E.traderBuy(s, p, 3).ok); assert(!E.traderBuy(s, p, 3).ok);
+  E.advance(s, s.t + 46 * MIN);
+  assert.strictEqual(s.trader, null, 'Händler zieht weiter');
+});
+
+test('Rangliste und Punkte', () => {
+  const s = E.newGame(T0, 13);
+  const rows = E.ranking(s, T0 + 10 * HOUR);
+  assert.strictEqual(rows.length, D.RIVALS.length + 1);
+  assert(rows.some(r => r.me));
+});
+
+test('Alle Voraussetzungen verweisen auf existierende Gebäude und Technologien', () => {
+  for (const table of [D.BLD, D.TECH, D.SHIP, D.DEF]) for (const id in table) {
+    const req = table[id].req || {};
+    for (const b in (req.bld || {})) assert(D.BLD[b], id + ' → ' + b);
+    for (const t in (req.tech || {})) assert(D.TECH[t], id + ' → ' + t);
+    for (const r in (table[id].rf || {})) assert(r === '_def' || D.SHIP[r] || D.DEF[r], id + ' rf ' + r);
+  }
+  for (const m of D.MISSIONS) { const c = m.c; if (c[0] === 'bld') assert(D.BLD[c[1]]); if (c[0] === 'tech') assert(D.TECH[c[1]]); if (c[0] === 'ship') assert(D.SHIP[c[1]]); if (c[0] === 'def') assert(D.DEF[c[1]]); }
+  for (const t of [D.NPC_SHIPS, D.NPC_DEF]) for (const row of t) { let w = 0; for (const id in row[1]) { assert(D.SHIP[id] || D.DEF[id]); w += row[1][id]; } assert(Math.abs(w - 1) < 1e-9); }
+});
+
+console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

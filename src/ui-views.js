@@ -1,0 +1,383 @@
+/* Sternwerk – Oberfläche, Teil 2: die fünf Ansichten (Basis, Ausbau, Flotte, Galaxie, Mehr).
+   Jede Ansicht gibt HTML als Text zurück; ui-core.js zeichnet nur neu, wenn sich der Text ändert.
+   Laufende Werte (Countdowns, Balken) stehen als data-Attribute drin und werden im Sekundentakt nachgetragen. */
+(function () {
+  'use strict';
+  const U = window.SWUI, E = U.E, D = U.D, K = D.K, ic = U.ic, esc = U.esc, num = U.num;
+  const V = U.views = {};
+  const MICON = { angriff: 'waffen', spionage: 'spio', transport: 'frachter', stationieren: 'frachter', kolonie: 'siedler', bergung: 'berger', expedition: 'tief', raid: 'alarm' };
+  const TECH_SHORT = { energie: '+3 % Energie je Stufe', bergbau: '+3 % Förderung je Stufe', antrieb: '+10 % Fluggeschwindigkeit je Stufe', computer: '+1 Flottenslot je Stufe', panzer: '+10 % Hülle je Stufe',
+    waffen: '+10 % Angriff je Stufe', schild: '+10 % Schilde je Stufe', spio: 'Genauere Spähberichte', astro: 'Kolonien und Expeditionen', hyper: '+8 % Laderaum je Stufe' };
+  U.MICON = MICON;
+
+  /* ---------- gemeinsame Bausteine ---------- */
+  function speedBtn(kind, q) {
+    const S = U.S, left = q.end - S.t;
+    if (left < 20000) return '';
+    const c = E.speedCost(left);
+    return '<button class="btn ghost sm" data-a="speed" data-k="' + kind + '"' + (S.relikte < c ? ' disabled' : '') + ' aria-label="Sofort fertigstellen für ' + c + ' Relikte">Sofort <span class="c c-relikte">' + ic('relikte') + c + '</span></button>';
+  }
+  function queueRows(p, kinds) {
+    const S = U.S; let h = '';
+    const line = (icon, title, lv, i, q, running, cancel, kind) =>
+      '<div class="row"><span class="ico sm">' + ic(icon) + '</span><div class="grow"><div class="ttl">' + title + ' <span class="lv">' + lv + '</span></div>' +
+      (running ? '<div class="sub">noch <span class="num" data-cd="' + q.end + '"></span></div><div class="pb"><b data-pb="' + q.end + '" data-s="' + q.start + '"></b></div>' : '<div class="sub">wartet in der Schleife</div>') +
+      '</div>' + (running && kind ? speedBtn(kind, q) : '') + '<button class="icon-btn" data-a="' + cancel + '" data-i="' + i + '" aria-label="' + title + ' abbrechen">' + ic('close') + '</button></div>';
+    if (kinds.indexOf('bld') >= 0) p.bq.forEach((q, i) => { h += line(q.id, D.BLD[q.id].name, 'Stufe ' + q.lvl, i, q, i === 0, 'cancelBuild', 'bld'); });
+    if (kinds.indexOf('tech') >= 0) S.rq.forEach((q, i) => { h += line(q.id, D.TECH[q.id].name, 'Stufe ' + q.lvl, i, q, i === 0, 'cancelResearch', 'tech'); });
+    if (kinds.indexOf('unit') >= 0) p.sq.forEach((q, i) => {
+      const def = E.unitDef(q.k, q.id);
+      h += '<div class="row"><span class="ico sm">' + ic(q.id) + '</span><div class="grow"><div class="ttl">' + q.n + '× ' + def.name + ' <span class="lv">' + q.done + ' fertig</span></div>' +
+        (i === 0 ? '<div class="sub">nächste Einheit in <span class="num" data-cd="' + q.next + '"></span>, alle in <span class="num" data-cd="' + (q.next + (q.n - q.done - 1) * q.unit) + '"></span></div><div class="pb"><b data-pb="' + q.next + '" data-s="' + (q.next - q.unit) + '"></b></div>'
+          : '<div class="sub">wartet in der Schleife</div>') +
+        '</div><button class="icon-btn" data-a="cancelUnit" data-i="' + i + '" aria-label="' + def.name + ' abbrechen">' + ic('close') + '</button></div>';
+    });
+    return h;
+  }
+  function fleetRow(f) {
+    const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t);
+    const name = f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
+    const when = f.st === 'hin' ? f.t1 : f.st === 'halt' ? f.t2 : f.t3;
+    const state = f.st === 'hin' ? 'Hinflug, Ankunft in ' : f.st === 'halt' ? 'Erkundet, Rückflug beginnt in ' : 'Rückflug, zu Hause in ';
+    const cargo = f.cargo.erz + f.cargo.sil + f.cargo.he3;
+    return '<div class="row"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(name) + ' ' + f.to[0] + ':' + f.to[1] + '</span></div>' +
+      '<div class="sub">' + state + '<span class="num" data-cd="' + when + '"></span></div><div class="sub">' + U.unitList(f.ships, D.SHIP) + (cargo >= 1 ? ', Fracht ' + num(cargo) : '') + '</div></div>' +
+      (f.st !== 'rueck' ? '<button class="btn ghost sm" data-a="recall" data-id="' + f.id + '">Zurückrufen</button>' : '') + '</div>';
+  }
+  function raidCard(f) {
+    const S = U.S, tp = E.planet(S, f.tpid), n = Object.keys(f.ships).reduce((a, id) => a + f.ships[id], 0);
+    const who = D.FACTION[f.src] ? D.FACTION[f.src].name : 'Piraten';
+    return '<div class="card warn"><h3>Angriff auf ' + esc(tp ? tp.name : '?') + ' in <span class="num" data-cd="' + f.t1 + '"></span></h3><p>' + who + ' mit ' +
+      ((S.tech.spio || 0) >= 2 ? U.unitList(f.ships, D.SHIP) : num(n) + (n === 1 ? ' Schiff' : ' Schiffen') + ' (Sensortechnik 2 zeigt die Typen)') +
+      '. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Gib sie vorher aus oder verstärke die Abwehr.</p></div>';
+  }
+  function missionCard() {
+    const S = U.S, m = E.missionState(S);
+    if (!m) return '<div class="card"><h3>Alle Aufträge erledigt</h3><p>Der Sternenarm gehört dir. Tagesaufträge findest du weiter unter „Mehr“.</p></div>';
+    return '<div class="card' + (m.done ? ' act' : '') + '"><div class="k">Auftrag ' + (m.idx + 1) + ' von ' + m.total + '</div><h3>' + m.m.t + '</h3><p>' + m.m.d + '</p>' +
+      (m.need > 1 ? '<div class="pb go"><b style="width:' + Math.round(m.cur / m.need * 100) + '%"></b></div>' : '') +
+      '<div class="foot">' + U.gain(m.m.r) + (m.done ? '<button class="btn" data-a="claim">Belohnung abholen</button>'
+        : (m.need > 1 ? '<span class="mute num">' + num(m.cur) + ' von ' + num(m.need) + '</span>' : '') + '<button class="btn ghost sm" data-a="missionGo">' + MGO[m.m.c[0]][2] + '</button>') + '</div></div>';
+  }
+  /* Wohin ein Auftrag führt: [Ansicht, Unterseite, Beschriftung] */
+  const MGO = { bld: ['ausbau', 'gebaeude', 'Zu den Gebäuden'], tech: ['ausbau', 'forschung', 'Zur Forschung'], ship: ['ausbau', 'werft', 'Zur Werft'], def: ['ausbau', 'abwehr', 'Zur Abwehr'],
+    stat: ['galaxie', null, 'Zur Galaxie'], planets: ['galaxie', null, 'Zur Galaxie'] };
+  U.MGO = MGO;
+  U.missionCard = missionCard;
+
+  /* ================= Basis ================= */
+  V.basis = function () {
+    const S = U.S, p = U.cur(), pos = D.POS[p.pos], r = E.rates(S, p, S.t);
+    let h = '<section class="hero"><canvas id="heroCv"></canvas><div class="txt">' +
+      '<button class="hero-name" data-a="rename" aria-label="Planet umbenennen">' + esc(p.name) + ic('stift') + '</button>' +
+      '<p>' + pos.name + ' auf Platz ' + p.sys + ':' + p.pos + '</p>' +
+      '<p>' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut' + (p.trait && p.trait !== 'weit' ? ', ' + D.TRAIT[p.trait].text : '') + '</p></div></section>';
+    for (const f of U.hostile()) h += raidCard(f);
+    h += missionCard();
+    if (S.trader) h += '<div class="card act"><h3>Wanderhändler angedockt</h3><p>Er bleibt noch <span class="num" data-cd="' + S.trader.until + '"></span>.</p><div class="foot"><button class="btn ghost sm" data-a="go" data-v="haendler">Angebote ansehen</button></div></div>';
+    const q = queueRows(p, ['bld', 'tech', 'unit']);
+    h += '<div class="sec"><h2>In Arbeit</h2></div>' + (q || '<p class="empty">Gerade wird nichts gebaut. Unter „Ausbau“ steht, was als Nächstes geht.</p>');
+    const fl = S.fleets.filter(f => f.own === 'p');
+    if (fl.length) h += '<div class="sec"><h2>Flotten unterwegs</h2></div>' + fl.map(fleetRow).join('');
+    h += '<div class="sec"><h2>Förderung</h2><table class="tbl"><thead><tr><th></th><th>je Stunde</th><th>Lager</th><th>voll in</th></tr></thead><tbody>';
+    for (const k of D.RES) h += '<tr><td><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span></td><td>' + (r.prod[k] >= 0 ? '+' : '−') + num(Math.abs(r.prod[k])) + '</td><td>' + num(r.cap[k]) + '</td><td data-full="' + k + '"></td></tr>';
+    h += '<tr><td><span class="c c-en">' + ic('en') + 'Energie</span></td><td colspan="3">' + num(r.enProd) + ' erzeugt, ' + num(r.enUse) + ' gebraucht</td></tr></tbody></table>';
+    if (r.factor < 1) h += '<p class="err" style="margin-top:8px">Zu wenig Energie: Die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' %. Bau das Solarfeld aus.</p>';
+    h += '</div>';
+    const boosts = S.boosts.filter(b => b.until > S.t && (b.pid == null || b.pid === p.id));
+    if (boosts.length) h += '<div class="sec"><h2>Ereignisse</h2></div>' + boosts.map(b => '<div class="row"><span class="ico sm">' + ic(b.key === 'solar' ? 'en' : b.key) + '</span><div class="grow"><div class="ttl">' + b.t + '</div><div class="sub">+' + Math.round((b.mult - 1) * 100) + ' % ' + (b.key === 'solar' ? 'Solarenergie' : D.RES_NAME[b.key]) + ', noch <span class="num" data-cd="' + b.until + '"></span></div></div></div>').join('');
+    return h;
+  };
+
+  /* ================= Ausbau ================= */
+  function effectText(p, id, lvl) {
+    const S = U.S, a = E.bldEffect(S, p, id, lvl - 1), b = E.bldEffect(S, p, id, lvl);
+    const faster = (x, y) => Math.round((1 - x / y) * 100);
+    switch (id) {
+      case 'erzmine': case 'silmine': case 'he3': return '+' + num(b.prod - a.prod) + ' ' + D.RES_SHORT[b.res] + ' je Std., −' + num(b.use - a.use) + ' Energie';
+      case 'solar': return '+' + num(b.en - a.en) + ' Energie';
+      case 'fusion': return '+' + num(b.en - a.en) + ' Energie, −' + num(b.he3 - a.he3) + ' He-3 je Std.';
+      case 'erzlager': case 'sillager': case 'he3tank': return 'Fasst dann ' + num(b.cap) + ' statt ' + num(a.cap);
+      case 'robo': return 'Gebäude bauen ' + faster(a.speed, b.speed) + ' % schneller';
+      case 'werft': return 'Schiffe und Abwehr bauen ' + faster(a.speed, b.speed) + ' % schneller';
+      case 'labor': return 'Forschung läuft ' + faster(a.speed, b.speed) + ' % schneller';
+      case 'nani': return 'Gebäude, Schiffe und Abwehr bauen ein Drittel schneller';
+      case 'terra': return '+6 Felder';
+    }
+    return '';
+  }
+  U.effectText = effectText;
+  function lockLine(miss) { return '<div class="sub">' + ic('schloss') + ' Benötigt ' + miss.join(', ') + '</div>'; }
+  function whyNot(i) {
+    if (i.err === 'Rohstoffe fehlen') return '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>';
+    return i.err ? '<div class="eta">' + i.err + '</div>' : '';
+  }
+  function lvText(lvl, queued, none) {
+    if (!queued) return lvl ? 'Stufe ' + lvl : none;
+    return (lvl ? 'Stufe ' + lvl + ', ' : '') + 'Stufe ' + (lvl + queued) + ' in Arbeit';
+  }
+  function buildRow(p, id) {
+    const S = U.S, def = D.BLD[id], i = E.buildInfo(S, p, id), lvl = p.bld[id] || 0, queued = i.lvl - 1 - lvl;
+    const title = '<div class="ttl">' + def.name + ' <span class="lv">' + lvText(lvl, queued, 'noch nicht gebaut') + '</span></div>';
+    const body = i.locked ? lockLine(i.miss)
+      : '<div class="sub">' + effectText(p, id, i.lvl) + '</div><div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' + whyNot(i);
+    return '<div class="row' + (i.locked ? ' locked' : '') + '"><button class="ico" data-a="info" data-k="bld" data-id="' + id + '" aria-label="Details zu ' + def.name + '">' + ic(id) + '</button><div class="grow">' + title + body + '</div>' +
+      (i.locked ? '' : '<button class="btn" data-a="build" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + (lvl || queued ? 'Ausbauen' : 'Bauen') + '</button>') + '</div>';
+  }
+  function buildings(p) {
+    let h = queueRows(p, ['bld']);
+    h += '<div class="sec"><p class="note">' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut. In der Bauschleife ist Platz für ' + K.queueMax + ' Aufträge.</p></div>';
+    for (const g of D.BLD_GROUPS) {
+      h += '<div class="grp">' + g[1] + '</div>';
+      for (const id of D.BLD_ORDER) if (D.BLD[id].grp === g[0]) h += buildRow(p, id);
+    }
+    return h;
+  }
+  function research(p) {
+    const S = U.S;
+    if (!(p.bld.labor > 0)) return '<div class="card"><h3>Kein Forschungslabor auf ' + esc(p.name) + '</h3><p>Geforscht wird dort, wo ein Labor steht. Bau eines unter Gebäude, Abschnitt Anlagen.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
+    let h = queueRows(p, ['tech']);
+    h += '<div class="sec"><p class="note">Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager von ' + esc(p.name) + ', das Tempo bestimmt das Labor hier (Stufe ' + p.bld.labor + ').</p></div>';
+    for (const id of D.TECH_ORDER) {
+      const def = D.TECH[id], i = E.researchInfo(S, p, id), lvl = S.tech[id] || 0, queued = i.lvl - 1 - lvl;
+      const title = '<div class="ttl">' + def.name + ' <span class="lv">' + lvText(lvl, queued, 'unerforscht') + '</span></div>';
+      const body = i.locked ? lockLine(i.miss)
+        : '<div class="sub">' + TECH_SHORT[id] + '</div><div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' + whyNot(i);
+      h += '<div class="row' + (i.locked ? ' locked' : '') + '"><button class="ico" data-a="info" data-k="tech" data-id="' + id + '" aria-label="Details zu ' + def.name + '">' + ic(id) + '</button><div class="grow">' + title + body + '</div>' +
+        (i.locked ? '' : '<button class="btn" data-a="research" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>Erforschen</button>') + '</div>';
+    }
+    return h;
+  }
+  U.statLine = function (def) {
+    const parts = [];
+    if (def.a > 1) parts.push('Angriff ' + num(def.a));
+    parts.push('Schild ' + num(def.s), 'Hülle ' + num(def.h));
+    if (def.cargo >= 1000) parts.push('Laderaum ' + num(def.cargo));
+    return parts.join(', ');
+  };
+  function qtyCtl(k, max) {
+    const v = U.ui.qty[k] || '';
+    return '<span class="qty"><button data-a="qty" data-k="' + k + '" data-d="-1" aria-label="Weniger">' + ic('minus') + '</button>' +
+      '<input id="q-' + k.replace(':', '-') + '" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="' + k + '" data-max="' + max + '" value="' + esc(v) + '" placeholder="0" aria-label="Anzahl">' +
+      '<button data-a="qty" data-k="' + k + '" data-d="1" aria-label="Mehr">' + ic('plus') + '</button></span>';
+  }
+  U.qtyCtl = qtyCtl;
+  function unitRow(p, kind, id) {
+    const S = U.S, def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), have = (kind === 's' ? p.ships[id] : p.def[id]) || 0, k = kind + ':' + id;
+    const q = Math.max(0, Math.floor(Number(U.ui.qty[k]) || 0));
+    const title = '<div class="ttl">' + def.name + ' <span class="lv">' + (have ? num(have) + ' vorhanden' : 'keine vorhanden') + '</span></div>';
+    let body;
+    if (i.locked) body = lockLine(i.miss);
+    else {
+      body = '<div class="sub">' + (id === 'sonde' ? 'Unbewaffnet, sehr schnell' : U.statLine(def)) + '</div><div class="meta">' + U.cost(def.cost, p, Math.max(1, q)) + '<span class="t">' + ic('uhr') + U.dur(i.time * Math.max(1, q)) + '</span></div>';
+      if (i.err && i.err !== 'Rohstoffe fehlen') body += '<div class="eta">' + i.err + '</div>';
+      else if (i.max < 1) body += '<div class="eta" data-eta="' + def.cost.join(',') + '"></div>';
+      if (!i.err || i.err === 'Rohstoffe fehlen') body += '<div class="unit-ctl">' + qtyCtl(k, i.max) +
+        '<button class="chip" data-a="qty" data-k="' + k + '" data-d="max"' + (i.max < 1 ? ' disabled' : '') + '>max. ' + num(i.max) + '</button>' +
+        '<button class="btn sm" data-a="produce" data-k="' + kind + '" data-id="' + id + '"' + (q < 1 || q > i.max ? ' disabled' : '') + '>Bauen</button></div>';
+    }
+    return '<div class="row' + (i.locked ? ' locked' : '') + '" style="align-items:flex-start"><button class="ico" data-a="info" data-k="' + (kind === 's' ? 'ship' : 'def') + '" data-id="' + id + '" aria-label="Details zu ' + def.name + '">' + ic(id) + '</button><div class="grow">' + title + body + '</div></div>';
+  }
+  function units(p, kind) {
+    if (!(p.bld.werft > 0)) return '<div class="card"><h3>Keine Raumwerft auf ' + esc(p.name) + '</h3><p>Schiffe und Verteidigungsanlagen entstehen in der Raumwerft. Sie braucht eine Montagehalle der Stufe 2.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
+    let h = queueRows(p, ['unit']);
+    if (kind === 'd') h += '<div class="sec"><p class="note">Abwehr bleibt am Boden und schützt nur diesen Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.</p></div>';
+    for (const id of (kind === 's' ? D.SHIP_ORDER : D.DEF_ORDER)) h += unitRow(p, kind, id);
+    return h;
+  }
+  V.ausbau = function () {
+    const ui = U.ui, p = U.cur();
+    let h = '<div class="seg" role="tablist">' + [['gebaeude', 'Gebäude'], ['forschung', 'Forschung'], ['werft', 'Werft'], ['abwehr', 'Abwehr']].map(t =>
+      '<button role="tab" data-a="sub" data-v="' + t[0] + '" aria-selected="' + (ui.sub === t[0]) + '">' + t[1] + '</button>').join('') + '</div>';
+    if (ui.sub === 'gebaeude') h += buildings(p);
+    else if (ui.sub === 'forschung') h += research(p);
+    else h += units(p, ui.sub === 'werft' ? 's' : 'd');
+    return h;
+  };
+
+  /* ================= Flotte ================= */
+  V.flotte = function () {
+    const S = U.S, p = U.cur();
+    let h = '';
+    for (const f of U.hostile()) h += raidCard(f);
+    h += '<div class="sec"><h2>Unterwegs</h2><p class="note">' + E.fleetsOut(S) + ' von ' + E.fleetSlots(S) + ' Flotten' + (E.expSlots(S) ? ', ' + E.expOut(S) + ' von ' + E.expSlots(S) + ' Expeditionen' : '') + '. Mehr Slots bringt der Leitrechner.</p></div>';
+    const fl = S.fleets.filter(f => f.own === 'p');
+    h += fl.length ? fl.map(fleetRow).join('') : '<p class="empty">Keine Flotte unterwegs.</p>';
+    h += '<div class="sec"><h2>Auf ' + esc(p.name) + '</h2></div>';
+    const ids = D.SHIP_ORDER.filter(id => p.ships[id] >= 1);
+    if (!ids.length) h += '<p class="empty">Hier stehen keine Schiffe. Gebaut werden sie unter Ausbau, Werft.</p>';
+    else {
+      for (const id of ids) h += '<div class="row"><button class="ico sm" data-a="info" data-k="ship" data-id="' + id + '" aria-label="Details zu ' + D.SHIP[id].name + '">' + ic(id) + '</button><div class="grow"><div class="ttl">' + D.SHIP[id].name + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
+      h += '<div class="sec"><button class="btn" data-a="tab" data-v="galaxie">Ziel in der Galaxie wählen</button><p class="note" style="margin-top:8px">Flotten startest du, indem du in der Galaxie ein Ziel antippst.</p></div>';
+    }
+    const defs = D.DEF_ORDER.filter(id => p.def[id] >= 1);
+    h += '<div class="sec"><h2>Abwehr</h2><p class="note">' + (defs.length ? U.unitList(p.def, D.DEF) : 'Dieser Planet hat keine Verteidigungsanlagen.') + '</p></div>';
+    return h;
+  };
+
+  /* ================= Galaxie ================= */
+  function zone(sys) {
+    for (const id in D.FACTION) { const F = D.FACTION[id]; if (sys >= F.from && sys <= F.to) return id === 'feste' ? 'Ende des Sternenarms' : 'Gebiet ' + F.adj; }
+    const d = Math.abs(sys - K.homeSys);
+    return d === 0 ? 'Heimatsystem' : 'Freier Raum';
+  }
+  U.threat = function (kind, lvl) {
+    const S = U.S, p = U.cur(), budget = E.npcTemplate(kind, lvl).budget;
+    let mine = 0;
+    for (const id in p.ships) if (D.SHIP[id].a >= 40) mine += E.sum3(D.SHIP[id].cost) * p.ships[id];
+    if (!mine) return 'none';
+    mine *= 1 + 0.12 * ((S.tech.waffen || 0) + (S.tech.schild || 0) + (S.tech.panzer || 0)) / 3 - 0.12 * Math.floor(lvl / 3);
+    return mine >= budget * 1.6 ? 'easy' : mine >= budget * 0.7 ? 'mid' : 'hard';
+  };
+  function systemRow(t) {
+    const S = U.S, info = t.info;
+    let disc, title, sub, tags = '';
+    if (t.kind === 'tief') { disc = 't-tief'; title = 'Tiefraum'; sub = 'Ziel für Expeditionen'; }
+    else if (t.kind === 'own') { disc = 't-' + info.type + ' o-own'; title = esc(t.planet.name); sub = info.typeName + ', deine Welt'; }
+    else if (t.kind === 'npc') {
+      const n = t.npc;
+      disc = 't-' + info.type + (n.k === 'wrack' ? '' : ' o-' + n.k);
+      title = esc(n.n);
+      sub = n.k === 'pirat' ? 'Piratennest' : n.k === 'wrack' ? 'Niemand zu Hause, Lager voll' : n.cap ? 'Hauptwelt, ' + D.FACTION[n.f].name : D.FACTION[n.f].name;
+      if (n.k !== 'wrack') tags += '<span class="tag ' + U.threat(n.k, t.lvl) + '">Stufe ' + t.lvl + '</span>';
+      if (n.spy) tags += '<span class="tag">' + ic('spio') + 'Bericht</span>';
+    } else { disc = 't-leer'; title = 'Freier Platz'; sub = info.typeName + ', ' + info.fields + ' Felder' + (info.trait ? ', ' + (info.trait === 'weit' ? 'weitläufig' : D.TRAIT[info.trait].text) : ''); }
+    if (t.debris) tags += '<span class="tag">' + ic('truemmer') + U.short(t.debris.erz + t.debris.sil) + '</span>';
+    return '<button class="row tap" data-a="target" data-s="' + t.sys + '" data-p="' + t.pos + '"><span class="pos">' + (t.pos === K.deepPos ? '' : t.pos) + '</span><span class="pd ' + disc + '"></span>' +
+      '<span class="grow"><span class="ttl">' + title + '</span><span class="sub" style="display:block">' + sub + '</span></span><span class="btn-row" style="justify-content:flex-end">' + tags + '</span></button>';
+  }
+  V.galaxie = function () {
+    const S = U.S, sys = U.ui.gsys, p = U.cur();
+    let h = '<div class="gal-nav"><button class="btn ghost sm" data-a="gsys" data-d="-1" aria-label="Vorheriges System"' + (sys <= 1 ? ' disabled' : '') + '>' + ic('back') + '</button>' +
+      '<div class="sys">System ' + sys + '<small>' + zone(sys) + '</small></div>' +
+      '<button class="btn ghost sm" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>' +
+      '<div class="arm" id="arm" role="slider" aria-label="System wählen" aria-valuemin="1" aria-valuemax="' + K.systems + '" aria-valuenow="' + sys + '"><canvas id="armCv"></canvas></div>';
+    h += E.systemView(S, sys, S.t).map(systemRow).join('');
+    h += '<div class="sec btn-row">' + (sys !== p.sys ? '<button class="btn ghost sm" data-a="gsys" data-v="' + p.sys + '">' + ic('heim') + 'Zu ' + esc(p.name) + '</button>' : '') +
+      '<span class="note" style="align-self:center">Die Leiste zeigt den ganzen Sternenarm: Striche sind Gegner, gelbe Punkte deine Welten. Tippen springt.</span></div>';
+    return h;
+  };
+
+  /* ================= Mehr ================= */
+  const MORE = {};
+  const CAT = { kampf: 'kampf', alarm: 'kampf', spio: 'flotte', flotte: 'flotte', expedition: 'flotte', ereignis: 'ereignis', system: 'ereignis' };
+  const MSG_ICON = { kampf: 'waffen', alarm: 'alarm', spio: 'spio', flotte: 't_flotte', expedition: 'tief', ereignis: 'en', system: 'funk' };
+  MORE.nachrichten = function () {
+    const S = U.S, f = U.ui.filter;
+    let h = '<div class="sec"><h2>Nachrichten</h2><div class="chips" style="margin-top:8px">' +
+      [['alle', 'Alle'], ['kampf', 'Kämpfe'], ['flotte', 'Flotten'], ['ereignis', 'Ereignisse']].map(c => '<button class="chip" data-a="filter" data-v="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('') +
+      (E.unread(S) ? '<button class="chip" data-a="readAll">Alle gelesen</button>' : '') + '</div></div>';
+    const list = S.msgs.filter(m => f === 'alle' || CAT[m.type] === f);
+    if (!list.length) return h + '<p class="empty">Hier ist noch nichts eingegangen.</p>';
+    for (const m of list) h += '<button class="row tap' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span>' +
+      '<span class="sub" style="display:block">' + U.clock(m.t) + '</span></span>' + ic('chev', 'go') + '</button>';
+    return h;
+  };
+  MORE.auftraege = function () {
+    const S = U.S;
+    let h = '<div class="sec"><h2>Aufträge</h2></div>' + missionCard();
+    h += '<div class="sec"><h2>Tagesaufträge</h2><p class="note">Jeden Tag um Mitternacht gibt es drei neue.</p></div>';
+    E.dailyState(S).forEach((d, i) => {
+      h += '<div class="row"><span class="ico sm">' + ic(d.t.claimed ? 'check' : 'auftrag') + '</span><div class="grow"><div class="ttl">' + d.t.t + '</div>' +
+        (d.t.claimed ? '<div class="sub">Belohnung abgeholt</div>' : '<div class="meta">' + U.gain(d.r) + '<span class="t num">' + d.cur + ' von ' + d.t.n + '</span></div><div class="pb go"><b style="width:' + Math.round(d.cur / d.t.n * 100) + '%"></b></div>') + '</div>' +
+        (d.done && !d.t.claimed ? '<button class="btn sm" data-a="claimDaily" data-i="' + i + '">Abholen</button>' : '') + '</div>';
+    });
+    return h;
+  };
+  MORE.haendler = function () {
+    const S = U.S, p = U.cur(), mk = U.ui.market;
+    let h = '<div class="sec"><h2>Wanderhändler</h2>';
+    if (!S.trader) h += '<p class="note">Gerade ist keiner da. Er kommt alle paar Stunden vorbei, manchmal folgt er auch einer Expedition nach Hause.</p></div>';
+    else {
+      h += '<p class="note">Angedockt an ' + esc(p.name) + ', bleibt noch <span class="num" data-cd="' + S.trader.until + '"></span>. Jedes Angebot gilt einmal.</p></div>';
+      for (const o of S.trader.offers) {
+        const can = !o.used && (o.pay.relikte || 0) <= S.relikte && D.RES.every(k => (o.pay[k] || 0) <= p.res[k]);
+        h += '<div class="row"><div class="grow"><div class="ttl">' + o.t + '</div><div class="sub">' + o.d + '</div>' +
+          '<div class="meta"><span class="mute">Du bekommst</span>' + U.gain(o.get) + '</div><div class="meta"><span class="mute">Preis</span>' + U.gain(o.pay) + '</div></div>' +
+          '<button class="btn sm" data-a="traderBuy" data-id="' + o.id + '"' + (can ? '' : ' disabled') + '>' + (o.used ? 'Gekauft' : 'Kaufen') + '</button></div>';
+      }
+    }
+    const ms = U.marketSum();
+    const chips = (which, sel) => D.RES.map(k => '<button class="chip" data-a="market" data-w="' + which + '" data-v="' + k + '" aria-pressed="' + (sel === k) + '">' + ic(k) + D.RES_SHORT[k] + '</button>').join('');
+    h += '<div class="sec"><h2>Rohstoffbörse</h2><p class="note">Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Getauscht wird im Lager von ' + esc(p.name) + '.</p>' +
+      '<div class="field" style="margin-top:12px"><label>Ich gebe</label><div class="chips">' + chips('from', mk.from) + '</div></div>' +
+      '<div class="field" style="margin-top:10px"><label>Ich bekomme</label><div class="chips">' + chips('to', mk.to) + '</div></div>' +
+      '<div class="field" style="margin-top:10px"><label for="q-market">Menge ' + D.RES_NAME[mk.from] + ' (im Lager: ' + num(p.res[mk.from]) + ')</label>' +
+      '<div class="unit-ctl" style="margin-top:0"><input id="q-market" style="width:130px;flex:none" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="market" value="' + esc(U.ui.qty.market || '') + '" placeholder="0">' +
+      [10, 50, 100].map(x => '<button class="chip" data-a="marketPct" data-v="' + x + '">' + (x === 100 ? 'alles' : x + ' %') + '</button>').join('') + '</div></div>' +
+      '<div class="sum" id="mkSum" style="grid-template-columns:1fr">' + ms.html + '</div>' +
+      '<div style="margin-top:12px"><button class="btn wide" id="mkBtn" data-a="trade"' + (ms.ok ? '' : ' disabled') + '>Tauschen</button></div></div>';
+    return h;
+  };
+  U.marketSum = function () {
+    const S = U.S, p = U.cur(), mk = U.ui.market, same = mk.from === mk.to;
+    const rate = same ? 0 : E.marketRate(S, mk.from, mk.to, S.t), amt = Math.max(0, Math.floor(Number(U.ui.qty.market) || 0)), over = amt > p.res[mk.from];
+    return { ok: !same && amt >= 1 && !over && amt * rate >= 1,
+      html: (same ? '<div><span>Kurs</span><span>Wähle zwei verschiedene Rohstoffe</span></div>'
+        : '<div><span>Kurs</span><span>100 ' + D.RES_SHORT[mk.from] + ' für ' + num(100 * rate) + ' ' + D.RES_SHORT[mk.to] + '</span></div>' +
+          '<div><span>Du bekommst</span><span' + (over ? ' class="err"' : '') + '>' + (over ? 'So viel liegt nicht im Lager' : num(amt * rate) + ' ' + D.RES_NAME[mk.to]) + '</span></div>') };
+  };
+  U.marketPatch = function () {
+    const ms = U.marketSum(), sum = U.$('#mkSum'), b = U.$('#mkBtn');
+    if (sum) sum.innerHTML = ms.html;
+    if (b) b.disabled = !ms.ok;
+  };
+  MORE.imperium = function () {
+    const S = U.S, sp = E.spent(S);
+    let h = '<div class="sec"><h2>Imperium</h2><p class="note">' + S.planets.length + ' von ' + E.maxPlanets(S) + ' möglichen Planeten. Jede zweite Stufe Astrokartografie erlaubt eine weitere Kolonie.</p></div>';
+    const tot = { erz: 0, sil: 0, he3: 0 };
+    for (const p of S.planets) {
+      const r = E.rates(S, p, S.t); for (const k of D.RES) tot[k] += r.prod[k];
+      h += '<button class="row tap" data-a="planet" data-id="' + p.id + '"><span class="pd t-' + D.POS[p.pos].type + (p.id === U.cur().id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) + ' <span class="lv">' + p.sys + ':' + p.pos + '</span></span>' +
+        '<span class="sub" style="display:block">Minen ' + p.bld.erzmine + ' / ' + p.bld.silmine + ' / ' + p.bld.he3 + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern' + (p.bq.length ? ', baut' : ', Bauschleife leer') + '</span>' +
+        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + '">' + ic(k) + U.short(p.res[k]) + '</span>').join('') + '</span></span>' + ic('chev', 'go') + '</button>';
+    }
+    h += '<div class="sec"><h2>Gesamt</h2><table class="tbl"><tbody>' + D.RES.map(k => '<tr><td><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + ' je Stunde</span></td><td>+' + num(tot[k]) + '</td></tr>').join('') +
+      '<tr><td>Ausbau und Forschung</td><td>' + num(sp.eco / 1000) + ' Punkte</td></tr><tr><td>Flotte und Abwehr</td><td>' + num(sp.mil / 1000) + ' Punkte</td></tr></tbody></table></div>';
+    h += '<div class="sec"><h2>Forschung</h2><table class="tbl"><tbody>' + D.TECH_ORDER.map(id => '<tr><td>' + D.TECH[id].name + '</td><td>' + (S.tech[id] || 0) + '</td></tr>').join('') + '</tbody></table></div>';
+    return h;
+  };
+  MORE.rangliste = function () {
+    const S = U.S, rows = E.ranking(S, S.t);
+    return '<div class="sec"><h2>Rangliste</h2><p class="note">1 Punkt je 1.000 verbaute Rohstoffe. Die anderen Kommandanten des Sternenarms schlafen nicht.</p><table class="tbl" style="margin-top:8px"><tbody>' +
+      rows.map((r, i) => '<tr' + (r.me ? ' class="me"' : '') + '><td>' + (i + 1) + '. ' + esc(r.name) + '</td><td>' + num(r.pts) + '</td></tr>').join('') + '</tbody></table></div>';
+  };
+  MORE.einstellungen = function () {
+    const S = U.S;
+    return '<div class="sec"><h2>Einstellungen</h2></div>' +
+      '<div class="row"><div class="grow"><div class="ttl">Kommandant</div><div class="sub">' + esc(S.name) + '</div></div><button class="btn ghost sm" data-a="renameMe">Ändern</button></div>' +
+      '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Überfälle</div><div class="sub">Wie oft Piraten deine Planeten angreifen. Vergeltung nach eigenen Angriffen auf Imperien gibt es nur, wenn Überfälle an sind.</div>' +
+      '<div class="chips" style="margin-top:8px">' + [['aus', 'Aus'], ['normal', 'Normal'], ['hart', 'Hart']].map(c => '<button class="chip" data-a="raids" data-v="' + c[0] + '" aria-pressed="' + (S.settings.raids === c[0]) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
+      '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Spielstand sichern</div><div class="sub">Der Spielstand liegt nur auf diesem Gerät' + (U.saveOk === false ? ' und kann hier gerade nicht dauerhaft gespeichert werden' : '') + '. Mit einer Sicherung als Text kannst du ihn aufbewahren oder auf ein anderes Gerät mitnehmen.</div>' +
+      '<div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="backup">Sicherung anzeigen</button><button class="btn ghost sm" data-a="restore">Sicherung einspielen</button></div></div></div>' +
+      '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Neu anfangen</div><div class="sub">Löscht das Werk und startet in einem neu gewürfelten Sternenarm.</div><div class="btn-row" style="margin-top:8px"><button class="btn danger sm" data-a="askReset">Spielstand löschen</button></div></div></div>' +
+      '<div class="sec"><p class="note">Sternwerk ' + D.VERSION + '</p></div>';
+  };
+  MORE.hilfe = function () {
+    const sec = (t, d) => '<div class="sec"><h2>' + t + '</h2><p class="note textblock">' + d + '</p></div>';
+    return sec('So läuft das Werk', 'Minen fördern Erz, Silikat und Helium-3, auch wenn die App zu ist. Ist ein Lager voll, steht die Förderung für diesen Rohstoff. Vor längeren Pausen lohnt sich ein größeres Lager.') +
+      sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
+      sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten.') +
+      sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück.') +
+      sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +
+      sec('Kolonien', 'Astrokartografie erlaubt weitere Planeten. Schick ein Siedlerschiff auf einen freien Platz. Innen ist es heiß (viel Solarenergie), außen kalt (viel Helium-3), in der Mitte gibt es die meisten Felder.') +
+      sec('Expeditionen', 'Der Tiefraum jedes Systems ist ein Ziel für Expeditionen. Je weiter draußen, desto größer Funde und Gefahr. Nimm Frachter für die Funde und Kampfschiffe für Hinterhalte mit.') +
+      sec('Überfälle', 'Ab einer gewissen Größe locken deine Lager Piraten an. Eine Warnung kommt rund zehn Minuten vorher. Verteidigungsanlagen sind günstiger als Schiffe und reparieren sich nach dem Kampf größtenteils selbst.') +
+      sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge. Damit schließt du laufende Bauten und Forschungen sofort ab oder kaufst beim Wanderhändler ein.');
+  };
+  U.MORE = MORE;
+  V.mehr = function () {
+    const S = U.S, ui = U.ui;
+    if (ui.more && MORE[ui.more]) return '<button class="row tap" data-a="more" data-v="" style="min-height:46px;color:var(--mute)">' + ic('back') + '<span class="grow">Mehr</span></button>' + MORE[ui.more]();
+    const un = E.unread(S), cl = E.claimable(S);
+    const item = (v, icon, title, sub, badge) => '<button class="row tap" data-a="more" data-v="' + v + '"><span class="ico">' + ic(icon) + '</span><span class="grow"><span class="ttl">' + title + (badge ? ' <span class="tag mid">' + badge + '</span>' : '') + '</span><span class="sub" style="display:block">' + sub + '</span></span>' + ic('chev', 'go') + '</button>';
+    return '<div class="menu">' +
+      item('nachrichten', 'funk', 'Nachrichten', 'Kampf- und Spähberichte, Ereignisse', un ? un + ' neu' : '') +
+      item('auftraege', 'auftrag', 'Aufträge', 'Auftragskette und drei Tagesaufträge', cl ? cl + ' abholbereit' : '') +
+      item('haendler', 'haendler', 'Händler und Börse', 'Rohstoffe tauschen, Angebote des Wanderhändlers', S.trader ? 'Händler da' : '') +
+      item('imperium', 'imperium', 'Imperium', 'Alle Planeten, Förderung und Forschung im Überblick', '') +
+      item('rangliste', 'rang', 'Rangliste', 'Dein Platz unter den Kommandanten des Sternenarms', '') +
+      item('hilfe', 'hilfe', 'Spielhilfe', 'Energie, Kampf, Kolonien und Expeditionen kurz erklärt', '') +
+      item('einstellungen', 'zahnrad', 'Einstellungen', 'Name, Überfälle, Spielstand sichern', '') + '</div>';
+  };
+})();
