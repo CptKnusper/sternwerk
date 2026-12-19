@@ -33,7 +33,8 @@ const pwaHead = [
   '<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">',
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="mobile-web-app-capable" content="yes">',
-  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+  /* Bewusst KEIN apple-mobile-web-app-status-bar-style=black-translucent: Seit iOS 26 legt das System damit
+     einen Weichzeichner über Statusleiste und Seitenkopf und rechnet die Seitenhöhe um die Statusleiste zu kurz. */
   '<meta name="apple-mobile-web-app-title" content="Sternwerk">'
 ].join('\n');
 const pwaSw = "<script>if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });</script>";

@@ -28,10 +28,18 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 .grow { flex: 1; min-width: 0; }
 [hidden] { display: none !important; }
 
-#app { height: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; position: relative; overflow: hidden; background: var(--hull); }
+/* iOS 26, Homescreen-App: Schiebt das System die Seite unter die Statusleiste, ist der sichtbare Bereich um deren Höhe zu kurz
+   und unter der Tableiste bleibt ein Streifen frei. Dann das Dokument auf Bildschirmhöhe strecken.
+   Greift nur, wenn oben ein Sicherheitsabstand gemeldet wird; sonst bleibt es bei 100 %. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+}
+/* Die App ist ein fest verankerter Rahmen in der Farbe der Kopfzeile: iOS 26 färbt die Statusleiste nach dem
+   obersten fest verankerten Element. So gehen Statusleiste und Kopf nahtlos ineinander über. */
+#app { position: fixed; top: 0; bottom: 0; left: 0; right: 0; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; background: var(--deck); }
 
 /* ---------- Kopf: Planet und Füllstände ---------- */
-#top { flex: none; background: var(--deck); border-bottom: 1px solid var(--line); padding: max(8px, env(safe-area-inset-top)) 12px 9px; }
+#top { flex: none; position: sticky; top: 0; z-index: 3; background: var(--deck); border-bottom: 1px solid var(--line); padding: max(8px, env(safe-area-inset-top)) 12px 9px; }
 .top-row { display: flex; align-items: center; gap: 8px; }
 .planet-btn { display: flex; align-items: center; gap: 8px; min-width: 0; background: none; border: 0; padding: 4px 4px 4px 0; text-align: left; }
 .planet-btn .nm { font: 600 21px/1.1 var(--f-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -58,7 +66,7 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 .alarm-bar { display: flex; align-items: center; gap: 8px; margin: 8px -12px -9px; padding: 8px 12px; background: var(--alarm); color: #2A0B03; font-weight: 600; border: 0; width: calc(100% + 24px); text-align: left; }
 
 /* ---------- Inhalt ---------- */
-#main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 28px; }
+#main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 28px; background: var(--hull); }
 .sec { padding: 18px 16px 0; }
 .sec > h2 { margin-bottom: 2px; }
 .note { color: var(--mute); font-size: 15px; }
