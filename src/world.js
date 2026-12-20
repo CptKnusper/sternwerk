@@ -171,6 +171,7 @@
       value += sum3(d.cost) * n; attack += d.a * n;
       if (id === 'berger') berg += d.cargo * cg * n;
     }
+    fuel *= Math.max(0.4, 1 - 0.04 * (s.tech.treibstoff || 0));                                               // Treibstoffeffizienz
     return { speed: count ? speed : 0, cargo: Math.floor(cargo), fuel: fuel, count: count, value: value, attack: attack, bergCargo: Math.floor(berg) };
   };
   E.dist = (a, b) => a[0] === b[0] ? 500 + 100 * Math.abs(a[1] - b[1]) : 2000 + 1000 * Math.abs(a[0] - b[0]);
@@ -264,20 +265,33 @@
     D.RES.forEach((r, i) => { const n = Math.floor(want[i] * k); got[r] = n; arr[i] -= n; f.cargo[r] += n; });
     return got;
   }
-  function rebuildDef(before, after) {
+  function rebuildDef(before, after, share) {
     const o = {};
     for (const id in before) {
       const lost = before[id] - (after[id] || 0);
-      const back2 = clamp(Math.round(lost * K.defRebuild + (E.rand() - 0.5)), 0, lost);
+      const back2 = clamp(Math.round(lost * (share || K.defRebuild) + (E.rand() - 0.5)), 0, lost);
       o[id] = (after[id] || 0) + back2;
     }
     return o;
   }
+  /* Feldreparatur: Hat die eigene Seite den Kampf überstanden, kehrt ein Teil der verlorenen Schiffe zurück.
+     Ändert "after" und liefert, was repariert wurde (für den Bericht). */
+  function fieldRepair(s, before, after) {
+    const rate = Math.min(0.3, 0.03 * (s.tech.reparatur || 0)), got = {};
+    if (!rate) return null;
+    for (const id in before) {
+      const lost = before[id] - (after[id] || 0), n = clamp(Math.floor(lost * rate + E.rand()), 0, lost);
+      if (n > 0) { after[id] = (after[id] || 0) + n; got[id] = n; }
+    }
+    return Object.keys(got).length ? got : null;
+  }
+  E.defShare = s => Math.min(0.94, K.defRebuild + 0.03 * (s.tech.reparatur || 0));
   function addDebris(s, k, r) {
     let erz = 0, sil = 0;
+    const share = Math.min(0.5, K.debrisShare + 0.02 * (s.tech.recycling || 0));                                // Trümmerverwertung
     for (const side of [r.att, r.def.ships]) for (const id in side.before) {
       const lost = side.before[id] - (side.after[id] || 0);
-      if (lost > 0) { erz += D.SHIP[id].cost[0] * lost * K.debrisShare; sil += D.SHIP[id].cost[1] * lost * K.debrisShare; }
+      if (lost > 0) { erz += D.SHIP[id].cost[0] * lost * share; sil += D.SHIP[id].cost[1] * lost * share; }
     }
     erz = Math.floor(erz); sil = Math.floor(sil);
     if (erz + sil > 0 && k) { const d = s.debris[k] || (s.debris[k] = { erz: 0, sil: 0 }); d.erz += erz; d.sil += sil; }
@@ -379,12 +393,14 @@
       return back(s, f, T);
     }
     const r = E.battle({ ships: f.ships, tech: s.tech }, { ships: nonZero(n.s), def: nonZero(n.d), tech: { waffen: tpl.tech, schild: tpl.tech, panzer: tpl.tech } });
-    f.ships = nonZero(r.att.after);
+    const deb = addDebris(s, k, r), mine = copy(r.att.after);
+    const fixed = r.winner !== 'def' ? fieldRepair(s, r.att.before, mine) : null;
+    f.ships = nonZero(mine);
     n.s = copy(r.def.ships.after);
     n.d = rebuildDef(r.def.def.before, r.def.def.after);
     n.spy = null;
-    const deb = addDebris(s, k, r);
     const data = { kind: 'battle', co: f.to, name: n.n, lvl: lvl, r: r, debris: deb };
+    if (fixed) data.fixed = fixed;
     if (r.winner === 'att') {
       data.loot = takeLoot(s, f, n.r, K.lootShare);
       n.b = (n.b || 0) + 1;
@@ -430,11 +446,11 @@
     };
     const A = side(att.ships, null, att.tech), B = side(def.ships, def.def || {}, def.tech);
     const alive = L => { let a = 0; for (const u of L) a += u.n; return a; };
-    const fire = (X, Y) => {
+    const fire = (X, Y, boost) => {
       const M = alive(Y), dmg = Y.map(() => 0), shots = Y.map(() => 0);
       for (const x of X) {
         if (!x.n || x.A <= 0) continue;
-        const d = x.A * (0.9 + 0.2 * E.rand());
+        const d = x.A * boost * (0.9 + 0.2 * E.rand());
         for (let j = 0; j < Y.length; j++) {
           const y = Y[j]; if (!y.n) continue;
           if (d < 0.01 * y.S) continue;                                   // prallt am Schild ab
@@ -459,7 +475,8 @@
     const steps = [];                                                   // Stand nach jeder Runde, für die Kampfanimation
     while (rounds < 6 && alive(A) > 0 && alive(B) > 0) {
       rounds++;
-      const ra = fire(A, B), rb = fire(B, A);
+      const first = rounds === 1;                                         // Zielerfassung wirkt nur in der ersten Runde
+      const ra = fire(A, B, first ? 1 + 0.06 * ((att.tech || {}).ziel || 0) : 1), rb = fire(B, A, first ? 1 + 0.06 * ((def.tech || {}).ziel || 0) : 1);
       apply(B, ra); apply(A, rb);
       steps.push({ a: out(A, false, 'n'), s: out(B, false, 'n'), d: out(B, true, 'n') });
     }
@@ -505,6 +522,7 @@
   }
   function spawnRaid(s, T, o) {
     const fl = fleetForBudget(o.budget), p = o.target, from = o.from || raidOrigin(s, p);
+    o.delay += Math.min(10, s.tech.radar || 0) * 2 * MIN;                 // Tiefenradar: Angreifer werden früher entdeckt
     s.fleets.push({ id: s.nextId++, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, from: from, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
     const who = D.FACTION[o.src] ? 'Eine Flotte ' + D.FACTION[o.src].adj : 'Eine Piratenflotte';
     msg(s, 'alarm', 'Angriff auf ' + p.name + ' im Anflug',
@@ -526,9 +544,12 @@
     const who = D.FACTION[f.src] ? D.FACTION[f.src].name : 'Piraten';
     const r = E.battle({ ships: f.ships, tech: { waffen: f.tech, schild: f.tech, panzer: f.tech } }, { ships: p.ships, def: p.def, tech: s.tech });
     const fought = Object.keys(r.def.ships.before).length + Object.keys(r.def.def.before).length > 0;
-    p.ships = nonZero(r.def.ships.after);
-    p.def = nonZero(rebuildDef(r.def.def.before, r.def.def.after));
-    const data = { kind: 'battle', defend: true, co: [p.sys, p.pos], name: who, r: r, debris: addDebris(s, key(p.sys, p.pos), r) };
+    const deb = addDebris(s, key(p.sys, p.pos), r), mine = copy(r.def.ships.after);
+    const fixed = r.winner !== 'att' ? fieldRepair(s, r.def.ships.before, mine) : null;
+    p.ships = nonZero(mine);
+    p.def = nonZero(rebuildDef(r.def.def.before, r.def.def.after, E.defShare(s)));
+    const data = { kind: 'battle', defend: true, co: [p.sys, p.pos], name: who, r: r, debris: deb };
+    if (fixed) data.fixed = fixed;
     let title, body;
     if (r.winner === 'att') {
       const want = D.RES.map(k => p.res[k] * K.lootShare), tot = want[0] + want[1] + want[2];

@@ -178,6 +178,7 @@
     main.innerHTML = html; main.scrollTop = top;
     U.drawCanvases();
     const werk = $('#werk'); if (werk) werk.scrollLeft = U.ui.werkX;
+    const tree = $('#tree'); if (tree) tree.scrollLeft = U.ui.treeX || 0;
   };
   U.drawCanvases = function () {
     const cv = $('#heroCv'); if (cv) U.drawHero(cv, U.cur());
@@ -337,7 +338,7 @@
     });
     window.addEventListener('pagehide', U.save);
     window.addEventListener('resize', U.drawCanvases);
-    document.addEventListener('scroll', e => { if (e.target && e.target.id === 'werk') U.ui.werkX = e.target.scrollLeft; }, true);
+    document.addEventListener('scroll', e => { const t = e.target; if (t && t.id === 'werk') U.ui.werkX = t.scrollLeft; else if (t && t.id === 'tree') U.ui.treeX = t.scrollLeft; }, true);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(U.drawCanvases);      // Beschriftung der Karte braucht die Schrift
     try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: E.serialize(U.S) })); } catch (e) { /* nur in der Claude-Vorschau vorhanden */ }
   }

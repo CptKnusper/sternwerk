@@ -80,8 +80,16 @@
         '<h3>Stufen</h3><table class="tbl"><thead><tr><th></th><th>Leistung</th><th>Kosten gesamt</th></tr></thead><tbody>' + rows + '</tbody></table>', foot: foot };
     }
     if (sh.k === 'tech') {
-      const def = D.TECH[id], lvl = S.tech[id] || 0, i = E.researchInfo(S, p, id);
-      return { title: def.name, body: '<p>' + def.desc + '</p><p>Aktuell Stufe ' + lvl + '.</p>' + reqLine(p, def.req) + '<h3>Nächste Stufe</h3><div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' };
+      const def = D.TECH[id], lvl = S.tech[id] || 0, i = E.researchInfo(S, p, id), queued = i.lvl - 1 - lvl, maxed = !!def.max && i.lvl > def.max;
+      const opens = [];                                 // was diese Technologie freischaltet, nach Stufe
+      for (const tb of [D.TECH, D.BLD, D.SHIP, D.DEF]) for (const k in tb) { const need = tb[k].req && tb[k].req.tech && tb[k].req.tech[id]; if (need) opens.push([need, tb[k].name]); }
+      opens.sort((a, b) => a[0] - b[0]);
+      const list = opens.length ? '<h3>Schaltet frei</h3><p>' + opens.map(o => '<span class="' + (lvl >= o[0] ? 'okay' : '') + '">' + o[1] + ' (Stufe ' + o[0] + ')</span>').join(', ') + '</p>' : '';
+      const foot = i.locked || maxed ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
+        (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
+        '<button class="btn wide" data-a="research" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>Erforschen: Stufe ' + i.lvl + '</button>';
+      return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht erforscht') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Forschungsschleife' : '') +
+        (def.max ? '. Höchststufe ' + def.max : '') + '.</p>' + reqLine(p, def.req) + list, foot: foot };
     }
     const ship = sh.k === 'ship', def = ship ? D.SHIP[id] : D.DEF[id], T = S.tech;
     const row = (a, b) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>';
@@ -239,6 +247,7 @@
     let h = '<h3>' + (mine === 'att' ? 'Deine Flotte' : 'Angreifer: ' + esc(d.name)) + '</h3>' + attT;
     h += '<h3>' + (mine === 'def' ? 'Deine Verteidigung' : 'Verteidiger: ' + esc(d.name)) + '</h3>' + (defS || defD ? defS + defD : '<p>Niemand hat sich gewehrt.</p>');
     if (defD) h += '<p style="margin-top:6px">Ein Teil der zerstörten Anlagen wurde nach dem Kampf repariert.</p>';
+    if (d.fixed) h += '<p style="margin-top:6px" class="okay">Feldreparatur: ' + U.unitList(d.fixed, D.SHIP) + ' wieder einsatzbereit.</p>';
     if (r.rounds) h += '<p style="margin-top:6px">Der Kampf ging über ' + r.rounds + (r.rounds === 1 ? ' Runde.' : ' Runden.') + '</p>';
     if (d.loot) h += '<h3>' + (d.defend ? 'Verlorene Rohstoffe' : 'Beute') + '</h3><div class="meta">' + U.gain(d.loot) + '</div>';
     if (d.relikte) h += '<div class="meta" style="margin-top:6px"><span class="c c-relikte">' + ic('relikte') + d.relikte + (d.relikte === 1 ? ' Relikt gefunden' : ' Relikte gefunden') + '</span></div>';
@@ -349,6 +358,7 @@
   A.kampfPlay = () => { U.kampfStart(); };
   A.kampfSkip = () => { U.kampfSkip(); };
   A.gview = d => { U.ui.gview = d.v; };
+  A.techView = d => { U.S.settings.forschung = d.v; U.save(); };
   A.mapTap = (d, el, e) => { U.mapTap(el, e); };
   A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };

@@ -90,9 +90,32 @@
     astro:    { name: 'Astrokartografie', cost: [3000, 6000, 3000], f: 1.8, req: { bld: { labor: 3 }, tech: { spio: 2, antrieb: 3 } },
       desc: 'Erlaubt Expeditionen in den Tiefraum und Kolonien: 1 weiterer Planet je 2 Stufen, +1 Expedition je 4 Stufen.' },
     hyper:    { name: 'Hyperraumtechnik', cost: [0, 4000, 2000], f: 2, req: { bld: { labor: 6 }, tech: { energie: 5, schild: 4 } },
-      desc: '+8 % Laderaum aller Schiffe je Stufe. Voraussetzung für Großkampfschiffe.' }
+      desc: '+8 % Laderaum aller Schiffe je Stufe. Voraussetzung für Großkampfschiffe.' },
+    logistik: { name: 'Lagerlogistik', cost: [600, 300, 0], f: 2, req: { bld: { labor: 3 }, tech: { bergbau: 3 } },
+      desc: '+8 % Fassungsvermögen aller Lager und Tanks je Stufe, auf allen Planeten.' },
+    recycling: { name: 'Trümmerverwertung', cost: [2000, 3000, 500], f: 2, max: 10, req: { bld: { labor: 5 }, tech: { logistik: 2 } },
+      desc: 'Aus zerstörten Schiffen bleibt mehr zurück: +2 Prozentpunkte Trümmer je Stufe (Grundwert 30 %).' },
+    treibstoff: { name: 'Treibstoffeffizienz', cost: [400, 200, 300], f: 2, max: 15, req: { bld: { labor: 2 }, tech: { antrieb: 2 } },
+      desc: '−4 % Helium-3-Verbrauch aller Flüge je Stufe.' },
+    radar:    { name: 'Tiefenradar', cost: [300, 900, 200], f: 2, max: 10, req: { bld: { labor: 3 }, tech: { spio: 3, computer: 3 } },
+      desc: 'Angreifer werden früher entdeckt: +2 Minuten Vorwarnzeit je Stufe vor jedem Überfall.' },
+    reparatur: { name: 'Feldreparatur', cost: [1500, 500, 200], f: 2, max: 8, req: { bld: { labor: 4 }, tech: { panzer: 3 } },
+      desc: 'Nach einem überstandenen Kampf kehren 3 % der verlorenen Schiffe je Stufe repariert zurück, und 3 Prozentpunkte mehr zerstörte Abwehranlagen werden wieder aufgebaut.' },
+    ziel:     { name: 'Zielerfassung', cost: [1200, 1800, 300], f: 2, req: { bld: { labor: 5 }, tech: { waffen: 4, computer: 4 } },
+      desc: 'Erstschlag: In der ersten Kampfrunde feuern deine Schiffe und Anlagen mit +6 % Angriffskraft je Stufe.' }
   };
-  D.TECH_ORDER = ['energie', 'bergbau', 'antrieb', 'computer', 'panzer', 'waffen', 'schild', 'spio', 'astro', 'hyper'];
+  D.TECH_ORDER = ['energie', 'bergbau', 'logistik', 'recycling', 'antrieb', 'treibstoff', 'spio', 'astro', 'computer', 'radar', 'waffen', 'ziel', 'panzer', 'reparatur', 'schild', 'hyper'];
+  /* Forschungsbaum: drei Äste, darin jede Technologie mit Spalte (Tiefe im Baum) und Zeile.
+     Die Verbindungen ergeben sich aus den Voraussetzungen; "skip" lässt eine Linie weg, die sich aus einer anderen schon ergibt. */
+  D.TREE = {
+    bands: [['Wirtschaft', 0, 0], ['Raumfahrt', 1, 3], ['Kampf', 4, 6]],
+    at: { energie: [0, 0], bergbau: [1, 0], logistik: [2, 0], recycling: [3, 0],
+      antrieb: [1, 1], treibstoff: [2, 1], spio: [0, 2], astro: [2, 2], computer: [0, 3], radar: [1, 3],
+      waffen: [0, 4], ziel: [1, 4], panzer: [0, 5], reparatur: [1, 5], schild: [1, 6], hyper: [2, 6] },
+    skip: { hyper: { energie: 1 } },
+    far: { schild: { energie: 1 } },                    // lange Verbindung: läuft am linken Rand entlang statt quer durch die anderen
+    bend: { 'spio>radar': 7, 'computer>ziel': -7 }      // Knicke leicht versetzt, damit Abzweig und Einmündung nicht zusammenfallen
+  };
 
   /* ---------- Schiffe ----------
      a = Angriff, s = Schild, h = Hülle, cargo = Laderaum, speed = Grundtempo, fuel = He-3 je Flug (Grundwert)

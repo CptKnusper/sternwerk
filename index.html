@@ -242,6 +242,29 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .plot span { font-size: 13.5px; line-height: 1.2; color: var(--mute); }
 .plot:active { background: rgba(240, 233, 216, .07); }
 
+/* Forschungsbaum: breite Fläche zum seitlichen Wischen. Kacheln sind Schaltflächen, die Linien zeigen, was worauf aufbaut. */
+.tree { overflow-x: auto; overflow-y: hidden; margin-top: 12px; padding: 4px 0 10px; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.tree::-webkit-scrollbar { display: none; }
+.tree-in { position: relative; }
+.tree-in > svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+.tree-in > svg path { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.tree-in > svg path.on { stroke: rgba(240, 233, 216, .75); stroke-dasharray: none; }
+.tree-b { position: sticky; left: 0; width: 0; height: 0; z-index: 1; }
+.tree-b span { position: absolute; left: 16px; font: 600 15px/1.2 var(--f-display); letter-spacing: .02em; color: var(--mute); white-space: nowrap; }
+.tn { position: absolute; width: 164px; height: 46px; padding: 0 8px; display: flex; align-items: center; gap: 7px; text-align: left; background: var(--deck); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.tn > .ic { width: 22px; height: 22px; }
+.tn span { min-width: 0; display: grid; }
+.tn b { font: 600 13.5px/1.2 var(--f-body); white-space: nowrap; }
+.tn i { font-style: normal; font-size: 13px; line-height: 1.25; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn i .ic { width: 12px; height: 12px; margin-right: 3px; vertical-align: -1px; }
+.tn.can { border-color: var(--signal); box-shadow: inset 0 0 0 1px var(--signal); }
+.tn.run { border-color: var(--ivory); }
+.tn.lock { border-style: dashed; background: transparent; color: var(--mute); }
+.tn.lock > .ic { opacity: .6; }
+.tn u { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--plate); }
+.tn s { display: block; height: 100%; width: 0; background: var(--signal); transition: width 1s linear; }
+.tn:active { background: var(--plate); }
+
 /* Flotte unterwegs: Strecke vom Start (links) zum Ziel (rechts), --k ist der zurückgelegte Anteil */
 .fl { padding: 11px 16px 12px; border-bottom: 1px solid var(--hair); }
 .fl-h { display: flex; gap: 12px; align-items: center; }
@@ -404,6 +427,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 <symbol id="i-ziel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></symbol>
 <symbol id="i-heim" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M6 9.5V20h12V9.5"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5l12 7.5-12 7.5z"/></symbol>
+<symbol id="i-logistik" viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11M8 20v-7h8v7M8 16.5h8"/></symbol>
+<symbol id="i-recycling" viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.4-4M4 13a8 8 0 0014.4 4"/><path d="M5 3v4h4M19 21v-4h-4"/></symbol>
+<symbol id="i-treibstoff" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/><path d="M9.5 15a2.5 2.5 0 002.5 2.5"/></symbol>
+<symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4M16.6 15.4l.01 0"/></symbol>
+<symbol id="i-reparatur" viewBox="0 0 24 24"><path d="M15 4a5 5 0 00-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0020 9l-3 3-2.5-.5L14 9l3-3a5 5 0 00-2-2z"/></symbol>
 <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM18 5v14"/></symbol>
 <symbol id="m-sonde" viewBox="0 0 200 64"><path class="m-ln" d="M92,32L70,32"/><path class="m-h2" d="M63,28.5h8v7h-8Z"/><path class="m-gl" d="M94,23L98,6L108,6L104,23Z"/><path class="m-gl" d="M94,41L98,58L108,58L104,41Z"/><path class="m-ln" d="M96,14.5L106,14.5M96,49.5L106,49.5M99,23L103,6M99,41L103,58"/><path class="m-h1" d="M91,28L95,23L105,23L109,28L109,36L105,41L95,41L91,36Z"/><path class="m-h3" d="M109,29L113,27.5L113,36.5L109,35Z"/><path class="m-h2" d="M117,19Q108,32 117,45L120.5,45Q112.5,32 120.5,19Z"/><path class="m-ln" d="M113,32L126,32"/><path class="m-li" d="M125.3,32a1.7,1.7 0 1 0 3.4,0a1.7,1.7 0 1 0 -3.4,0Z"/><path class="m-li" d="M97.6,32a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0Z"/><path class="m-bl" d="M62.7,27.6a1.3,1.3 0 1 0 2.6,0a1.3,1.3 0 1 0 -2.6,0Z"/></symbol>
 <symbol id="m-kurier" viewBox="0 0 200 64"><path class="m-ex" d="M42,30.700000000000003L24,34.2L42,37.7Z"/><path class="m-ln" d="M108,25.5L108,15M103,15L113,15"/><path class="m-h2" d="M64,25.5h62v5.5h-62Z"/><path class="m-c1" d="M70,31.5h23v13.5h-23Z"/><path class="m-c2" d="M95,31.5h23v13.5h-23Z"/><path class="m-ln" d="M77.7,31.5L77.7,45M85.3,31.5L85.3,45M102.7,31.5L102.7,45M110.3,31.5L110.3,45"/><path class="m-h1" d="M66,22L50,24L46,28L46,40.5L50,44.5L66,44.5Z"/><path class="m-h1" d="M156,36L151,28L141,24L124,24L124,43L147,43L154,40.5Z"/><path class="m-gl" d="M149.5,29.5L141,26.2L130,26.2L130,31.5L150.8,32.3Z"/><path class="m-ln" d="M124,35.5L153.5,36"/><path class="m-ac" d="M50,33.4h14v1.6h-14Z"/><path class="m-en" d="M41,28.5h5.5v11.5h-5.5Z"/><path class="m-li" d="M106.8,14.4a1.2,1.2 0 1 0 2.4,0a1.2,1.2 0 1 0 -2.4,0Z"/></symbol>
@@ -547,9 +575,32 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     astro:    { name: 'Astrokartografie', cost: [3000, 6000, 3000], f: 1.8, req: { bld: { labor: 3 }, tech: { spio: 2, antrieb: 3 } },
       desc: 'Erlaubt Expeditionen in den Tiefraum und Kolonien: 1 weiterer Planet je 2 Stufen, +1 Expedition je 4 Stufen.' },
     hyper:    { name: 'Hyperraumtechnik', cost: [0, 4000, 2000], f: 2, req: { bld: { labor: 6 }, tech: { energie: 5, schild: 4 } },
-      desc: '+8 % Laderaum aller Schiffe je Stufe. Voraussetzung für Großkampfschiffe.' }
+      desc: '+8 % Laderaum aller Schiffe je Stufe. Voraussetzung für Großkampfschiffe.' },
+    logistik: { name: 'Lagerlogistik', cost: [600, 300, 0], f: 2, req: { bld: { labor: 3 }, tech: { bergbau: 3 } },
+      desc: '+8 % Fassungsvermögen aller Lager und Tanks je Stufe, auf allen Planeten.' },
+    recycling: { name: 'Trümmerverwertung', cost: [2000, 3000, 500], f: 2, max: 10, req: { bld: { labor: 5 }, tech: { logistik: 2 } },
+      desc: 'Aus zerstörten Schiffen bleibt mehr zurück: +2 Prozentpunkte Trümmer je Stufe (Grundwert 30 %).' },
+    treibstoff: { name: 'Treibstoffeffizienz', cost: [400, 200, 300], f: 2, max: 15, req: { bld: { labor: 2 }, tech: { antrieb: 2 } },
+      desc: '−4 % Helium-3-Verbrauch aller Flüge je Stufe.' },
+    radar:    { name: 'Tiefenradar', cost: [300, 900, 200], f: 2, max: 10, req: { bld: { labor: 3 }, tech: { spio: 3, computer: 3 } },
+      desc: 'Angreifer werden früher entdeckt: +2 Minuten Vorwarnzeit je Stufe vor jedem Überfall.' },
+    reparatur: { name: 'Feldreparatur', cost: [1500, 500, 200], f: 2, max: 8, req: { bld: { labor: 4 }, tech: { panzer: 3 } },
+      desc: 'Nach einem überstandenen Kampf kehren 3 % der verlorenen Schiffe je Stufe repariert zurück, und 3 Prozentpunkte mehr zerstörte Abwehranlagen werden wieder aufgebaut.' },
+    ziel:     { name: 'Zielerfassung', cost: [1200, 1800, 300], f: 2, req: { bld: { labor: 5 }, tech: { waffen: 4, computer: 4 } },
+      desc: 'Erstschlag: In der ersten Kampfrunde feuern deine Schiffe und Anlagen mit +6 % Angriffskraft je Stufe.' }
   };
-  D.TECH_ORDER = ['energie', 'bergbau', 'antrieb', 'computer', 'panzer', 'waffen', 'schild', 'spio', 'astro', 'hyper'];
+  D.TECH_ORDER = ['energie', 'bergbau', 'logistik', 'recycling', 'antrieb', 'treibstoff', 'spio', 'astro', 'computer', 'radar', 'waffen', 'ziel', 'panzer', 'reparatur', 'schild', 'hyper'];
+  /* Forschungsbaum: drei Äste, darin jede Technologie mit Spalte (Tiefe im Baum) und Zeile.
+     Die Verbindungen ergeben sich aus den Voraussetzungen; "skip" lässt eine Linie weg, die sich aus einer anderen schon ergibt. */
+  D.TREE = {
+    bands: [['Wirtschaft', 0, 0], ['Raumfahrt', 1, 3], ['Kampf', 4, 6]],
+    at: { energie: [0, 0], bergbau: [1, 0], logistik: [2, 0], recycling: [3, 0],
+      antrieb: [1, 1], treibstoff: [2, 1], spio: [0, 2], astro: [2, 2], computer: [0, 3], radar: [1, 3],
+      waffen: [0, 4], ziel: [1, 4], panzer: [0, 5], reparatur: [1, 5], schild: [1, 6], hyper: [2, 6] },
+    skip: { hyper: { energie: 1 } },
+    far: { schild: { energie: 1 } },                    // lange Verbindung: läuft am linken Rand entlang statt quer durch die anderen
+    bend: { 'spio>radar': 7, 'computer>ziel': -7 }      // Knicke leicht versetzt, damit Abzweig und Einmündung nicht zusammenfallen
+  };
 
   /* ---------- Schiffe ----------
      a = Angriff, s = Schild, h = Hülle, cargo = Laderaum, speed = Grundtempo, fuel = He-3 je Flug (Grundwert)
@@ -802,6 +853,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   E.researchTime = (cost, p) => Math.max(5, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'tech')) * 1000;
   E.unitTime = (def, p) => Math.max(2, K.unitTimeA * Math.pow(sum3(def.cost), K.timeB) / accel(p, 'unit')) * 1000;
   E.storage = lvl => Math.floor(K.storageBase * Math.pow(K.storageGrow, lvl) / 100) * 100;
+  E.capOf = (s, lvl) => Math.floor(E.storage(lvl) * (1 + 0.08 * (s.tech.logistik || 0)) / 100) * 100;      // mit Lagerlogistik
   const grow = (base, L) => L > 0 ? base * L * Math.pow(1.1, L) : 0;
 
   /* Förderung, Energie und Lager eines Planeten zum Zeitpunkt now (Werte je Stunde) */
@@ -829,7 +881,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       sil: K.baseProd.sil + gross.sil * factor,
       he3: K.baseProd.he3 + gross.he3 * factor - fusionUse * ff
     };
-    const cap = { erz: E.storage(b.erzlager || 0), sil: E.storage(b.sillager || 0), he3: E.storage(b.he3tank || 0) };
+    const cap = { erz: E.capOf(s, b.erzlager || 0), sil: E.capOf(s, b.sillager || 0), he3: E.capOf(s, b.he3tank || 0) };
     return { prod: prod, gross: gross, cap: cap, enProd: enProd, enUse: use, factor: factor, solar: solar, fusion: fusionMax * ff, fusionUse: fusionUse * ff };
   };
   /* Was eine einzelne Gebäudestufe bringt (für die Anzeige) */
@@ -842,7 +894,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       case 'he3': return { prod: grow(K.mine.he3, lvl) * mineM * pos.he3 * tr('he3'), res: 'he3', use: grow(K.mineUse.he3, lvl) };
       case 'solar': return { en: grow(K.solar, lvl) * pos.solar * enM };
       case 'fusion': return { en: lvl ? K.fusion * lvl * Math.pow(K.fusionGrow, lvl) * enM : 0, he3: grow(K.fusionHe3, lvl) };
-      case 'erzlager': case 'sillager': case 'he3tank': return { cap: E.storage(lvl) };
+      case 'erzlager': case 'sillager': case 'he3tank': return { cap: E.capOf(s, lvl) };
       case 'robo': return { speed: 1 + 0.25 * lvl };
       case 'werft': return { speed: 1 + 0.25 * lvl };
       case 'labor': return { speed: 1 + 0.25 * lvl };
@@ -982,6 +1034,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const miss = E.reqMissing(s, p, def.req);
     let err = null;
     if (miss.length) err = 'Benötigt ' + miss.join(', ');
+    else if (def.max && lvl > def.max) err = 'Höchststufe erreicht';
     else if (s.rq.length >= K.researchQueueMax) err = 'Forschungsschleife voll';
     else if (!E.afford(p, cost)) err = 'Rohstoffe fehlen';
     return { id: id, lvl: lvl, cost: cost, time: E.researchTime(cost, p), err: err, locked: miss.length > 0, miss: miss };
@@ -1356,6 +1409,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       value += sum3(d.cost) * n; attack += d.a * n;
       if (id === 'berger') berg += d.cargo * cg * n;
     }
+    fuel *= Math.max(0.4, 1 - 0.04 * (s.tech.treibstoff || 0));                                               // Treibstoffeffizienz
     return { speed: count ? speed : 0, cargo: Math.floor(cargo), fuel: fuel, count: count, value: value, attack: attack, bergCargo: Math.floor(berg) };
   };
   E.dist = (a, b) => a[0] === b[0] ? 500 + 100 * Math.abs(a[1] - b[1]) : 2000 + 1000 * Math.abs(a[0] - b[0]);
@@ -1449,20 +1503,33 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     D.RES.forEach((r, i) => { const n = Math.floor(want[i] * k); got[r] = n; arr[i] -= n; f.cargo[r] += n; });
     return got;
   }
-  function rebuildDef(before, after) {
+  function rebuildDef(before, after, share) {
     const o = {};
     for (const id in before) {
       const lost = before[id] - (after[id] || 0);
-      const back2 = clamp(Math.round(lost * K.defRebuild + (E.rand() - 0.5)), 0, lost);
+      const back2 = clamp(Math.round(lost * (share || K.defRebuild) + (E.rand() - 0.5)), 0, lost);
       o[id] = (after[id] || 0) + back2;
     }
     return o;
   }
+  /* Feldreparatur: Hat die eigene Seite den Kampf überstanden, kehrt ein Teil der verlorenen Schiffe zurück.
+     Ändert "after" und liefert, was repariert wurde (für den Bericht). */
+  function fieldRepair(s, before, after) {
+    const rate = Math.min(0.3, 0.03 * (s.tech.reparatur || 0)), got = {};
+    if (!rate) return null;
+    for (const id in before) {
+      const lost = before[id] - (after[id] || 0), n = clamp(Math.floor(lost * rate + E.rand()), 0, lost);
+      if (n > 0) { after[id] = (after[id] || 0) + n; got[id] = n; }
+    }
+    return Object.keys(got).length ? got : null;
+  }
+  E.defShare = s => Math.min(0.94, K.defRebuild + 0.03 * (s.tech.reparatur || 0));
   function addDebris(s, k, r) {
     let erz = 0, sil = 0;
+    const share = Math.min(0.5, K.debrisShare + 0.02 * (s.tech.recycling || 0));                                // Trümmerverwertung
     for (const side of [r.att, r.def.ships]) for (const id in side.before) {
       const lost = side.before[id] - (side.after[id] || 0);
-      if (lost > 0) { erz += D.SHIP[id].cost[0] * lost * K.debrisShare; sil += D.SHIP[id].cost[1] * lost * K.debrisShare; }
+      if (lost > 0) { erz += D.SHIP[id].cost[0] * lost * share; sil += D.SHIP[id].cost[1] * lost * share; }
     }
     erz = Math.floor(erz); sil = Math.floor(sil);
     if (erz + sil > 0 && k) { const d = s.debris[k] || (s.debris[k] = { erz: 0, sil: 0 }); d.erz += erz; d.sil += sil; }
@@ -1564,12 +1631,14 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       return back(s, f, T);
     }
     const r = E.battle({ ships: f.ships, tech: s.tech }, { ships: nonZero(n.s), def: nonZero(n.d), tech: { waffen: tpl.tech, schild: tpl.tech, panzer: tpl.tech } });
-    f.ships = nonZero(r.att.after);
+    const deb = addDebris(s, k, r), mine = copy(r.att.after);
+    const fixed = r.winner !== 'def' ? fieldRepair(s, r.att.before, mine) : null;
+    f.ships = nonZero(mine);
     n.s = copy(r.def.ships.after);
     n.d = rebuildDef(r.def.def.before, r.def.def.after);
     n.spy = null;
-    const deb = addDebris(s, k, r);
     const data = { kind: 'battle', co: f.to, name: n.n, lvl: lvl, r: r, debris: deb };
+    if (fixed) data.fixed = fixed;
     if (r.winner === 'att') {
       data.loot = takeLoot(s, f, n.r, K.lootShare);
       n.b = (n.b || 0) + 1;
@@ -1615,11 +1684,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     };
     const A = side(att.ships, null, att.tech), B = side(def.ships, def.def || {}, def.tech);
     const alive = L => { let a = 0; for (const u of L) a += u.n; return a; };
-    const fire = (X, Y) => {
+    const fire = (X, Y, boost) => {
       const M = alive(Y), dmg = Y.map(() => 0), shots = Y.map(() => 0);
       for (const x of X) {
         if (!x.n || x.A <= 0) continue;
-        const d = x.A * (0.9 + 0.2 * E.rand());
+        const d = x.A * boost * (0.9 + 0.2 * E.rand());
         for (let j = 0; j < Y.length; j++) {
           const y = Y[j]; if (!y.n) continue;
           if (d < 0.01 * y.S) continue;                                   // prallt am Schild ab
@@ -1644,7 +1713,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const steps = [];                                                   // Stand nach jeder Runde, für die Kampfanimation
     while (rounds < 6 && alive(A) > 0 && alive(B) > 0) {
       rounds++;
-      const ra = fire(A, B), rb = fire(B, A);
+      const first = rounds === 1;                                         // Zielerfassung wirkt nur in der ersten Runde
+      const ra = fire(A, B, first ? 1 + 0.06 * ((att.tech || {}).ziel || 0) : 1), rb = fire(B, A, first ? 1 + 0.06 * ((def.tech || {}).ziel || 0) : 1);
       apply(B, ra); apply(A, rb);
       steps.push({ a: out(A, false, 'n'), s: out(B, false, 'n'), d: out(B, true, 'n') });
     }
@@ -1690,6 +1760,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   }
   function spawnRaid(s, T, o) {
     const fl = fleetForBudget(o.budget), p = o.target, from = o.from || raidOrigin(s, p);
+    o.delay += Math.min(10, s.tech.radar || 0) * 2 * MIN;                 // Tiefenradar: Angreifer werden früher entdeckt
     s.fleets.push({ id: s.nextId++, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, from: from, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
     const who = D.FACTION[o.src] ? 'Eine Flotte ' + D.FACTION[o.src].adj : 'Eine Piratenflotte';
     msg(s, 'alarm', 'Angriff auf ' + p.name + ' im Anflug',
@@ -1711,9 +1782,12 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const who = D.FACTION[f.src] ? D.FACTION[f.src].name : 'Piraten';
     const r = E.battle({ ships: f.ships, tech: { waffen: f.tech, schild: f.tech, panzer: f.tech } }, { ships: p.ships, def: p.def, tech: s.tech });
     const fought = Object.keys(r.def.ships.before).length + Object.keys(r.def.def.before).length > 0;
-    p.ships = nonZero(r.def.ships.after);
-    p.def = nonZero(rebuildDef(r.def.def.before, r.def.def.after));
-    const data = { kind: 'battle', defend: true, co: [p.sys, p.pos], name: who, r: r, debris: addDebris(s, key(p.sys, p.pos), r) };
+    const deb = addDebris(s, key(p.sys, p.pos), r), mine = copy(r.def.ships.after);
+    const fixed = r.winner !== 'att' ? fieldRepair(s, r.def.ships.before, mine) : null;
+    p.ships = nonZero(mine);
+    p.def = nonZero(rebuildDef(r.def.def.before, r.def.def.after, E.defShare(s)));
+    const data = { kind: 'battle', defend: true, co: [p.sys, p.pos], name: who, r: r, debris: deb };
+    if (fixed) data.fixed = fixed;
     let title, body;
     if (r.winner === 'att') {
       const want = D.RES.map(k => p.res[k] * K.lootShare), tot = want[0] + want[1] + want[2];
@@ -2502,6 +2576,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     main.innerHTML = html; main.scrollTop = top;
     U.drawCanvases();
     const werk = $('#werk'); if (werk) werk.scrollLeft = U.ui.werkX;
+    const tree = $('#tree'); if (tree) tree.scrollLeft = U.ui.treeX || 0;
   };
   U.drawCanvases = function () {
     const cv = $('#heroCv'); if (cv) U.drawHero(cv, U.cur());
@@ -2661,7 +2736,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     });
     window.addEventListener('pagehide', U.save);
     window.addEventListener('resize', U.drawCanvases);
-    document.addEventListener('scroll', e => { if (e.target && e.target.id === 'werk') U.ui.werkX = e.target.scrollLeft; }, true);
+    document.addEventListener('scroll', e => { const t = e.target; if (t && t.id === 'werk') U.ui.werkX = t.scrollLeft; else if (t && t.id === 'tree') U.ui.treeX = t.scrollLeft; }, true);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(U.drawCanvases);      // Beschriftung der Karte braucht die Schrift
     try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: E.serialize(U.S) })); } catch (e) { /* nur in der Claude-Vorschau vorhanden */ }
   }
@@ -3688,7 +3763,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   const V = U.views = {};
   const MICON = { angriff: 'waffen', spionage: 'spio', transport: 'frachter', stationieren: 'frachter', kolonie: 'siedler', bergung: 'berger', expedition: 'tief', raid: 'alarm' };
   const TECH_SHORT = { energie: '+3 % Energie je Stufe', bergbau: '+3 % Förderung je Stufe', antrieb: '+10 % Fluggeschwindigkeit je Stufe', computer: '+1 Flottenslot je Stufe', panzer: '+10 % Hülle je Stufe',
-    waffen: '+10 % Angriff je Stufe', schild: '+10 % Schilde je Stufe', spio: 'Genauere Spähberichte', astro: 'Kolonien und Expeditionen', hyper: '+8 % Laderaum je Stufe' };
+    waffen: '+10 % Angriff je Stufe', schild: '+10 % Schilde je Stufe', spio: 'Genauere Spähberichte', astro: 'Kolonien und Expeditionen', hyper: '+8 % Laderaum je Stufe',
+    logistik: '+8 % Lagerraum je Stufe', recycling: '+2 Prozentpunkte Trümmer je Stufe', treibstoff: '−4 % He-3-Verbrauch je Stufe', radar: '+2 Minuten Vorwarnzeit je Stufe',
+    reparatur: 'Verlorene Schiffe und Abwehr kehren teils zurück', ziel: '+6 % Angriff in Runde 1 je Stufe' };
+  U.TECH_SHORT = TECH_SHORT;
   U.MICON = MICON;
 
   /* ---------- gemeinsame Bausteine ---------- */
@@ -3846,11 +3924,45 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     }
     return h;
   }
+  /* Forschungsbaum: Kacheln in Spalten (Tiefe) und Zeilen (Äste), dazwischen Linien für die Voraussetzungen */
+  const TN = { w: 164, h: 46, gx: 40, gy: 8, left: 14, band: 21 };
+  function techTree(p) {
+    const S = U.S, T = D.TREE, rowY = [];
+    let y = 0;
+    for (let r = 0; r <= 6; r++) { if (T.bands.some(b => b[1] === r)) y += TN.band; rowY[r] = y; y += TN.h + TN.gy; }
+    const H = y, X = c => TN.left + c * (TN.w + TN.gx), W = X(3) + TN.w + 14, R = 7;
+    let nodes = '', off = '', on = '';
+    for (const id of D.TECH_ORDER) {
+      const at = T.at[id], x = X(at[0]), ny = rowY[at[1]], def = D.TECH[id], i = E.researchInfo(S, p, id), lvl = S.tech[id] || 0, qi = S.rq.findIndex(q => q.id === id);
+      const maxed = !!def.max && lvl >= def.max;
+      const cls = qi >= 0 ? ' run' : i.locked ? ' lock' : maxed ? ' max' : !i.err ? ' can' : '';
+      const sub = qi === 0 ? 'Stufe ' + S.rq[0].lvl + ' in <span class="num" data-cd="' + S.rq[0].end + '"></span>' : qi > 0 ? 'Stufe ' + S.rq[qi].lvl + ' geplant'
+        : i.locked ? ic('schloss') + i.miss[0] : maxed ? 'Stufe ' + lvl + ', Höchststufe' : lvl ? 'Stufe ' + lvl : 'unerforscht';
+      nodes += '<button class="tn' + cls + '" style="left:' + x + 'px;top:' + ny + 'px" data-a="info" data-k="tech" data-id="' + id + '">' + ic(id) + '<span><b>' + def.name + '</b><i>' + sub + '</i></span>' +
+        (qi === 0 ? '<u><s data-pb="' + S.rq[0].end + '" data-s="' + S.rq[0].start + '"></s></u>' : '') + '</button>';
+      for (const from in (def.req.tech || {})) {
+        if (T.skip[id] && T.skip[id][from]) continue;
+        const f = T.at[from], y1 = rowY[f[1]] + TN.h / 2, y2 = ny + TN.h / 2, x1 = X(f[0]) + TN.w, d1 = y2 > y1 ? 1 : -1;
+        let d;
+        if (T.far[id] && T.far[id][from]) d = 'M' + X(f[0]) + ' ' + y1 + 'H' + (5 + R) + 'Q5 ' + y1 + ' 5 ' + (y1 + R) + 'V' + (y2 - R) + 'Q5 ' + y2 + ' ' + (5 + R) + ' ' + y2 + 'H' + x;
+        else if (y1 === y2) d = 'M' + x1 + ' ' + y1 + 'H' + x;
+        else { const mx = x - TN.gx / 2 + (T.bend[from + '>' + id] || 0); d = 'M' + x1 + ' ' + y1 + 'H' + (mx - R) + 'Q' + mx + ' ' + y1 + ' ' + mx + ' ' + (y1 + d1 * R) + 'V' + (y2 - d1 * R) + 'Q' + mx + ' ' + y2 + ' ' + (mx + R) + ' ' + y2 + 'H' + x; }
+        if ((S.tech[from] || 0) >= def.req.tech[from]) on += '<path class="on" d="' + d + '"/>'; else off += '<path d="' + d + '"/>';
+      }
+    }
+    const bands = T.bands.map(b => '<span style="top:' + (rowY[b[1]] - TN.band + 1) + 'px">' + b[0] + '</span>').join('');
+    return '<section class="tree" id="tree" aria-label="Forschungsbaum"><div class="tree-in" style="width:' + W + 'px;height:' + H + 'px"><div class="tree-b">' + bands + '</div>' +
+      '<svg width="' + W + '" height="' + H + '" aria-hidden="true">' + off + on + '</svg>' + nodes + '</div></section>';
+  }
   function research(p) {
     const S = U.S;
     if (!(p.bld.labor > 0)) return '<div class="card"><h3>Kein Forschungslabor auf ' + esc(p.name) + '</h3><p>Geforscht wird dort, wo ein Labor steht. Bau eines unter Gebäude, Abschnitt Anlagen.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
     let h = queueRows(p, ['tech']);
+    const tree = S.settings.forschung !== 'liste';
     h += '<div class="sec"><p class="note">Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager von ' + esc(p.name) + ', das Tempo bestimmt das Labor hier (Stufe ' + p.bld.labor + ').</p></div>';
+    if (tree) return h + techTree(p) + '<div class="sec"><p class="note">Seitlich wischen zeigt den ganzen Baum. Gelb umrandet ist sofort erforschbar, Antippen öffnet die Technologie.</p>' +
+      '<div class="btn-row" style="margin-top:10px"><button class="btn ghost sm" data-a="techView" data-v="liste">Als Liste zeigen</button></div></div>';
+    h += '<div class="sec btn-row"><button class="btn ghost sm" data-a="techView" data-v="baum">Als Baum zeigen</button></div>';
     for (const id of D.TECH_ORDER) {
       const def = D.TECH[id], i = E.researchInfo(S, p, id), lvl = S.tech[id] || 0, queued = i.lvl - 1 - lvl;
       const title = '<div class="ttl">' + def.name + ' <span class="lv">' + lvText(lvl, queued, 'unerforscht') + '</span></div>';
@@ -4104,6 +4216,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return sec('So läuft das Werk', 'Minen fördern Erz, Silikat und Helium-3, auch wenn die App zu ist. Ist ein Lager voll, steht die Förderung für diesen Rohstoff. Vor längeren Pausen lohnt sich ein größeres Lager.') +
       sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
+      sec('Forschungsbaum', 'Die Forschung ist ein Baum mit drei Ästen: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet unter dem Baum um.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist.') +
       sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder in der Flottenliste auf das Bild, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
       sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
@@ -4214,8 +4327,16 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
         '<h3>Stufen</h3><table class="tbl"><thead><tr><th></th><th>Leistung</th><th>Kosten gesamt</th></tr></thead><tbody>' + rows + '</tbody></table>', foot: foot };
     }
     if (sh.k === 'tech') {
-      const def = D.TECH[id], lvl = S.tech[id] || 0, i = E.researchInfo(S, p, id);
-      return { title: def.name, body: '<p>' + def.desc + '</p><p>Aktuell Stufe ' + lvl + '.</p>' + reqLine(p, def.req) + '<h3>Nächste Stufe</h3><div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' };
+      const def = D.TECH[id], lvl = S.tech[id] || 0, i = E.researchInfo(S, p, id), queued = i.lvl - 1 - lvl, maxed = !!def.max && i.lvl > def.max;
+      const opens = [];                                 // was diese Technologie freischaltet, nach Stufe
+      for (const tb of [D.TECH, D.BLD, D.SHIP, D.DEF]) for (const k in tb) { const need = tb[k].req && tb[k].req.tech && tb[k].req.tech[id]; if (need) opens.push([need, tb[k].name]); }
+      opens.sort((a, b) => a[0] - b[0]);
+      const list = opens.length ? '<h3>Schaltet frei</h3><p>' + opens.map(o => '<span class="' + (lvl >= o[0] ? 'okay' : '') + '">' + o[1] + ' (Stufe ' + o[0] + ')</span>').join(', ') + '</p>' : '';
+      const foot = i.locked || maxed ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
+        (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
+        '<button class="btn wide" data-a="research" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>Erforschen: Stufe ' + i.lvl + '</button>';
+      return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht erforscht') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Forschungsschleife' : '') +
+        (def.max ? '. Höchststufe ' + def.max : '') + '.</p>' + reqLine(p, def.req) + list, foot: foot };
     }
     const ship = sh.k === 'ship', def = ship ? D.SHIP[id] : D.DEF[id], T = S.tech;
     const row = (a, b) => '<tr><td>' + a + '</td><td>' + b + '</td></tr>';
@@ -4373,6 +4494,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     let h = '<h3>' + (mine === 'att' ? 'Deine Flotte' : 'Angreifer: ' + esc(d.name)) + '</h3>' + attT;
     h += '<h3>' + (mine === 'def' ? 'Deine Verteidigung' : 'Verteidiger: ' + esc(d.name)) + '</h3>' + (defS || defD ? defS + defD : '<p>Niemand hat sich gewehrt.</p>');
     if (defD) h += '<p style="margin-top:6px">Ein Teil der zerstörten Anlagen wurde nach dem Kampf repariert.</p>';
+    if (d.fixed) h += '<p style="margin-top:6px" class="okay">Feldreparatur: ' + U.unitList(d.fixed, D.SHIP) + ' wieder einsatzbereit.</p>';
     if (r.rounds) h += '<p style="margin-top:6px">Der Kampf ging über ' + r.rounds + (r.rounds === 1 ? ' Runde.' : ' Runden.') + '</p>';
     if (d.loot) h += '<h3>' + (d.defend ? 'Verlorene Rohstoffe' : 'Beute') + '</h3><div class="meta">' + U.gain(d.loot) + '</div>';
     if (d.relikte) h += '<div class="meta" style="margin-top:6px"><span class="c c-relikte">' + ic('relikte') + d.relikte + (d.relikte === 1 ? ' Relikt gefunden' : ' Relikte gefunden') + '</span></div>';
@@ -4483,6 +4605,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   A.kampfPlay = () => { U.kampfStart(); };
   A.kampfSkip = () => { U.kampfSkip(); };
   A.gview = d => { U.ui.gview = d.v; };
+  A.techView = d => { U.S.settings.forschung = d.v; U.save(); };
   A.mapTap = (d, el, e) => { U.mapTap(el, e); };
   A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };

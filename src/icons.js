@@ -82,6 +82,12 @@
     ziel: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
     heim: '<path d="M3 11l9-7 9 7M6 9.5V20h12V9.5"/>',
     play: '<path d="M7 4.5l12 7.5-12 7.5z"/>',
+    /* Technologien aus Version 1.3 (Zielerfassung nutzt das Fadenkreuz "ziel") */
+    logistik: '<path d="M4 20V9l8-5 8 5v11M8 20v-7h8v7M8 16.5h8"/>',
+    recycling: '<path d="M20 11a8 8 0 00-14.4-4M4 13a8 8 0 0014.4 4"/><path d="M5 3v4h4M19 21v-4h-4"/>',
+    treibstoff: '<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/><path d="M9.5 15a2.5 2.5 0 002.5 2.5"/>',
+    radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4M16.6 15.4l.01 0"/>',
+    reparatur: '<path d="M15 4a5 5 0 00-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0020 9l-3 3-2.5-.5L14 9l3-3a5 5 0 00-2-2z"/>',
     skip: '<path d="M5 5l9 7-9 7zM18 5v14"/>'
   };
 })(typeof self !== 'undefined' ? self : this);

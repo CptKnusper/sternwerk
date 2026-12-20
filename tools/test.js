@@ -7,6 +7,7 @@ const D = E.D, K = D.K, MIN = 60e3, HOUR = 3600e3;
 let seed = 12345;
 E.rand = (function () { let a = seed; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
 
+const seeded = n => { let a = n; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 let passed = 0;
 function test(name, fn) { try { fn(); passed++; console.log('  ok  ' + name); } catch (e) { console.log('FAIL  ' + name + '\n      ' + (e.stack || e)); process.exitCode = 1; } }
 const T0 = Date.UTC(2026, 11, 19, 12, 0, 0);
@@ -311,6 +312,49 @@ test('Kampfrunden werden aufgezeichnet, Flottenzeiten stimmen', () => {
   const raid = s.fleets.find(x => x.own === 'n');
   assert(raid && raid.from && raid.from[0] !== p.sys, 'Überfall mit Herkunft');
   assert(s._log.some(l => l.id && l.type === 'alarm'), 'Meldung verweist auf die Nachricht');
+});
+
+test('Neue Technologien wirken: Lager, Treibstoff, Trümmer, Erstschlag, Reparatur, Radar, Höchststufe', () => {
+  const s = E.newGame(T0, 31), p = rich(s, 1e7);
+  p.bld.erzlager = 4; const cap0 = E.rates(s, p, s.t).cap.erz;
+  s.tech.logistik = 5; assert(Math.abs(E.rates(s, p, s.t).cap.erz / cap0 - 1.4) < 0.01, 'Lagerlogistik +40 %');
+  assert.strictEqual(E.bldEffect(s, p, 'erzlager', 4).cap, E.rates(s, p, s.t).cap.erz);
+  const f0 = E.fleetStats(s, { kreuzer: 10 }).fuel; s.tech.treibstoff = 5;
+  assert(Math.abs(E.fleetStats(s, { kreuzer: 10 }).fuel / f0 - 0.8) < 1e-9, 'Treibstoff -20 %');
+  s.tech.treibstoff = 40; assert(Math.abs(E.fleetStats(s, { kreuzer: 10 }).fuel / f0 - 0.4) < 1e-9, 'Untergrenze 40 %');
+  // Höchststufe
+  s.tech.radar = 10; p.bld.labor = 10; s.tech.spio = 5; s.tech.computer = 5;
+  assert.strictEqual(E.researchInfo(s, p, 'radar').err, 'Höchststufe erreicht');
+  assert(!E.research(s, p, 'radar').ok);
+  // Erstschlag: mit Zielerfassung fällt in Runde 1 mehr
+  const fight = ziel => { E.rand = seeded(7); return E.battle({ ships: { kreuzer: 30 }, tech: { ziel: ziel } }, { ships: { kreuzer: 30 }, def: {}, tech: {} }); };
+  const a = fight(0), b = fight(10);
+  assert(b.steps[0].s.kreuzer < a.steps[0].s.kreuzer, 'Runde 1 trifft härter');
+  const c = (() => { E.rand = seeded(7); return E.battle({ ships: { kreuzer: 30 }, tech: {} }, { ships: { kreuzer: 30 }, def: {}, tech: { ziel: 10 } }); })();
+  assert(c.steps[0].a.kreuzer < a.steps[0].a.kreuzer, 'gilt auch für den Verteidiger');
+  // Radar verlängert die Vorwarnzeit, Reparatur bringt Schiffe und Abwehr zurück, Verwertung mehr Trümmer
+  const run = tech => {
+    E.rand = seeded(11);
+    const g = E.newGame(T0, 32), q = rich(g, 1e6); Object.assign(g.tech, tech, { waffen: 6, schild: 6, panzer: 6 });
+    q.ships = { kreuzer: 60 }; q.def = { railgun: 40 };
+    g.settings.raids = 'normal'; g.timers.protect = false; g.timers.raid = g.t + 1000; q.bld.erzmine = 20; q.bld.silmine = 20; q.bld.solar = 30;
+    E.advance(g, g.t + 2000);
+    const raid = g.fleets.find(x => x.own === 'n'); assert(raid, 'Überfall unterwegs');
+    raid.ships = { kreuzer: 45 }; raid.tech = 6;
+    const delay = raid.t1 - raid.t0;
+    E.advance(g, raid.t1 + 1000);
+    const m = g.msgs.find(x => x.data && x.data.defend);
+    return { delay: delay, ships: q.ships.kreuzer || 0, def: q.def.railgun || 0, after: m.data.r.def.ships.after.kreuzer || 0, fixed: m.data.fixed, deb: m.data.debris.erz, win: m.data.r.winner };
+  };
+  const base = run({}), up = run({ radar: 5, reparatur: 8, recycling: 10 });
+  assert.strictEqual(up.delay - base.delay, 10 * 60e3, 'Radar: +10 Minuten');
+  assert.strictEqual(base.win, 'def'); assert.strictEqual(base.ships, base.after); assert(!base.fixed);
+  assert(up.fixed && up.fixed.kreuzer > 0 && up.ships === up.after + up.fixed.kreuzer, 'Feldreparatur bringt Schiffe zurück');
+  assert(up.def >= base.def, 'mehr Abwehr wieder aufgebaut');
+  assert(Math.abs(up.deb / base.deb - 0.5 / 0.3) < 0.02, 'Trümmerverwertung: 50 statt 30 %');
+  // jeder Eintrag im Forschungsbaum hat einen Platz, Verbindungen laufen nach rechts
+  for (const id of D.TECH_ORDER) { assert(D.TREE.at[id], 'Platz im Baum: ' + id); for (const r in (D.TECH[id].req.tech || {})) assert(D.TREE.at[r][0] < D.TREE.at[id][0], id + ' steht rechts von ' + r); }
+  const seen = {}; for (const id in D.TREE.at) { const k = D.TREE.at[id].join(); assert(!seen[k], 'Platz doppelt: ' + id); seen[k] = 1; }
 });
 
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

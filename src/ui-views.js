@@ -7,7 +7,10 @@
   const V = U.views = {};
   const MICON = { angriff: 'waffen', spionage: 'spio', transport: 'frachter', stationieren: 'frachter', kolonie: 'siedler', bergung: 'berger', expedition: 'tief', raid: 'alarm' };
   const TECH_SHORT = { energie: '+3 % Energie je Stufe', bergbau: '+3 % Förderung je Stufe', antrieb: '+10 % Fluggeschwindigkeit je Stufe', computer: '+1 Flottenslot je Stufe', panzer: '+10 % Hülle je Stufe',
-    waffen: '+10 % Angriff je Stufe', schild: '+10 % Schilde je Stufe', spio: 'Genauere Spähberichte', astro: 'Kolonien und Expeditionen', hyper: '+8 % Laderaum je Stufe' };
+    waffen: '+10 % Angriff je Stufe', schild: '+10 % Schilde je Stufe', spio: 'Genauere Spähberichte', astro: 'Kolonien und Expeditionen', hyper: '+8 % Laderaum je Stufe',
+    logistik: '+8 % Lagerraum je Stufe', recycling: '+2 Prozentpunkte Trümmer je Stufe', treibstoff: '−4 % He-3-Verbrauch je Stufe', radar: '+2 Minuten Vorwarnzeit je Stufe',
+    reparatur: 'Verlorene Schiffe und Abwehr kehren teils zurück', ziel: '+6 % Angriff in Runde 1 je Stufe' };
+  U.TECH_SHORT = TECH_SHORT;
   U.MICON = MICON;
 
   /* ---------- gemeinsame Bausteine ---------- */
@@ -165,11 +168,45 @@
     }
     return h;
   }
+  /* Forschungsbaum: Kacheln in Spalten (Tiefe) und Zeilen (Äste), dazwischen Linien für die Voraussetzungen */
+  const TN = { w: 164, h: 46, gx: 40, gy: 8, left: 14, band: 21 };
+  function techTree(p) {
+    const S = U.S, T = D.TREE, rowY = [];
+    let y = 0;
+    for (let r = 0; r <= 6; r++) { if (T.bands.some(b => b[1] === r)) y += TN.band; rowY[r] = y; y += TN.h + TN.gy; }
+    const H = y, X = c => TN.left + c * (TN.w + TN.gx), W = X(3) + TN.w + 14, R = 7;
+    let nodes = '', off = '', on = '';
+    for (const id of D.TECH_ORDER) {
+      const at = T.at[id], x = X(at[0]), ny = rowY[at[1]], def = D.TECH[id], i = E.researchInfo(S, p, id), lvl = S.tech[id] || 0, qi = S.rq.findIndex(q => q.id === id);
+      const maxed = !!def.max && lvl >= def.max;
+      const cls = qi >= 0 ? ' run' : i.locked ? ' lock' : maxed ? ' max' : !i.err ? ' can' : '';
+      const sub = qi === 0 ? 'Stufe ' + S.rq[0].lvl + ' in <span class="num" data-cd="' + S.rq[0].end + '"></span>' : qi > 0 ? 'Stufe ' + S.rq[qi].lvl + ' geplant'
+        : i.locked ? ic('schloss') + i.miss[0] : maxed ? 'Stufe ' + lvl + ', Höchststufe' : lvl ? 'Stufe ' + lvl : 'unerforscht';
+      nodes += '<button class="tn' + cls + '" style="left:' + x + 'px;top:' + ny + 'px" data-a="info" data-k="tech" data-id="' + id + '">' + ic(id) + '<span><b>' + def.name + '</b><i>' + sub + '</i></span>' +
+        (qi === 0 ? '<u><s data-pb="' + S.rq[0].end + '" data-s="' + S.rq[0].start + '"></s></u>' : '') + '</button>';
+      for (const from in (def.req.tech || {})) {
+        if (T.skip[id] && T.skip[id][from]) continue;
+        const f = T.at[from], y1 = rowY[f[1]] + TN.h / 2, y2 = ny + TN.h / 2, x1 = X(f[0]) + TN.w, d1 = y2 > y1 ? 1 : -1;
+        let d;
+        if (T.far[id] && T.far[id][from]) d = 'M' + X(f[0]) + ' ' + y1 + 'H' + (5 + R) + 'Q5 ' + y1 + ' 5 ' + (y1 + R) + 'V' + (y2 - R) + 'Q5 ' + y2 + ' ' + (5 + R) + ' ' + y2 + 'H' + x;
+        else if (y1 === y2) d = 'M' + x1 + ' ' + y1 + 'H' + x;
+        else { const mx = x - TN.gx / 2 + (T.bend[from + '>' + id] || 0); d = 'M' + x1 + ' ' + y1 + 'H' + (mx - R) + 'Q' + mx + ' ' + y1 + ' ' + mx + ' ' + (y1 + d1 * R) + 'V' + (y2 - d1 * R) + 'Q' + mx + ' ' + y2 + ' ' + (mx + R) + ' ' + y2 + 'H' + x; }
+        if ((S.tech[from] || 0) >= def.req.tech[from]) on += '<path class="on" d="' + d + '"/>'; else off += '<path d="' + d + '"/>';
+      }
+    }
+    const bands = T.bands.map(b => '<span style="top:' + (rowY[b[1]] - TN.band + 1) + 'px">' + b[0] + '</span>').join('');
+    return '<section class="tree" id="tree" aria-label="Forschungsbaum"><div class="tree-in" style="width:' + W + 'px;height:' + H + 'px"><div class="tree-b">' + bands + '</div>' +
+      '<svg width="' + W + '" height="' + H + '" aria-hidden="true">' + off + on + '</svg>' + nodes + '</div></section>';
+  }
   function research(p) {
     const S = U.S;
     if (!(p.bld.labor > 0)) return '<div class="card"><h3>Kein Forschungslabor auf ' + esc(p.name) + '</h3><p>Geforscht wird dort, wo ein Labor steht. Bau eines unter Gebäude, Abschnitt Anlagen.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
     let h = queueRows(p, ['tech']);
+    const tree = S.settings.forschung !== 'liste';
     h += '<div class="sec"><p class="note">Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager von ' + esc(p.name) + ', das Tempo bestimmt das Labor hier (Stufe ' + p.bld.labor + ').</p></div>';
+    if (tree) return h + techTree(p) + '<div class="sec"><p class="note">Seitlich wischen zeigt den ganzen Baum. Gelb umrandet ist sofort erforschbar, Antippen öffnet die Technologie.</p>' +
+      '<div class="btn-row" style="margin-top:10px"><button class="btn ghost sm" data-a="techView" data-v="liste">Als Liste zeigen</button></div></div>';
+    h += '<div class="sec btn-row"><button class="btn ghost sm" data-a="techView" data-v="baum">Als Baum zeigen</button></div>';
     for (const id of D.TECH_ORDER) {
       const def = D.TECH[id], i = E.researchInfo(S, p, id), lvl = S.tech[id] || 0, queued = i.lvl - 1 - lvl;
       const title = '<div class="ttl">' + def.name + ' <span class="lv">' + lvText(lvl, queued, 'unerforscht') + '</span></div>';
@@ -423,6 +460,7 @@
     return sec('So läuft das Werk', 'Minen fördern Erz, Silikat und Helium-3, auch wenn die App zu ist. Ist ein Lager voll, steht die Förderung für diesen Rohstoff. Vor längeren Pausen lohnt sich ein größeres Lager.') +
       sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
+      sec('Forschungsbaum', 'Die Forschung ist ein Baum mit drei Ästen: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet unter dem Baum um.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist.') +
       sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder in der Flottenliste auf das Bild, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
       sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +

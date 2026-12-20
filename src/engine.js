@@ -55,6 +55,7 @@
   E.researchTime = (cost, p) => Math.max(5, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'tech')) * 1000;
   E.unitTime = (def, p) => Math.max(2, K.unitTimeA * Math.pow(sum3(def.cost), K.timeB) / accel(p, 'unit')) * 1000;
   E.storage = lvl => Math.floor(K.storageBase * Math.pow(K.storageGrow, lvl) / 100) * 100;
+  E.capOf = (s, lvl) => Math.floor(E.storage(lvl) * (1 + 0.08 * (s.tech.logistik || 0)) / 100) * 100;      // mit Lagerlogistik
   const grow = (base, L) => L > 0 ? base * L * Math.pow(1.1, L) : 0;
 
   /* Förderung, Energie und Lager eines Planeten zum Zeitpunkt now (Werte je Stunde) */
@@ -82,7 +83,7 @@
       sil: K.baseProd.sil + gross.sil * factor,
       he3: K.baseProd.he3 + gross.he3 * factor - fusionUse * ff
     };
-    const cap = { erz: E.storage(b.erzlager || 0), sil: E.storage(b.sillager || 0), he3: E.storage(b.he3tank || 0) };
+    const cap = { erz: E.capOf(s, b.erzlager || 0), sil: E.capOf(s, b.sillager || 0), he3: E.capOf(s, b.he3tank || 0) };
     return { prod: prod, gross: gross, cap: cap, enProd: enProd, enUse: use, factor: factor, solar: solar, fusion: fusionMax * ff, fusionUse: fusionUse * ff };
   };
   /* Was eine einzelne Gebäudestufe bringt (für die Anzeige) */
@@ -95,7 +96,7 @@
       case 'he3': return { prod: grow(K.mine.he3, lvl) * mineM * pos.he3 * tr('he3'), res: 'he3', use: grow(K.mineUse.he3, lvl) };
       case 'solar': return { en: grow(K.solar, lvl) * pos.solar * enM };
       case 'fusion': return { en: lvl ? K.fusion * lvl * Math.pow(K.fusionGrow, lvl) * enM : 0, he3: grow(K.fusionHe3, lvl) };
-      case 'erzlager': case 'sillager': case 'he3tank': return { cap: E.storage(lvl) };
+      case 'erzlager': case 'sillager': case 'he3tank': return { cap: E.capOf(s, lvl) };
       case 'robo': return { speed: 1 + 0.25 * lvl };
       case 'werft': return { speed: 1 + 0.25 * lvl };
       case 'labor': return { speed: 1 + 0.25 * lvl };
@@ -235,6 +236,7 @@
     const miss = E.reqMissing(s, p, def.req);
     let err = null;
     if (miss.length) err = 'Benötigt ' + miss.join(', ');
+    else if (def.max && lvl > def.max) err = 'Höchststufe erreicht';
     else if (s.rq.length >= K.researchQueueMax) err = 'Forschungsschleife voll';
     else if (!E.afford(p, cost)) err = 'Rohstoffe fehlen';
     return { id: id, lvl: lvl, cost: cost, time: E.researchTime(cost, p), err: err, locked: miss.length > 0, miss: miss };
