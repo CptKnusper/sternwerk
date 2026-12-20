@@ -242,6 +242,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .plot span { font-size: 13.5px; line-height: 1.2; color: var(--mute); }
 .plot:active { background: rgba(240, 233, 216, .07); }
 
+.pips { display: inline-flex; gap: 4px; align-self: center; }
+.pips i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--mute); }
+.pips i.on { background: var(--ivory); border-color: var(--ivory); }
+.btn .c { margin-left: 4px; color: inherit; }
+
 /* Forschungsbaum: breite Fläche zum seitlichen Wischen. Kacheln sind Schaltflächen, die Linien zeigen, was worauf aufbaut. */
 .tree { overflow-x: auto; overflow-y: hidden; margin-top: 12px; padding: 4px 0 10px; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
 .tree::-webkit-scrollbar { display: none; }
@@ -286,6 +291,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .trk-l span:last-child { text-align: right; color: var(--mute); }
 .card .trk-l { margin-bottom: 8px; }
 @keyframes halt { 50% { transform: scale(.55); opacity: .6; } }
+
+/* Systemansicht mit Umlaufbahnen */
+.orbit { display: block; width: 100%; padding: 0; margin: 0 0 4px; border: 0; border-bottom: 1px solid var(--hair); background: none; cursor: pointer; }
+.orbit canvas { display: block; width: 100%; }
 
 /* Galaxiekarte */
 .gmap { position: relative; display: block; width: 100%; aspect-ratio: 1 / .93; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -427,6 +436,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 <symbol id="i-ziel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></symbol>
 <symbol id="i-heim" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M6 9.5V20h12V9.5"/></symbol>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5l12 7.5-12 7.5z"/></symbol>
+<symbol id="i-offizier" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.6-4.2 3.2-6.3 7-6.3s6.4 2.1 7 6.3M9.5 17.5l2.5 2 2.5-2"/></symbol>
 <symbol id="i-logistik" viewBox="0 0 24 24"><path d="M4 20V9l8-5 8 5v11M8 20v-7h8v7M8 16.5h8"/></symbol>
 <symbol id="i-recycling" viewBox="0 0 24 24"><path d="M20 11a8 8 0 00-14.4-4M4 13a8 8 0 0014.4 4"/><path d="M5 3v4h4M19 21v-4h-4"/></symbol>
 <symbol id="i-treibstoff" viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/><path d="M9.5 15a2.5 2.5 0 002.5 2.5"/></symbol>
@@ -493,7 +503,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   'use strict';
   const D = {};
 
-  D.VERSION = '1.2.0';
+  D.VERSION = '1.3.0';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -674,6 +684,17 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     weit: { name: 'Weitläufig',   text: '+25 Felder' }
   };
 
+  /* ---------- Offiziere: für Relikte anheuern und bis Rang 3 befördern, die Wirkung gilt je Rang ---------- */
+  D.OFFICER = {
+    foerder: { name: 'Ilka Brandt', role: 'Bergwerksdirektorin', text: '+5 % Förderung aller Minen', icon: 'bergbau' },
+    forsch:  { name: 'Dr. Nuru Adeyemi', role: 'Forschungsleiter', text: 'Forschung läuft 10 % schneller', icon: 'labor' },
+    werft:   { name: 'Halvard Kroll', role: 'Werftmeister', text: 'Schiffe und Abwehr entstehen 10 % schneller', icon: 'werft' },
+    navig:   { name: 'Mirela Santos', role: 'Navigatorin', text: '+8 % Fluggeschwindigkeit aller Flotten', icon: 'antrieb' },
+    wache:   { name: 'Jaro Lindqvist', role: 'Wachkommandant', text: 'Überfälle erbeuten 15 % weniger', icon: 'schild' }
+  };
+  D.OFFICER_ORDER = ['foerder', 'forsch', 'werft', 'navig', 'wache'];
+  D.OFFICER_COST = [4, 8, 14];                          // Relikte für Rang 1, 2, 3
+
   /* ---------- Fraktionen ---------- */
   D.FACTION = {
     zinnober: { name: 'Zinnober-Liga', adj: 'der Zinnober-Liga', from: 14, to: 20, cap: [17, 4], capName: 'Zinnoberhof',
@@ -850,8 +871,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return 1 + 0.25 * (b.labor || 0);
   }
   E.buildTime = (cost, p) => Math.max(3, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'bld')) * 1000;
-  E.researchTime = (cost, p) => Math.max(5, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'tech')) * 1000;
-  E.unitTime = (def, p) => Math.max(2, K.unitTimeA * Math.pow(sum3(def.cost), K.timeB) / accel(p, 'unit')) * 1000;
+  const off = (s, id) => (s && s.officers && s.officers[id]) || 0;      // Rang eines Offiziers (0 = nicht angeheuert)
+  E.officer = off;
+  E.researchTime = (cost, p, s) => Math.max(5, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'tech') / (1 + 0.1 * off(s, 'forsch'))) * 1000;
+  E.unitTime = (def, p, s) => Math.max(2, K.unitTimeA * Math.pow(sum3(def.cost), K.timeB) / accel(p, 'unit') / (1 + 0.1 * off(s, 'werft'))) * 1000;
   E.storage = lvl => Math.floor(K.storageBase * Math.pow(K.storageGrow, lvl) / 100) * 100;
   E.capOf = (s, lvl) => Math.floor(E.storage(lvl) * (1 + 0.08 * (s.tech.logistik || 0)) / 100) * 100;      // mit Lagerlogistik
   const grow = (base, L) => L > 0 ? base * L * Math.pow(1.1, L) : 0;
@@ -860,7 +883,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   E.rates = function (s, p, now) {
     const T = s.tech, b = p.bld, pos = D.POS[p.pos];
     const boost = key => { let m = 1; for (const x of s.boosts) if (x.until > now && x.key === key && (x.pid == null || x.pid === p.id)) m *= x.mult; return m; };
-    const mineM = 1 + 0.03 * (T.bergbau || 0), enM = 1 + 0.03 * (T.energie || 0);
+    const mineM = (1 + 0.03 * (T.bergbau || 0)) * (1 + 0.05 * off(s, 'foerder')), enM = 1 + 0.03 * (T.energie || 0);
     const trait = k => p.trait === k ? 1.15 : 1;
     const use = grow(K.mineUse.erzmine, b.erzmine) + grow(K.mineUse.silmine, b.silmine) + grow(K.mineUse.he3, b.he3);
     const solar = grow(K.solar, b.solar) * pos.solar * enM * boost('solar');
@@ -958,7 +981,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     seed = seed || Math.floor(E.rand() * 2147483647) + 1;
     const s = {
       v: D.SAVE_VERSION, created: now, t: now, seed: seed, name: 'Kommandant',
-      relikte: 3, tech: {}, rq: [], planets: [], fleets: [], nextId: 1,
+      relikte: 3, tech: {}, rq: [], planets: [], fleets: [], nextId: 1, officers: {},
       npc: {}, debris: {}, boosts: [],
       hostility: {}, hostT: now,
       msgs: [], stats: {}, mission: 0, daily: null, trader: null,
@@ -1037,11 +1060,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     else if (def.max && lvl > def.max) err = 'Höchststufe erreicht';
     else if (s.rq.length >= K.researchQueueMax) err = 'Forschungsschleife voll';
     else if (!E.afford(p, cost)) err = 'Rohstoffe fehlen';
-    return { id: id, lvl: lvl, cost: cost, time: E.researchTime(cost, p), err: err, locked: miss.length > 0, miss: miss };
+    return { id: id, lvl: lvl, cost: cost, time: E.researchTime(cost, p, s), err: err, locked: miss.length > 0, miss: miss };
   };
   function startResearch(s, T) {
     const q = s.rq[0];
-    if (q && !q.end) { const p = E.planet(s, q.pid) || s.planets[0]; q.dur = E.researchTime(q.cost, p); q.start = T; q.end = T + q.dur; }
+    if (q && !q.end) { const p = E.planet(s, q.pid) || s.planets[0]; q.dur = E.researchTime(q.cost, p, s); q.start = T; q.end = T + q.dur; }
   }
   E.research = function (s, p, id) {
     const i = E.researchInfo(s, p, id);
@@ -1080,11 +1103,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     else if (p.sq.length >= K.queueMax) err = 'Werftschleife voll';
     else if (def.max && max <= 0 && (p.def[id] || 0) >= def.max) err = 'Bereits gebaut';
     else if (max <= 0) err = 'Rohstoffe fehlen';
-    return { id: id, kind: kind, cost: def.cost, time: E.unitTime(def, p), max: max, err: err, locked: miss.length > 0, miss: miss };
+    return { id: id, kind: kind, cost: def.cost, time: E.unitTime(def, p, s), max: max, err: err, locked: miss.length > 0, miss: miss };
   };
-  function startUnit(p, T) {
+  function startUnit(p, T, s) {
     const q = p.sq[0];
-    if (q && !q.next) { q.unit = E.unitTime(E.unitDef(q.k, q.id), p); q.next = T + q.unit; }
+    if (q && !q.next) { q.unit = E.unitTime(E.unitDef(q.k, q.id), p, s); q.next = T + q.unit; }
   }
   E.produce = function (s, p, kind, id, n) {
     n = Math.floor(Number(n) || 0);
@@ -1094,7 +1117,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (n > i.max) return fail('Dafür reichen die Rohstoffe nicht');
     pay(p, i.cost.map(c => c * n));
     p.sq.push({ k: kind, id: id, n: n, done: 0, next: 0 });
-    startUnit(p, s.t);
+    startUnit(p, s.t, s);
     s._dirty = true;
     return ok();
   };
@@ -1103,7 +1126,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!q) return fail('Nicht gefunden');
     refund(p, E.unitDef(q.k, q.id).cost.map(c => c * (q.n - q.done)));
     p.sq.splice(idx, 1);
-    if (idx === 0) startUnit(p, s.t);
+    if (idx === 0) startUnit(p, s.t, s);
     s._dirty = true;
     return ok();
   };
@@ -1138,7 +1161,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
         if (q.done >= q.n) {
           p.sq.shift();
           log(s, 'bau', q.n + '× ' + E.unitDef(q.k, q.id).name + ' fertig' + (s.planets.length > 1 ? ' (' + p.name + ')' : ''));
-          startUnit(p, T);
+          startUnit(p, T, s);
         } else q.next = T + q.unit;
       });
     }
@@ -1187,6 +1210,19 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 
   /* ---------- Punkte ---------- */
   function levelSum(def, lvl) { let t = 0; for (let i = 1; i <= lvl; i++) t += sum3(E.cost(def, i)); return t; }
+  /* Offiziere: Rang, Preis des nächsten Rangs in Relikten (null = höchster Rang) */
+  E.officerInfo = function (s, id) {
+    const rank = off(s, id), cost = rank < D.OFFICER_COST.length ? D.OFFICER_COST[rank] : null;
+    return { rank: rank, max: D.OFFICER_COST.length, cost: cost, can: cost != null && s.relikte >= cost };
+  };
+  E.hireOfficer = function (s, id) {
+    if (!D.OFFICER[id]) return fail('Unbekannter Offizier');
+    const i = E.officerInfo(s, id);
+    if (i.cost == null) return fail('Höchster Rang erreicht');
+    if (!i.can) return fail('Dafür fehlen Relikte');
+    s.relikte -= i.cost; (s.officers || (s.officers = {}))[id] = i.rank + 1; s._dirty = true;
+    return ok({ rank: i.rank + 1 });
+  };
   E.spent = function (s) {
     let eco = 0, mil = 0;
     for (const p of s.planets) {
@@ -1214,7 +1250,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   /* Ergänzt fehlende Felder, damit Spielstände älterer Versionen nach einem Update weiterlaufen. */
   E.migrate = function (s) {
     if (!s || typeof s !== 'object' || !Array.isArray(s.planets) || !s.planets.length) throw new Error('Kein gültiger Sternwerk-Spielstand');
-    const base = { relikte: 0, tech: {}, rq: [], fleets: [], npc: {}, debris: {}, boosts: [], hostility: {}, msgs: [], stats: {}, mission: 0, daily: null, trader: null, won: false, intro: false, name: 'Kommandant' };
+    const base = { relikte: 0, tech: {}, rq: [], fleets: [], npc: {}, debris: {}, boosts: [], hostility: {}, msgs: [], stats: {}, mission: 0, daily: null, trader: null, won: false, intro: false, name: 'Kommandant', officers: {} };
     for (const k in base) if (s[k] == null && base[k] !== null) s[k] = base[k];
     if (!s.timers) s.timers = { event: s.t + 15 * MIN, raid: 0, protect: true };
     if (!s.settings) s.settings = { raids: 'normal' };
@@ -1401,7 +1437,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   };
   E.fleetStats = function (s, ships) {
     let speed = Infinity, cargo = 0, fuel = 0, count = 0, value = 0, attack = 0, berg = 0;
-    const sp = 1 + 0.1 * (s.tech.antrieb || 0), cg = 1 + 0.08 * (s.tech.hyper || 0);
+    const sp = (1 + 0.1 * (s.tech.antrieb || 0)) * (1 + 0.08 * E.officer(s, 'navig')), cg = 1 + 0.08 * (s.tech.hyper || 0);
     for (const id in ships) {
       const n = ships[id]; if (!(n > 0)) continue;
       const d = D.SHIP[id];
@@ -1791,7 +1827,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     let title, body;
     if (r.winner === 'att') {
       const want = D.RES.map(k => p.res[k] * K.lootShare), tot = want[0] + want[1] + want[2];
-      const k = tot > f.budget * 0.5 ? f.budget * 0.5 / tot : 1, loot = {};
+      const k = (tot > f.budget * 0.5 ? f.budget * 0.5 / tot : 1) * (1 - 0.15 * E.officer(s, 'wache')), loot = {};      // Wachkommandant drückt die Beute
       D.RES.forEach((res, i) => { loot[res] = Math.floor(want[i] * k); p.res[res] -= loot[res]; });
       data.loot = loot; stat(s, 'raidsLost');
       title = 'Geplündert: ' + p.name;
@@ -2528,6 +2564,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       if (l.bld && U.werkDone) U.werkDone(l.pid, l.bld);
     }
     for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', l.type === 'kampf' && !U.ui.sheet ? l.id : 0);
+    const has = t => log.some(l => l.type === t);         // ein Ton je Takt, das Wichtigste zuerst
+    if (log.length && U.sfx) U.sfx(has('alarm') ? 'alarm' : has('kampf') ? 'report' : has('forschung') ? 'tech' : has('bau') ? 'done' : '');
     return log;
   }
 
@@ -2581,6 +2619,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   U.drawCanvases = function () {
     const cv = $('#heroCv'); if (cv) U.drawHero(cv, U.cur());
     const arm = $('#armCv'); if (arm) U.drawArm(arm);
+    if (U.drawOrbit) U.drawOrbit();
     if (U.drawMap) U.drawMap();
     if (U.drawWerk) U.drawWerk();
   };
@@ -2744,6 +2783,80 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const hot = window.claude && window.claude.hot;
     if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data ? hot.data : {});
   };
+})();
+
+/* ===== ui-sound.js ===== */
+/* Sternwerk – Töne. Alles entsteht im Gerät aus Schwingungen und Rauschen (Web Audio), es gibt keine Tondateien.
+   Der Browser gibt erst nach einer Berührung Ton frei; bis dahin bleibt es still. Abschaltbar in den Einstellungen. */
+(function () {
+  'use strict';
+  const U = window.SWUI;
+  let ctx = null, master = null, hiss = null, group = null;
+  const wanted = () => !(U.S && U.S.settings && U.S.settings.sound === false);
+  function unlock() {
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.2; master.connect(ctx.destination);
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+    } catch (e) { ctx = null; }
+  }
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('keydown', unlock, true);
+
+  /* Bausteine: ein Ton mit Hüllkurve (f bis f2), ein gefiltertes Rauschen */
+  function tone(t, o) {
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(o.f, t);
+    if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, t + o.d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(o.v, t + (o.a || 0.008)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.d);
+    osc.connect(g); g.connect(o.out || master); osc.start(t); osc.stop(t + o.d + 0.03);
+  }
+  function rush(t, o) {
+    if (!hiss) { hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const n = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), g = ctx.createGain();
+    n.buffer = hiss; flt.type = o.type || 'lowpass'; flt.Q.value = o.q || 0.7; flt.frequency.setValueAtTime(o.f, t);
+    if (o.f2) flt.frequency.exponentialRampToValueAtTime(o.f2, t + o.d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(o.v, t + (o.a || 0.01)); g.gain.exponentialRampToValueAtTime(0.0001, t + o.d);
+    n.connect(flt); flt.connect(g); g.connect(o.out || master); n.start(t); n.stop(t + o.d + 0.03);
+  }
+  const chord = (t, out, notes, step, d, v, type) => notes.forEach((f, i) => tone(t + i * step, { f: f, d: d, v: v, type: type || 'triangle', out: out }));
+  const S = {
+    tap: (t, out) => tone(t, { f: 620, f2: 880, d: 0.07, type: 'triangle', v: 0.35, out: out }),                 // Auftrag angenommen
+    done: (t, out) => chord(t, out, [523, 784], 0.13, 0.26, 0.45),                                              // Bau fertig
+    tech: (t, out) => chord(t, out, [659, 784, 1047], 0.1, 0.24, 0.4, 'sine'),                                  // Forschung fertig
+    coin: (t, out) => chord(t, out, [1319, 1760], 0.07, 0.18, 0.3, 'sine'),                                     // Belohnung
+    launch: (t, out) => { rush(t, { d: 0.7, f: 260, f2: 2400, q: 1.2, type: 'bandpass', v: 0.5, a: 0.15, out: out }); tone(t, { f: 70, f2: 140, d: 0.6, type: 'sawtooth', v: 0.12, a: 0.1, out: out }); },
+    alarm: (t, out) => { for (let i = 0; i < 2; i++) { tone(t + i * 0.36, { f: 587, d: 0.16, type: 'square', v: 0.16, out: out }); tone(t + i * 0.36 + 0.17, { f: 440, d: 0.16, type: 'square', v: 0.16, out: out }); } },
+    report: (t, out) => { rush(t, { d: 0.3, f: 500, f2: 90, v: 0.4, out: out }); tone(t + 0.05, { f: 392, d: 0.2, type: 'triangle', v: 0.25, out: out }); },   // Kampfbericht eingetroffen
+    laser: (t, out) => tone(t, { f: 1500, f2: 260, d: 0.13, type: 'sawtooth', v: 0.09, out: out }),
+    beam: (t, out) => tone(t, { f: 420, f2: 170, d: 0.3, type: 'sawtooth', v: 0.1, out: out }),
+    boom: (t, out) => { rush(t, { d: 0.45, f: 900, f2: 70, v: 0.55, out: out }); tone(t, { f: 110, f2: 40, d: 0.35, v: 0.3, out: out }); },
+    win: (t, out) => chord(t, out, [523, 659, 784, 1047], 0.11, 0.32, 0.4),
+    lose: (t, out) => chord(t, out, [392, 330, 262], 0.16, 0.38, 0.35),
+    even: (t, out) => chord(t, out, [440, 440], 0.18, 0.25, 0.3)
+  };
+  const ready = () => ctx && ctx.state === 'running' && wanted() && !document.hidden;
+  U.sfx = function (name) { if (ready() && S[name]) { try { S[name](ctx.currentTime + 0.01); } catch (e) { /* Ton ist Beiwerk */ } } };
+
+  /* Kampf: Schüsse, Treffer und Schlussakkord werden beim Start für den ganzen Ablauf eingeplant.
+     Überspringen oder Schließen schaltet die Gruppe stumm. */
+  U.sfxBattle = function (s) {
+    U.sfxStop();
+    if (!ready()) return;
+    try {
+      group = ctx.createGain(); group.connect(master);
+      const t0 = ctx.currentTime + 0.02;
+      let last = -1, n = 0;
+      for (const sh of s.shots.slice().sort((a, b) => a.t - b.t)) { if (sh.t - last < 0.1 || n >= 70) continue; last = sh.t; n++; (sh.big ? S.beam : S.laser)(t0 + sh.t, group); }
+      last = -1;
+      for (const f of s.fig.filter(f => isFinite(f.die)).sort((a, b) => a.die - b.die)) { if (f.die - last < 0.12) continue; last = f.die; S.boom(t0 + f.die, group); }
+      (s.word === 'Unentschieden' ? S.even : s.good ? S.win : S.lose)(t0 + s.end, group);
+    } catch (e) { group = null; }
+  };
+  U.sfxStop = function () { if (group) { try { group.gain.setValueAtTime(0, ctx.currentTime); group.disconnect(); } catch (e) { /* schon weg */ } group = null; } };
 })();
 
 /* ===== ui-models.js ===== */
@@ -3010,6 +3123,89 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!best) return;
     if (best === U.ui.gsys) U.ui.gview = 'system'; else U.ui.gsys = best;
   };
+})();
+
+/* ===== ui-orbit.js ===== */
+/* Sternwerk – Systemansicht: die Plätze eines Systems als Umlaufbahnen um die Sonne, leicht schräg von oben.
+   Planeten ziehen langsam ihre Bahn (innen schneller), Antippen öffnet das Ziel wie in der Liste darunter.
+   Wo ein Planet gerade steht, folgt allein aus Spielstand und Uhrzeit, deshalb trifft der Tipp dieselbe Stelle wie das Bild. */
+(function () {
+  'use strict';
+  const U = window.SWUI, E = U.E, D = U.D, K = D.K, TAU = Math.PI * 2;
+  const PAL = { glut: ['#F2A45C', '#8E2F16'], wueste: ['#EBCF98', '#8A6032'], fels: ['#D2CEC8', '#5A5653'], garten: ['#A8DDB5', '#1F5F66'], tundra: ['#DCEAE6', '#3F6466'], eis: ['#F4FBFF', '#4A7A99'] };
+  const IVORY = '240,233,216', TILT = 0.42, H = 232;
+  const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const base = {};
+  function spot(sys, pos, now, w) {                     // Ort eines Platzes zur Zeit now
+    const key = U.S.seed + ':' + sys + ':' + pos;
+    if (base[key] == null) base[key] = E._.mulberry((U.S.seed ^ (sys * 131 + pos * 17)) >>> 0)() * TAU;
+    const rx = 34 + (w / 2 - 52) * (pos - 1) / (K.positions - 1), th = base[key] + (calm() ? 0 : now / 1000 * TAU / (60 + pos * 24));
+    return { x: w / 2 + Math.cos(th) * rx, y: H / 2 + Math.sin(th) * rx * TILT, rx: rx };
+  }
+  function draw(cv, now) {
+    const S = U.S, w = cv.clientWidth;
+    if (!w) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(H * dpr); }
+    const g = cv.getContext('2d'), sys = U.ui.gsys, cx = w / 2, cy = H / 2;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, H);
+    const R = E._.mulberry((S.seed ^ (sys * 7919)) >>> 0);
+    for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(' + IVORY + ',' + (0.1 + R() * 0.35).toFixed(2) + ')'; g.fillRect(R() * w, R() * H, 1, 1); }
+    const rows = E.systemView(S, sys, S.t).filter(t => t.pos <= K.positions), items = rows.map(t => ({ t: t, p: spot(sys, t.pos, now, w) }));
+    g.lineWidth = 1;
+    for (const it of items) { g.strokeStyle = 'rgba(' + IVORY + ',' + (it.t.kind === 'frei' ? 0.1 : 0.2) + ')'; g.beginPath(); g.ellipse(cx, cy, it.p.rx, it.p.rx * TILT, 0, 0, TAU); g.stroke(); }
+    g.setLineDash([3, 6]); g.strokeStyle = 'rgba(' + IVORY + ',.16)'; g.beginPath(); g.ellipse(cx, cy, w / 2 - 6, (w / 2 - 6) * TILT + 4, 0, 0, TAU); g.stroke(); g.setLineDash([]);     // Tiefraum
+    const glow = g.createRadialGradient(cx, cy, 0, cx, cy, 34);
+    glow.addColorStop(0, 'rgba(246,227,161,.55)'); glow.addColorStop(1, 'rgba(246,227,161,0)');
+    g.fillStyle = glow; g.fillRect(cx - 34, cy - 34, 68, 68);
+    g.fillStyle = '#F6E3A1'; g.beginPath(); g.arc(cx, cy, 9, 0, TAU); g.fill();
+    g.font = '500 10.5px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const it of items.slice().sort((a, b) => a.p.y - b.p.y)) {
+      const t = it.t, x = it.p.x, y = it.p.y;
+      if (t.kind === 'frei') { g.fillStyle = 'rgba(' + IVORY + ',.4)'; g.beginPath(); g.arc(x, y, 2.2, 0, TAU); g.fill(); }
+      else {
+        const pal = PAL[t.info.type] || PAL.fels, r = t.kind === 'own' ? 7.5 : 6.5, gr = g.createRadialGradient(x - r * 0.4, y - r * 0.4, 1, x, y, r);
+        gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[1]);
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+        const n = t.npc, col = t.kind === 'own' ? '#F2B13A' : n.k === 'wrack' ? 'rgba(156,180,186,.8)' : n.k === 'pirat' ? '#C9684F' : '#F3765A';
+        g.strokeStyle = col; g.lineWidth = 1.8;
+        if (n && n.k === 'wrack') g.setLineDash([2, 3]);
+        g.beginPath(); g.arc(x, y, r + 3, 0, TAU); g.stroke(); g.setLineDash([]);
+        if (n && n.cap) { g.beginPath(); g.arc(x, y, r + 6.5, 0, TAU); g.stroke(); }
+      }
+      if (t.debris) { g.fillStyle = 'rgba(' + IVORY + ',.85)'; for (const o of [[10, -7], [13, 2], [8, 8]]) g.fillRect(x + o[0], y + o[1], 1.6, 1.6); }
+      g.fillStyle = 'rgba(156,180,186,.9)'; g.fillText(String(t.pos), x, y + (t.kind === 'frei' ? 10 : 18));
+    }
+    for (const f of S.fleets) {                           // Flotten, die dieses System ansteuern oder verlassen
+      if (f.to[0] !== sys || f.to[1] > K.positions) continue;
+      const q = spot(sys, f.to[1], now, w), k = E.fleetFrac(f, S.t), ex = f.from && f.from[0] === sys && f.from[1] <= K.positions ? spot(sys, f.from[1], now, w) : { x: q.x < cx ? 0 : w, y: q.y < cy ? 14 : H - 14 };
+      g.fillStyle = f.own === 'n' ? '#F3765A' : f.st === 'rueck' ? 'rgb(' + IVORY + ')' : '#F2B13A';
+      g.beginPath(); g.arc(ex.x + (q.x - ex.x) * k, ex.y + (q.y - ex.y) * k, 3, 0, TAU); g.fill();
+    }
+  }
+  let raf = 0, frame = 0;
+  function loop() {
+    raf = 0;
+    const cv = U.$('#orbitCv');
+    if (!cv || !U.S) return;
+    if (!document.hidden && ++frame % 2 === 0) draw(cv, Date.now());
+    raf = requestAnimationFrame(loop);
+  }
+  U.drawOrbit = function () {
+    const cv = U.$('#orbitCv');
+    if (!cv) return;
+    draw(cv, Date.now());
+    if (!raf && !calm()) raf = requestAnimationFrame(loop);
+  };
+  /* Tipp: der nächstgelegene Platz (höchstens 30 px entfernt) wird zum Ziel */
+  U.orbitTap = function (el, e) {
+    if (!e || e.clientX == null) return null;
+    const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = Date.now();
+    let best = 0, bd = 30 * 30;
+    for (let pos = 1; pos <= K.positions; pos++) { const q = spot(U.ui.gsys, pos, now, r.width), d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (d < bd) { bd = d; best = pos; } }
+    return best || null;
+  };
+  U.ORBIT_H = H;
 })();
 
 /* ===== ui-werk.js ===== */
@@ -3555,7 +3751,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const mine = d.defend ? 'r' : 'l';
     const word = r.winner === 'draw' ? 'Unentschieden' : d.defend ? (r.winner === 'def' ? 'Abgewehrt' : 'Überrannt') : (r.winner === 'att' ? 'Sieg' : 'Niederlage');
     const good = r.winner !== 'draw' && ((r.winner === 'att') === !d.defend);
-    return { groups: groups, fig: fig, shots: shots, power: power, units: units, N: N, RD: RD, total: T_IN + N * RD + T_END, mine: mine, win: r.winner === 'att' ? 'a' : r.winner === 'def' ? 'd' : '',
+    return { groups: groups, fig: fig, shots: shots, power: power, units: units, N: N, RD: RD, total: T_IN + N * RD + T_END, end: T_IN + N * RD, good: good, mine: mine, win: r.winner === 'att' ? 'a' : r.winner === 'def' ? 'd' : '',
       names: { l: d.defend ? d.name : 'Deine Flotte', r: d.defend ? 'Deine Verteidigung' : d.name }, word: word, tone: r.winner === 'draw' ? MINE : good ? GO : FOE,
       planet: d.exp ? null : (D.POS[d.co[1]] || {}).type || 'fels', seed: seed };
   }
@@ -3716,7 +3912,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   function loop() {
     raf = 0;
     const k = U.kampf, cv = U.$('#kampfCv');
-    if (!k || !cv) return;
+    if (!k || !cv) { U.sfxStop(); return; }
     const t = (performance.now() - k.t0) / 1000;
     if (!k.t0 || t >= k.s.total) { k.t0 = 0; k.done = true; draw(cv, k, 1e6); U.renderSheet(); return; }
     draw(cv, k, t);
@@ -3736,9 +3932,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const d = m.data, go = !!play && !calm();
     if (!d || d.kind !== 'battle' || !d.r || !(d.r.rounds >= 1)) { U.kampf = null; return; }
     U.kampf = { id: m.id, s: script(d, m.id), t0: go ? performance.now() : 0, done: !go };
+    if (go) U.sfxBattle(U.kampf.s);
   };
-  U.kampfStart = function () { if (U.kampf) { U.kampf.t0 = performance.now(); U.kampf.done = false; } };
-  U.kampfSkip = function () { if (U.kampf) { U.kampf.t0 = 0; U.kampf.done = true; } };
+  U.kampfStart = function () { if (U.kampf) { U.kampf.t0 = performance.now(); U.kampf.done = false; U.sfxBattle(U.kampf.s); } };
+  U.kampfSkip = function () { if (U.kampf) { U.kampf.t0 = 0; U.kampf.done = true; U.sfxStop(); } };
   U.afterSheet = function (sh) {
     const cv = U.$('#kampfCv');
     if (!cv || sh.type !== 'msg') { if (!cv) U.kampf = null; return; }
@@ -4108,6 +4305,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       '<div class="sys">System ' + sys + '<small>' + zone(sys) + '</small></div>' +
       '<button class="btn ghost sm" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>' +
       '<div class="arm" id="arm" role="slider" aria-label="System wählen" aria-valuemin="1" aria-valuemax="' + K.systems + '" aria-valuenow="' + sys + '"><canvas id="armCv"></canvas></div>';
+    h += '<button class="orbit" id="orbit" data-a="orbitTap" aria-label="System ' + sys + ' von oben: Planeten kreisen um die Sonne. Antippen öffnet ein Ziel, dieselben Ziele stehen in der Liste darunter."><canvas id="orbitCv" style="height:' + U.ORBIT_H + 'px"></canvas></button>';
     h += E.systemView(S, sys, S.t).map(systemRow).join('');
     h += '<div class="sec btn-row">' + (sys !== p.sys ? '<button class="btn ghost sm" data-a="gsys" data-v="' + p.sys + '">' + ic('heim') + 'Zu ' + esc(p.name) + '</button>' : '') +
       '<span class="note" style="align-self:center">Die Leiste zeigt den ganzen Sternenarm: Striche sind Gegner, gelbe Punkte deine Welten. Tippen springt.</span></div>';
@@ -4180,6 +4378,20 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (sum) sum.innerHTML = ms.html;
     if (b) b.disabled = !ms.ok;
   };
+  MORE.offiziere = function () {
+    const S = U.S;
+    let h = '<div class="sec"><h2>Offiziere</h2><p class="note">Offiziere heuerst du mit Relikten an. Ihre Wirkung gilt dauerhaft und für alle Planeten, jeder Rang zählt einzeln. Du hast ' +
+      '<span class="c c-relikte">' + ic('relikte') + num(S.relikte) + '</span>.</p></div>';
+    for (const id of D.OFFICER_ORDER) {
+      const o = D.OFFICER[id], i = E.officerInfo(S, id);
+      const pips = '<span class="pips" aria-label="Rang ' + i.rank + ' von ' + i.max + '">' + Array.from({ length: i.max }, (x, k) => '<i' + (k < i.rank ? ' class="on"' : '') + '></i>').join('') + '</span>';
+      h += '<div class="row" style="align-items:flex-start"><span class="ico">' + ic(o.icon) + '</span><div class="grow"><div class="ttl">' + o.name + ' ' + pips + '</div><div class="sub">' + o.role + '</div>' +
+        '<div class="sub" style="color:var(--ivory)">' + o.text + ' je Rang' + (i.rank ? ' (jetzt ' + i.rank + '×)' : '') + '</div></div>' +
+        (i.cost == null ? '<span class="tag">Höchster Rang</span>' : '<button class="btn" data-a="hire" data-id="' + id + '"' + (i.can ? '' : ' disabled') + '>' + (i.rank ? 'Befördern' : 'Anheuern') +
+          ' <span class="c c-relikte">' + ic('relikte') + i.cost + '</span></button>') + '</div>';
+    }
+    return h + '<div class="sec"><p class="note">Relikte bekommst du für Aufträge und Tagesaufträge, auf Expeditionen und bei Siegen über starke Gegner.</p></div>';
+  };
   MORE.imperium = function () {
     const S = U.S, sp = E.spent(S);
     let h = '<div class="sec"><h2>Imperium</h2><p class="note">' + S.planets.length + ' von ' + E.maxPlanets(S) + ' möglichen Planeten. Jede zweite Stufe Astrokartografie erlaubt eine weitere Kolonie.</p></div>';
@@ -4206,6 +4418,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       '<div class="row"><div class="grow"><div class="ttl">Kommandant</div><div class="sub">' + esc(S.name) + '</div></div><button class="btn ghost sm" data-a="renameMe">Ändern</button></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Überfälle</div><div class="sub">Wie oft Piraten deine Planeten angreifen. Vergeltung nach eigenen Angriffen auf Imperien gibt es nur, wenn Überfälle an sind.</div>' +
       '<div class="chips" style="margin-top:8px">' + [['aus', 'Aus'], ['normal', 'Normal'], ['hart', 'Hart']].map(c => '<button class="chip" data-a="raids" data-v="' + c[0] + '" aria-pressed="' + (S.settings.raids === c[0]) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
+      '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Töne</div><div class="sub">Kurze Töne für fertige Bauten, Forschung, Alarm und Kämpfe. Am iPhone bleiben sie stumm, solange der Stummschalter an ist.</div>' +
+      '<div class="chips" style="margin-top:8px">' + [['an', 'An'], ['aus', 'Aus']].map(c => '<button class="chip" data-a="sound" data-v="' + c[0] + '" aria-pressed="' + ((S.settings.sound !== false) === (c[0] === 'an')) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Spielstand sichern</div><div class="sub">Der Spielstand liegt nur auf diesem Gerät' + (U.saveOk === false ? ' und kann hier gerade nicht dauerhaft gespeichert werden' : '') + '. Mit einer Sicherung als Text kannst du ihn aufbewahren oder auf ein anderes Gerät mitnehmen.</div>' +
       '<div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="backup">Sicherung anzeigen</button><button class="btn ghost sm" data-a="restore">Sicherung einspielen</button></div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Neu anfangen</div><div class="sub">Löscht das Werk und startet in einem neu gewürfelten Sternenarm.</div><div class="btn-row" style="margin-top:8px"><button class="btn danger sm" data-a="askReset">Spielstand löschen</button></div></div></div>' +
@@ -4217,9 +4431,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
       sec('Forschungsbaum', 'Die Forschung ist ein Baum mit drei Ästen: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet unter dem Baum um.') +
+      sec('Offiziere', 'Unter Mehr, Offiziere heuerst du fünf Fachleute mit Relikten an und beförderst sie bis Rang 3. Ihre Boni gelten dauerhaft und für alle Planeten.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist.') +
       sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder in der Flottenliste auf das Bild, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
-      sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
+      sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Dort kreisen sie um ihre Sonne, und ein Tipp auf einen Planeten öffnet ihn als Ziel. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
       sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück. Jeder Kampfbericht spielt die Schlacht Runde für Runde ab.') +
       sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +
       sec('Kolonien', 'Astrokartografie erlaubt weitere Planeten. Schick ein Siedlerschiff auf einen freien Platz. Innen ist es heiß (viel Solarenergie), außen kalt (viel Helium-3), in der Mitte gibt es die meisten Felder.') +
@@ -4237,6 +4452,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       item('nachrichten', 'funk', 'Nachrichten', 'Kampf- und Spähberichte, Ereignisse', un ? un + ' neu' : '') +
       item('auftraege', 'auftrag', 'Aufträge', 'Auftragskette und drei Tagesaufträge', cl ? cl + ' abholbereit' : '') +
       item('haendler', 'haendler', 'Händler und Börse', 'Rohstoffe tauschen, Angebote des Wanderhändlers', S.trader ? 'Händler da' : '') +
+      item('offiziere', 'offizier', 'Offiziere', 'Für Relikte anheuern: dauerhafte Boni', D.OFFICER_ORDER.some(id => E.officerInfo(S, id).can) ? 'möglich' : '') +
       item('imperium', 'imperium', 'Imperium', 'Alle Planeten, Förderung und Forschung im Überblick', '') +
       item('rangliste', 'rang', 'Rangliste', 'Dein Platz unter den Kommandanten des Sternenarms', '') +
       item('hilfe', 'hilfe', 'Spielhilfe', 'Energie, Kampf, Kolonien und Expeditionen kurz erklärt', '') +
@@ -4345,7 +4561,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     let rf = '';
     if (def.rf) rf = '<h3>Salven</h3><p>' + Object.keys(def.rf).map(k => def.rf[k] + ' Schüsse gegen ' + (k === '_def' ? 'Verteidigungsanlagen' : (D.SHIP[k] || D.DEF[k]).name)).join(', ') + '. Gegen alles andere ein Schuss je Runde.</p>';
     return { title: def.name, body: U.mstage(id, def.name) + '<p>' + def.desc + '</p>' + reqLine(p, def.req) + '<h3>Werte mit deiner Forschung</h3><table class="tbl"><tbody>' + t + '</tbody></table>' + rf +
-      '<h3>Kosten je Stück</h3><div class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(E.unitTime(def, p)) + '</span></div>' };
+      '<h3>Kosten je Stück</h3><div class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(E.unitTime(def, p, S)) + '</span></div>' };
   };
 
   /* ---------- Ziel in der Galaxie ---------- */
@@ -4542,9 +4758,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     U.ui.sheet = null; U.save();
   };
 
-  A.build = d => { say(E.build(U.S, U.cur(), d.id)); };
+  A.build = d => { if (say(E.build(U.S, U.cur(), d.id))) U.sfx('tap'); };
   A.cancelBuild = d => { say(E.cancelBuild(U.S, U.cur(), +d.i)); };
-  A.research = d => { say(E.research(U.S, U.cur(), d.id)); };
+  A.research = d => { if (say(E.research(U.S, U.cur(), d.id))) U.sfx('tap'); };
   A.cancelResearch = d => { say(E.cancelResearch(U.S, +d.i)); };
   A.cancelUnit = d => { say(E.cancelProduce(U.S, U.cur(), +d.i)); };
   A.speed = d => { say(E.speedUp(U.S, d.k, U.cur())); };
@@ -4558,10 +4774,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   };
   A.produce = d => {
     const k = d.k + ':' + d.id, n = int(U.ui.qty[k]);
-    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) U.ui.qty[k] = '';
+    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.sfx('tap'); }
   };
-  A.claim = () => { const r = E.claimMission(U.S, U.cur()); if (say(r)) U.toast('Belohnung im Lager von ' + U.cur().name); };
-  A.claimDaily = d => { if (say(E.claimDaily(U.S, U.cur(), +d.i))) U.toast('Belohnung im Lager von ' + U.cur().name); };
+  A.claim = () => { const r = E.claimMission(U.S, U.cur()); if (say(r)) { U.toast('Belohnung im Lager von ' + U.cur().name); U.sfx('coin'); } };
+  A.claimDaily = d => { if (say(E.claimDaily(U.S, U.cur(), +d.i))) { U.toast('Belohnung im Lager von ' + U.cur().name); U.sfx('coin'); } };
   A.info = d => { U.ui.sheet = { type: 'info', k: d.k, id: d.id }; };
   A.missionGo = () => { const m = E.missionState(U.S); if (!m) return; const g = U.MGO[m.m.c[0]]; U.ui.view = g[0]; if (g[1]) U.ui.sub = g[1]; U.ui.more = null; if (g[0] === 'galaxie') U.ui.gview = 'system'; };
 
@@ -4593,11 +4809,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const sh = U.ui.sheet, plan = sendPlan(sh);
     if (!plan.ok) { U.toast(plan.err, true); return; }
     const r = E.sendFleet(U.S, U.cur(), { to: sh.to, m: sh.m, ships: plan.ships, cargo: plan.cargo });
-    if (say(r)) { U.toast(E.MISSION[sh.m] + ': Flotte gestartet, Ankunft in ' + U.dur(plan.dur)); U.ui.sheet = null; }
+    if (say(r)) { U.toast(E.MISSION[sh.m] + ': Flotte gestartet, Ankunft in ' + U.dur(plan.dur)); U.ui.sheet = null; U.sfx('launch'); }
   };
   A.spyNow = d => {
     const sh = U.ui.sheet, r = E.sendFleet(U.S, U.cur(), { to: [sh.sys, sh.pos], m: 'spionage', ships: { sonde: +d.n } });
-    if (say(r)) { U.toast('Sonde unterwegs, Bericht in ' + U.dur(r.fleet.dur)); U.ui.sheet = null; }
+    if (say(r)) { U.toast('Sonde unterwegs, Bericht in ' + U.dur(r.fleet.dur)); U.ui.sheet = null; U.sfx('launch'); }
   };
   A.recall = d => { if (say(E.recall(U.S, +d.id))) U.toast('Flotte kehrt um'); };
 
@@ -4606,6 +4822,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   A.kampfSkip = () => { U.kampfSkip(); };
   A.gview = d => { U.ui.gview = d.v; };
   A.techView = d => { U.S.settings.forschung = d.v; U.save(); };
+  A.sound = d => { U.S.settings.sound = d.v === 'an'; U.save(); if (d.v === 'an') U.sfx('done'); else U.sfxStop(); };
+  A.orbitTap = (d, el, e) => { const pos = U.orbitTap(el, e); if (pos) U.ui.sheet = { type: 'target', sys: U.ui.gsys, pos: pos }; };
+  A.hire = d => { const r = E.hireOfficer(U.S, d.id); if (say(r)) { U.sfx('coin'); U.toast(D.OFFICER[d.id].name + (r.rank === 1 ? ' ist jetzt im Dienst' : ' ist jetzt Rang ' + r.rank)); U.save(); } };
   A.mapTap = (d, el, e) => { U.mapTap(el, e); };
   A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };
@@ -4618,7 +4837,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const mk = U.ui.market, r = E.trade(U.S, U.cur(), mk.from, mk.to, int(U.ui.qty.market));
     if (say(r)) { U.toast(num(r.got) + ' ' + D.RES_NAME[mk.to] + ' erhalten'); U.ui.qty.market = ''; }
   };
-  A.traderBuy = d => { if (say(E.traderBuy(U.S, U.cur(), +d.id))) U.toast('Gekauft. Lieferung an ' + U.cur().name); };
+  A.traderBuy = d => { if (say(E.traderBuy(U.S, U.cur(), +d.id))) { U.toast('Gekauft. Lieferung an ' + U.cur().name); U.sfx('coin'); } };
 
   A.raids = d => { U.S.settings.raids = d.v; U.save(); };
   A.backup = () => { U.ui.sheet = { type: 'backup', text: U.exportSave() }; };

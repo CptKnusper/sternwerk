@@ -8,7 +8,7 @@
   'use strict';
   const D = {};
 
-  D.VERSION = '1.2.0';
+  D.VERSION = '1.3.0';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -188,6 +188,17 @@
     he3:  { name: 'Gasreich',     text: '+15 % Helium-3' },
     weit: { name: 'Weitläufig',   text: '+25 Felder' }
   };
+
+  /* ---------- Offiziere: für Relikte anheuern und bis Rang 3 befördern, die Wirkung gilt je Rang ---------- */
+  D.OFFICER = {
+    foerder: { name: 'Ilka Brandt', role: 'Bergwerksdirektorin', text: '+5 % Förderung aller Minen', icon: 'bergbau' },
+    forsch:  { name: 'Dr. Nuru Adeyemi', role: 'Forschungsleiter', text: 'Forschung läuft 10 % schneller', icon: 'labor' },
+    werft:   { name: 'Halvard Kroll', role: 'Werftmeister', text: 'Schiffe und Abwehr entstehen 10 % schneller', icon: 'werft' },
+    navig:   { name: 'Mirela Santos', role: 'Navigatorin', text: '+8 % Fluggeschwindigkeit aller Flotten', icon: 'antrieb' },
+    wache:   { name: 'Jaro Lindqvist', role: 'Wachkommandant', text: 'Überfälle erbeuten 15 % weniger', icon: 'schild' }
+  };
+  D.OFFICER_ORDER = ['foerder', 'forsch', 'werft', 'navig', 'wache'];
+  D.OFFICER_COST = [4, 8, 14];                          // Relikte für Rang 1, 2, 3
 
   /* ---------- Fraktionen ---------- */
   D.FACTION = {

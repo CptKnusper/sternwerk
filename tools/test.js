@@ -357,4 +357,22 @@ test('Neue Technologien wirken: Lager, Treibstoff, Trümmer, Erstschlag, Reparat
   const seen = {}; for (const id in D.TREE.at) { const k = D.TREE.at[id].join(); assert(!seen[k], 'Platz doppelt: ' + id); seen[k] = 1; }
 });
 
+test('Offiziere: anheuern kostet Relikte, Wirkung je Rang, höchster Rang ist Schluss', () => {
+  const s = E.newGame(T0, 41), p = rich(s, 1e7);
+  p.bld = Object.assign(p.bld, { erzmine: 10, solar: 20, labor: 5, werft: 5 });
+  const r0 = E.rates(s, p, s.t).gross.erz, t0 = E.researchInfo(s, p, 'energie').time, u0 = E.unitTime(D.SHIP.wespe, p, s), v0 = E.fleetStats(s, { wespe: 1 }).speed;
+  s.relikte = 3; assert(!E.hireOfficer(s, 'foerder').ok, 'zu wenig Relikte');
+  s.relikte = 100;
+  for (const id of D.OFFICER_ORDER) { assert(E.hireOfficer(s, id).ok); assert(E.hireOfficer(s, id).ok); }
+  assert.strictEqual(s.relikte, 100 - 5 * (D.OFFICER_COST[0] + D.OFFICER_COST[1]));
+  assert(Math.abs(E.rates(s, p, s.t).gross.erz / r0 - 1.1) < 1e-9, 'Förderung +10 %');
+  assert(Math.abs(t0 / E.researchInfo(s, p, 'energie').time - 1.2) < 1e-6, 'Forschung 20 % schneller');
+  assert(Math.abs(u0 / E.unitTime(D.SHIP.wespe, p, s) - 1.2) < 1e-6, 'Werft 20 % schneller');
+  assert(Math.abs(E.fleetStats(s, { wespe: 1 }).speed / v0 - 1.16) < 1e-9, 'Flotten +16 %');
+  assert(E.hireOfficer(s, 'wache').ok); assert(!E.hireOfficer(s, 'wache').ok, 'höchster Rang');
+  assert.strictEqual(E.officerInfo(s, 'wache').cost, null);
+  const back = E.deserialize(E.serialize(s)); assert.strictEqual(back.officers.wache, 3);
+  const old = JSON.parse(E.serialize(s)); delete old.officers; assert.deepStrictEqual(E.deserialize(JSON.stringify(old)).officers, {});
+});
+
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

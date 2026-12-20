@@ -352,6 +352,7 @@
       '<div class="sys">System ' + sys + '<small>' + zone(sys) + '</small></div>' +
       '<button class="btn ghost sm" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>' +
       '<div class="arm" id="arm" role="slider" aria-label="System wählen" aria-valuemin="1" aria-valuemax="' + K.systems + '" aria-valuenow="' + sys + '"><canvas id="armCv"></canvas></div>';
+    h += '<button class="orbit" id="orbit" data-a="orbitTap" aria-label="System ' + sys + ' von oben: Planeten kreisen um die Sonne. Antippen öffnet ein Ziel, dieselben Ziele stehen in der Liste darunter."><canvas id="orbitCv" style="height:' + U.ORBIT_H + 'px"></canvas></button>';
     h += E.systemView(S, sys, S.t).map(systemRow).join('');
     h += '<div class="sec btn-row">' + (sys !== p.sys ? '<button class="btn ghost sm" data-a="gsys" data-v="' + p.sys + '">' + ic('heim') + 'Zu ' + esc(p.name) + '</button>' : '') +
       '<span class="note" style="align-self:center">Die Leiste zeigt den ganzen Sternenarm: Striche sind Gegner, gelbe Punkte deine Welten. Tippen springt.</span></div>';
@@ -424,6 +425,20 @@
     if (sum) sum.innerHTML = ms.html;
     if (b) b.disabled = !ms.ok;
   };
+  MORE.offiziere = function () {
+    const S = U.S;
+    let h = '<div class="sec"><h2>Offiziere</h2><p class="note">Offiziere heuerst du mit Relikten an. Ihre Wirkung gilt dauerhaft und für alle Planeten, jeder Rang zählt einzeln. Du hast ' +
+      '<span class="c c-relikte">' + ic('relikte') + num(S.relikte) + '</span>.</p></div>';
+    for (const id of D.OFFICER_ORDER) {
+      const o = D.OFFICER[id], i = E.officerInfo(S, id);
+      const pips = '<span class="pips" aria-label="Rang ' + i.rank + ' von ' + i.max + '">' + Array.from({ length: i.max }, (x, k) => '<i' + (k < i.rank ? ' class="on"' : '') + '></i>').join('') + '</span>';
+      h += '<div class="row" style="align-items:flex-start"><span class="ico">' + ic(o.icon) + '</span><div class="grow"><div class="ttl">' + o.name + ' ' + pips + '</div><div class="sub">' + o.role + '</div>' +
+        '<div class="sub" style="color:var(--ivory)">' + o.text + ' je Rang' + (i.rank ? ' (jetzt ' + i.rank + '×)' : '') + '</div></div>' +
+        (i.cost == null ? '<span class="tag">Höchster Rang</span>' : '<button class="btn" data-a="hire" data-id="' + id + '"' + (i.can ? '' : ' disabled') + '>' + (i.rank ? 'Befördern' : 'Anheuern') +
+          ' <span class="c c-relikte">' + ic('relikte') + i.cost + '</span></button>') + '</div>';
+    }
+    return h + '<div class="sec"><p class="note">Relikte bekommst du für Aufträge und Tagesaufträge, auf Expeditionen und bei Siegen über starke Gegner.</p></div>';
+  };
   MORE.imperium = function () {
     const S = U.S, sp = E.spent(S);
     let h = '<div class="sec"><h2>Imperium</h2><p class="note">' + S.planets.length + ' von ' + E.maxPlanets(S) + ' möglichen Planeten. Jede zweite Stufe Astrokartografie erlaubt eine weitere Kolonie.</p></div>';
@@ -450,6 +465,8 @@
       '<div class="row"><div class="grow"><div class="ttl">Kommandant</div><div class="sub">' + esc(S.name) + '</div></div><button class="btn ghost sm" data-a="renameMe">Ändern</button></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Überfälle</div><div class="sub">Wie oft Piraten deine Planeten angreifen. Vergeltung nach eigenen Angriffen auf Imperien gibt es nur, wenn Überfälle an sind.</div>' +
       '<div class="chips" style="margin-top:8px">' + [['aus', 'Aus'], ['normal', 'Normal'], ['hart', 'Hart']].map(c => '<button class="chip" data-a="raids" data-v="' + c[0] + '" aria-pressed="' + (S.settings.raids === c[0]) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
+      '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Töne</div><div class="sub">Kurze Töne für fertige Bauten, Forschung, Alarm und Kämpfe. Am iPhone bleiben sie stumm, solange der Stummschalter an ist.</div>' +
+      '<div class="chips" style="margin-top:8px">' + [['an', 'An'], ['aus', 'Aus']].map(c => '<button class="chip" data-a="sound" data-v="' + c[0] + '" aria-pressed="' + ((S.settings.sound !== false) === (c[0] === 'an')) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Spielstand sichern</div><div class="sub">Der Spielstand liegt nur auf diesem Gerät' + (U.saveOk === false ? ' und kann hier gerade nicht dauerhaft gespeichert werden' : '') + '. Mit einer Sicherung als Text kannst du ihn aufbewahren oder auf ein anderes Gerät mitnehmen.</div>' +
       '<div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="backup">Sicherung anzeigen</button><button class="btn ghost sm" data-a="restore">Sicherung einspielen</button></div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Neu anfangen</div><div class="sub">Löscht das Werk und startet in einem neu gewürfelten Sternenarm.</div><div class="btn-row" style="margin-top:8px"><button class="btn danger sm" data-a="askReset">Spielstand löschen</button></div></div></div>' +
@@ -461,9 +478,10 @@
       sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
       sec('Forschungsbaum', 'Die Forschung ist ein Baum mit drei Ästen: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet unter dem Baum um.') +
+      sec('Offiziere', 'Unter Mehr, Offiziere heuerst du fünf Fachleute mit Relikten an und beförderst sie bis Rang 3. Ihre Boni gelten dauerhaft und für alle Planeten.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist.') +
       sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder in der Flottenliste auf das Bild, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
-      sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
+      sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Dort kreisen sie um ihre Sonne, und ein Tipp auf einen Planeten öffnet ihn als Ziel. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
       sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück. Jeder Kampfbericht spielt die Schlacht Runde für Runde ab.') +
       sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +
       sec('Kolonien', 'Astrokartografie erlaubt weitere Planeten. Schick ein Siedlerschiff auf einen freien Platz. Innen ist es heiß (viel Solarenergie), außen kalt (viel Helium-3), in der Mitte gibt es die meisten Felder.') +
@@ -481,6 +499,7 @@
       item('nachrichten', 'funk', 'Nachrichten', 'Kampf- und Spähberichte, Ereignisse', un ? un + ' neu' : '') +
       item('auftraege', 'auftrag', 'Aufträge', 'Auftragskette und drei Tagesaufträge', cl ? cl + ' abholbereit' : '') +
       item('haendler', 'haendler', 'Händler und Börse', 'Rohstoffe tauschen, Angebote des Wanderhändlers', S.trader ? 'Händler da' : '') +
+      item('offiziere', 'offizier', 'Offiziere', 'Für Relikte anheuern: dauerhafte Boni', D.OFFICER_ORDER.some(id => E.officerInfo(S, id).can) ? 'möglich' : '') +
       item('imperium', 'imperium', 'Imperium', 'Alle Planeten, Förderung und Forschung im Überblick', '') +
       item('rangliste', 'rang', 'Rangliste', 'Dein Platz unter den Kommandanten des Sternenarms', '') +
       item('hilfe', 'hilfe', 'Spielhilfe', 'Energie, Kampf, Kolonien und Expeditionen kurz erklärt', '') +

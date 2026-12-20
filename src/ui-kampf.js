@@ -73,7 +73,7 @@
     const mine = d.defend ? 'r' : 'l';
     const word = r.winner === 'draw' ? 'Unentschieden' : d.defend ? (r.winner === 'def' ? 'Abgewehrt' : 'Überrannt') : (r.winner === 'att' ? 'Sieg' : 'Niederlage');
     const good = r.winner !== 'draw' && ((r.winner === 'att') === !d.defend);
-    return { groups: groups, fig: fig, shots: shots, power: power, units: units, N: N, RD: RD, total: T_IN + N * RD + T_END, mine: mine, win: r.winner === 'att' ? 'a' : r.winner === 'def' ? 'd' : '',
+    return { groups: groups, fig: fig, shots: shots, power: power, units: units, N: N, RD: RD, total: T_IN + N * RD + T_END, end: T_IN + N * RD, good: good, mine: mine, win: r.winner === 'att' ? 'a' : r.winner === 'def' ? 'd' : '',
       names: { l: d.defend ? d.name : 'Deine Flotte', r: d.defend ? 'Deine Verteidigung' : d.name }, word: word, tone: r.winner === 'draw' ? MINE : good ? GO : FOE,
       planet: d.exp ? null : (D.POS[d.co[1]] || {}).type || 'fels', seed: seed };
   }
@@ -234,7 +234,7 @@
   function loop() {
     raf = 0;
     const k = U.kampf, cv = U.$('#kampfCv');
-    if (!k || !cv) return;
+    if (!k || !cv) { U.sfxStop(); return; }
     const t = (performance.now() - k.t0) / 1000;
     if (!k.t0 || t >= k.s.total) { k.t0 = 0; k.done = true; draw(cv, k, 1e6); U.renderSheet(); return; }
     draw(cv, k, t);
@@ -254,9 +254,10 @@
     const d = m.data, go = !!play && !calm();
     if (!d || d.kind !== 'battle' || !d.r || !(d.r.rounds >= 1)) { U.kampf = null; return; }
     U.kampf = { id: m.id, s: script(d, m.id), t0: go ? performance.now() : 0, done: !go };
+    if (go) U.sfxBattle(U.kampf.s);
   };
-  U.kampfStart = function () { if (U.kampf) { U.kampf.t0 = performance.now(); U.kampf.done = false; } };
-  U.kampfSkip = function () { if (U.kampf) { U.kampf.t0 = 0; U.kampf.done = true; } };
+  U.kampfStart = function () { if (U.kampf) { U.kampf.t0 = performance.now(); U.kampf.done = false; U.sfxBattle(U.kampf.s); } };
+  U.kampfSkip = function () { if (U.kampf) { U.kampf.t0 = 0; U.kampf.done = true; U.sfxStop(); } };
   U.afterSheet = function (sh) {
     const cv = U.$('#kampfCv');
     if (!cv || sh.type !== 'msg') { if (!cv) U.kampf = null; return; }

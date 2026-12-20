@@ -98,7 +98,7 @@
     let rf = '';
     if (def.rf) rf = '<h3>Salven</h3><p>' + Object.keys(def.rf).map(k => def.rf[k] + ' Schüsse gegen ' + (k === '_def' ? 'Verteidigungsanlagen' : (D.SHIP[k] || D.DEF[k]).name)).join(', ') + '. Gegen alles andere ein Schuss je Runde.</p>';
     return { title: def.name, body: U.mstage(id, def.name) + '<p>' + def.desc + '</p>' + reqLine(p, def.req) + '<h3>Werte mit deiner Forschung</h3><table class="tbl"><tbody>' + t + '</tbody></table>' + rf +
-      '<h3>Kosten je Stück</h3><div class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(E.unitTime(def, p)) + '</span></div>' };
+      '<h3>Kosten je Stück</h3><div class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(E.unitTime(def, p, S)) + '</span></div>' };
   };
 
   /* ---------- Ziel in der Galaxie ---------- */
@@ -295,9 +295,9 @@
     U.ui.sheet = null; U.save();
   };
 
-  A.build = d => { say(E.build(U.S, U.cur(), d.id)); };
+  A.build = d => { if (say(E.build(U.S, U.cur(), d.id))) U.sfx('tap'); };
   A.cancelBuild = d => { say(E.cancelBuild(U.S, U.cur(), +d.i)); };
-  A.research = d => { say(E.research(U.S, U.cur(), d.id)); };
+  A.research = d => { if (say(E.research(U.S, U.cur(), d.id))) U.sfx('tap'); };
   A.cancelResearch = d => { say(E.cancelResearch(U.S, +d.i)); };
   A.cancelUnit = d => { say(E.cancelProduce(U.S, U.cur(), +d.i)); };
   A.speed = d => { say(E.speedUp(U.S, d.k, U.cur())); };
@@ -311,10 +311,10 @@
   };
   A.produce = d => {
     const k = d.k + ':' + d.id, n = int(U.ui.qty[k]);
-    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) U.ui.qty[k] = '';
+    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.sfx('tap'); }
   };
-  A.claim = () => { const r = E.claimMission(U.S, U.cur()); if (say(r)) U.toast('Belohnung im Lager von ' + U.cur().name); };
-  A.claimDaily = d => { if (say(E.claimDaily(U.S, U.cur(), +d.i))) U.toast('Belohnung im Lager von ' + U.cur().name); };
+  A.claim = () => { const r = E.claimMission(U.S, U.cur()); if (say(r)) { U.toast('Belohnung im Lager von ' + U.cur().name); U.sfx('coin'); } };
+  A.claimDaily = d => { if (say(E.claimDaily(U.S, U.cur(), +d.i))) { U.toast('Belohnung im Lager von ' + U.cur().name); U.sfx('coin'); } };
   A.info = d => { U.ui.sheet = { type: 'info', k: d.k, id: d.id }; };
   A.missionGo = () => { const m = E.missionState(U.S); if (!m) return; const g = U.MGO[m.m.c[0]]; U.ui.view = g[0]; if (g[1]) U.ui.sub = g[1]; U.ui.more = null; if (g[0] === 'galaxie') U.ui.gview = 'system'; };
 
@@ -346,11 +346,11 @@
     const sh = U.ui.sheet, plan = sendPlan(sh);
     if (!plan.ok) { U.toast(plan.err, true); return; }
     const r = E.sendFleet(U.S, U.cur(), { to: sh.to, m: sh.m, ships: plan.ships, cargo: plan.cargo });
-    if (say(r)) { U.toast(E.MISSION[sh.m] + ': Flotte gestartet, Ankunft in ' + U.dur(plan.dur)); U.ui.sheet = null; }
+    if (say(r)) { U.toast(E.MISSION[sh.m] + ': Flotte gestartet, Ankunft in ' + U.dur(plan.dur)); U.ui.sheet = null; U.sfx('launch'); }
   };
   A.spyNow = d => {
     const sh = U.ui.sheet, r = E.sendFleet(U.S, U.cur(), { to: [sh.sys, sh.pos], m: 'spionage', ships: { sonde: +d.n } });
-    if (say(r)) { U.toast('Sonde unterwegs, Bericht in ' + U.dur(r.fleet.dur)); U.ui.sheet = null; }
+    if (say(r)) { U.toast('Sonde unterwegs, Bericht in ' + U.dur(r.fleet.dur)); U.ui.sheet = null; U.sfx('launch'); }
   };
   A.recall = d => { if (say(E.recall(U.S, +d.id))) U.toast('Flotte kehrt um'); };
 
@@ -359,6 +359,9 @@
   A.kampfSkip = () => { U.kampfSkip(); };
   A.gview = d => { U.ui.gview = d.v; };
   A.techView = d => { U.S.settings.forschung = d.v; U.save(); };
+  A.sound = d => { U.S.settings.sound = d.v === 'an'; U.save(); if (d.v === 'an') U.sfx('done'); else U.sfxStop(); };
+  A.orbitTap = (d, el, e) => { const pos = U.orbitTap(el, e); if (pos) U.ui.sheet = { type: 'target', sys: U.ui.gsys, pos: pos }; };
+  A.hire = d => { const r = E.hireOfficer(U.S, d.id); if (say(r)) { U.sfx('coin'); U.toast(D.OFFICER[d.id].name + (r.rank === 1 ? ' ist jetzt im Dienst' : ' ist jetzt Rang ' + r.rank)); U.save(); } };
   A.mapTap = (d, el, e) => { U.mapTap(el, e); };
   A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };
@@ -371,7 +374,7 @@
     const mk = U.ui.market, r = E.trade(U.S, U.cur(), mk.from, mk.to, int(U.ui.qty.market));
     if (say(r)) { U.toast(num(r.got) + ' ' + D.RES_NAME[mk.to] + ' erhalten'); U.ui.qty.market = ''; }
   };
-  A.traderBuy = d => { if (say(E.traderBuy(U.S, U.cur(), +d.id))) U.toast('Gekauft. Lieferung an ' + U.cur().name); };
+  A.traderBuy = d => { if (say(E.traderBuy(U.S, U.cur(), +d.id))) { U.toast('Gekauft. Lieferung an ' + U.cur().name); U.sfx('coin'); } };
 
   A.raids = d => { U.S.settings.raids = d.v; U.save(); };
   A.backup = () => { U.ui.sheet = { type: 'backup', text: U.exportSave() }; };

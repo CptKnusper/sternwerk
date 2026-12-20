@@ -52,8 +52,10 @@
     return 1 + 0.25 * (b.labor || 0);
   }
   E.buildTime = (cost, p) => Math.max(3, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'bld')) * 1000;
-  E.researchTime = (cost, p) => Math.max(5, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'tech')) * 1000;
-  E.unitTime = (def, p) => Math.max(2, K.unitTimeA * Math.pow(sum3(def.cost), K.timeB) / accel(p, 'unit')) * 1000;
+  const off = (s, id) => (s && s.officers && s.officers[id]) || 0;      // Rang eines Offiziers (0 = nicht angeheuert)
+  E.officer = off;
+  E.researchTime = (cost, p, s) => Math.max(5, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'tech') / (1 + 0.1 * off(s, 'forsch'))) * 1000;
+  E.unitTime = (def, p, s) => Math.max(2, K.unitTimeA * Math.pow(sum3(def.cost), K.timeB) / accel(p, 'unit') / (1 + 0.1 * off(s, 'werft'))) * 1000;
   E.storage = lvl => Math.floor(K.storageBase * Math.pow(K.storageGrow, lvl) / 100) * 100;
   E.capOf = (s, lvl) => Math.floor(E.storage(lvl) * (1 + 0.08 * (s.tech.logistik || 0)) / 100) * 100;      // mit Lagerlogistik
   const grow = (base, L) => L > 0 ? base * L * Math.pow(1.1, L) : 0;
@@ -62,7 +64,7 @@
   E.rates = function (s, p, now) {
     const T = s.tech, b = p.bld, pos = D.POS[p.pos];
     const boost = key => { let m = 1; for (const x of s.boosts) if (x.until > now && x.key === key && (x.pid == null || x.pid === p.id)) m *= x.mult; return m; };
-    const mineM = 1 + 0.03 * (T.bergbau || 0), enM = 1 + 0.03 * (T.energie || 0);
+    const mineM = (1 + 0.03 * (T.bergbau || 0)) * (1 + 0.05 * off(s, 'foerder')), enM = 1 + 0.03 * (T.energie || 0);
     const trait = k => p.trait === k ? 1.15 : 1;
     const use = grow(K.mineUse.erzmine, b.erzmine) + grow(K.mineUse.silmine, b.silmine) + grow(K.mineUse.he3, b.he3);
     const solar = grow(K.solar, b.solar) * pos.solar * enM * boost('solar');
@@ -160,7 +162,7 @@
     seed = seed || Math.floor(E.rand() * 2147483647) + 1;
     const s = {
       v: D.SAVE_VERSION, created: now, t: now, seed: seed, name: 'Kommandant',
-      relikte: 3, tech: {}, rq: [], planets: [], fleets: [], nextId: 1,
+      relikte: 3, tech: {}, rq: [], planets: [], fleets: [], nextId: 1, officers: {},
       npc: {}, debris: {}, boosts: [],
       hostility: {}, hostT: now,
       msgs: [], stats: {}, mission: 0, daily: null, trader: null,
@@ -239,11 +241,11 @@
     else if (def.max && lvl > def.max) err = 'Höchststufe erreicht';
     else if (s.rq.length >= K.researchQueueMax) err = 'Forschungsschleife voll';
     else if (!E.afford(p, cost)) err = 'Rohstoffe fehlen';
-    return { id: id, lvl: lvl, cost: cost, time: E.researchTime(cost, p), err: err, locked: miss.length > 0, miss: miss };
+    return { id: id, lvl: lvl, cost: cost, time: E.researchTime(cost, p, s), err: err, locked: miss.length > 0, miss: miss };
   };
   function startResearch(s, T) {
     const q = s.rq[0];
-    if (q && !q.end) { const p = E.planet(s, q.pid) || s.planets[0]; q.dur = E.researchTime(q.cost, p); q.start = T; q.end = T + q.dur; }
+    if (q && !q.end) { const p = E.planet(s, q.pid) || s.planets[0]; q.dur = E.researchTime(q.cost, p, s); q.start = T; q.end = T + q.dur; }
   }
   E.research = function (s, p, id) {
     const i = E.researchInfo(s, p, id);
@@ -282,11 +284,11 @@
     else if (p.sq.length >= K.queueMax) err = 'Werftschleife voll';
     else if (def.max && max <= 0 && (p.def[id] || 0) >= def.max) err = 'Bereits gebaut';
     else if (max <= 0) err = 'Rohstoffe fehlen';
-    return { id: id, kind: kind, cost: def.cost, time: E.unitTime(def, p), max: max, err: err, locked: miss.length > 0, miss: miss };
+    return { id: id, kind: kind, cost: def.cost, time: E.unitTime(def, p, s), max: max, err: err, locked: miss.length > 0, miss: miss };
   };
-  function startUnit(p, T) {
+  function startUnit(p, T, s) {
     const q = p.sq[0];
-    if (q && !q.next) { q.unit = E.unitTime(E.unitDef(q.k, q.id), p); q.next = T + q.unit; }
+    if (q && !q.next) { q.unit = E.unitTime(E.unitDef(q.k, q.id), p, s); q.next = T + q.unit; }
   }
   E.produce = function (s, p, kind, id, n) {
     n = Math.floor(Number(n) || 0);
@@ -296,7 +298,7 @@
     if (n > i.max) return fail('Dafür reichen die Rohstoffe nicht');
     pay(p, i.cost.map(c => c * n));
     p.sq.push({ k: kind, id: id, n: n, done: 0, next: 0 });
-    startUnit(p, s.t);
+    startUnit(p, s.t, s);
     s._dirty = true;
     return ok();
   };
@@ -305,7 +307,7 @@
     if (!q) return fail('Nicht gefunden');
     refund(p, E.unitDef(q.k, q.id).cost.map(c => c * (q.n - q.done)));
     p.sq.splice(idx, 1);
-    if (idx === 0) startUnit(p, s.t);
+    if (idx === 0) startUnit(p, s.t, s);
     s._dirty = true;
     return ok();
   };
@@ -340,7 +342,7 @@
         if (q.done >= q.n) {
           p.sq.shift();
           log(s, 'bau', q.n + '× ' + E.unitDef(q.k, q.id).name + ' fertig' + (s.planets.length > 1 ? ' (' + p.name + ')' : ''));
-          startUnit(p, T);
+          startUnit(p, T, s);
         } else q.next = T + q.unit;
       });
     }
@@ -389,6 +391,19 @@
 
   /* ---------- Punkte ---------- */
   function levelSum(def, lvl) { let t = 0; for (let i = 1; i <= lvl; i++) t += sum3(E.cost(def, i)); return t; }
+  /* Offiziere: Rang, Preis des nächsten Rangs in Relikten (null = höchster Rang) */
+  E.officerInfo = function (s, id) {
+    const rank = off(s, id), cost = rank < D.OFFICER_COST.length ? D.OFFICER_COST[rank] : null;
+    return { rank: rank, max: D.OFFICER_COST.length, cost: cost, can: cost != null && s.relikte >= cost };
+  };
+  E.hireOfficer = function (s, id) {
+    if (!D.OFFICER[id]) return fail('Unbekannter Offizier');
+    const i = E.officerInfo(s, id);
+    if (i.cost == null) return fail('Höchster Rang erreicht');
+    if (!i.can) return fail('Dafür fehlen Relikte');
+    s.relikte -= i.cost; (s.officers || (s.officers = {}))[id] = i.rank + 1; s._dirty = true;
+    return ok({ rank: i.rank + 1 });
+  };
   E.spent = function (s) {
     let eco = 0, mil = 0;
     for (const p of s.planets) {
@@ -416,7 +431,7 @@
   /* Ergänzt fehlende Felder, damit Spielstände älterer Versionen nach einem Update weiterlaufen. */
   E.migrate = function (s) {
     if (!s || typeof s !== 'object' || !Array.isArray(s.planets) || !s.planets.length) throw new Error('Kein gültiger Sternwerk-Spielstand');
-    const base = { relikte: 0, tech: {}, rq: [], fleets: [], npc: {}, debris: {}, boosts: [], hostility: {}, msgs: [], stats: {}, mission: 0, daily: null, trader: null, won: false, intro: false, name: 'Kommandant' };
+    const base = { relikte: 0, tech: {}, rq: [], fleets: [], npc: {}, debris: {}, boosts: [], hostility: {}, msgs: [], stats: {}, mission: 0, daily: null, trader: null, won: false, intro: false, name: 'Kommandant', officers: {} };
     for (const k in base) if (s[k] == null && base[k] !== null) s[k] = base[k];
     if (!s.timers) s.timers = { event: s.t + 15 * MIN, raid: 0, protect: true };
     if (!s.settings) s.settings = { raids: 'normal' };

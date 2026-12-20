@@ -130,6 +130,8 @@
       if (l.bld && U.werkDone) U.werkDone(l.pid, l.bld);
     }
     for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', l.type === 'kampf' && !U.ui.sheet ? l.id : 0);
+    const has = t => log.some(l => l.type === t);         // ein Ton je Takt, das Wichtigste zuerst
+    if (log.length && U.sfx) U.sfx(has('alarm') ? 'alarm' : has('kampf') ? 'report' : has('forschung') ? 'tech' : has('bau') ? 'done' : '');
     return log;
   }
 
@@ -183,6 +185,7 @@
   U.drawCanvases = function () {
     const cv = $('#heroCv'); if (cv) U.drawHero(cv, U.cur());
     const arm = $('#armCv'); if (arm) U.drawArm(arm);
+    if (U.drawOrbit) U.drawOrbit();
     if (U.drawMap) U.drawMap();
     if (U.drawWerk) U.drawWerk();
   };

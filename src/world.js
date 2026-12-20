@@ -163,7 +163,7 @@
   };
   E.fleetStats = function (s, ships) {
     let speed = Infinity, cargo = 0, fuel = 0, count = 0, value = 0, attack = 0, berg = 0;
-    const sp = 1 + 0.1 * (s.tech.antrieb || 0), cg = 1 + 0.08 * (s.tech.hyper || 0);
+    const sp = (1 + 0.1 * (s.tech.antrieb || 0)) * (1 + 0.08 * E.officer(s, 'navig')), cg = 1 + 0.08 * (s.tech.hyper || 0);
     for (const id in ships) {
       const n = ships[id]; if (!(n > 0)) continue;
       const d = D.SHIP[id];
@@ -553,7 +553,7 @@
     let title, body;
     if (r.winner === 'att') {
       const want = D.RES.map(k => p.res[k] * K.lootShare), tot = want[0] + want[1] + want[2];
-      const k = tot > f.budget * 0.5 ? f.budget * 0.5 / tot : 1, loot = {};
+      const k = (tot > f.budget * 0.5 ? f.budget * 0.5 / tot : 1) * (1 - 0.15 * E.officer(s, 'wache')), loot = {};      // Wachkommandant drückt die Beute
       D.RES.forEach((res, i) => { loot[res] = Math.floor(want[i] * k); p.res[res] -= loot[res]; });
       data.loot = loot; stat(s, 'raidsLost');
       title = 'Geplündert: ' + p.name;

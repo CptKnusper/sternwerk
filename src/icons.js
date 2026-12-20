@@ -83,6 +83,7 @@
     heim: '<path d="M3 11l9-7 9 7M6 9.5V20h12V9.5"/>',
     play: '<path d="M7 4.5l12 7.5-12 7.5z"/>',
     /* Technologien aus Version 1.3 (Zielerfassung nutzt das Fadenkreuz "ziel") */
+    offizier: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.6-4.2 3.2-6.3 7-6.3s6.4 2.1 7 6.3M9.5 17.5l2.5 2 2.5-2"/>',
     logistik: '<path d="M4 20V9l8-5 8 5v11M8 20v-7h8v7M8 16.5h8"/>',
     recycling: '<path d="M20 11a8 8 0 00-14.4-4M4 13a8 8 0 0014.4 4"/><path d="M5 3v4h4M19 21v-4h-4"/>',
     treibstoff: '<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/><path d="M9.5 15a2.5 2.5 0 002.5 2.5"/>',
