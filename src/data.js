@@ -33,7 +33,7 @@
     marketFee: 0.12,
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
-    systems: 60, positions: 8, deepPos: 9, bossPos: 10, homeSys: 6, homePos: 4,   // bossPos: Scheinplatz, an dem eine Bossflotte im System kreuzt
+    systems: 60, positions: 8, deepPos: 9, bossPos: 10, invPos: 11, homeSys: 6, homePos: 4,   // bossPos, invPos: Scheinplätze für Bossflotte und Schwarm der Invasion
     msgMax: 80
   };
 
@@ -333,6 +333,159 @@
     'Ein vielversprechendes Signal entpuppte sich als Echo der eigenen Triebwerke.',
     'Ein Nebel hat die Sicht genommen. Die Flotte ist umgekehrt.',
     'Die Flotte hat einen roten Zwerg vermessen. Schön, aber wertlos.'
+  ];
+
+  /* =====================================================================================================
+     Erweiterungen seit Version 1.4. Die Spielregeln dazu stehen in world2.js.
+     ===================================================================================================== */
+
+  /* ---------- Diplomatie: Ansehen bei den drei Imperien (−100 bis +100) ---------- */
+  D.DIP = {
+    order: ['zinnober', 'varkane', 'oom'],
+    rival: { zinnober: 'varkane', varkane: 'oom', oom: 'zinnober' },
+    stages: [[60, 'Verbündet'], [20, 'Wohlgesonnen'], [-10, 'Neutral'], [-40, 'Angespannt'], [-100, 'Feindselig']],   // ab diesem Ansehen
+    attack: -15, capital: -30, conquer: -30, breach: -25,     // Angriff auf eine ihrer Welten, auf die Hauptwelt, Eroberung, Bruch der Waffenruhe
+    pirate: 2, boss: 8,                                       // Piratennest oder Bossflotte in ihrem Gebiet zerschlagen
+    pactAt: 20, allyAt: 60, pactCost: 3,                      // Handelsvertrag ab „Wohlgesonnen“ (kostet Relikte), doppelte Wirkung ab „Verbündet“
+    giftHours: 1, giftRep: 6, giftGapH: 2,                    // Geschenk: eine Stunde Erz- und Silikatförderung, höchstens alle zwei Stunden
+    truceH: 12, truceHours: 1.5,                              // Waffenruhe: Dauer und Preis (Stunden Förderung)
+    jobRep: 12, jobH: 6, jobGapMin: [60, 120],
+    hostileAt: -40, raidH: [5, 8],                            // feindselige Imperien schicken von sich aus Strafexpeditionen
+    pact: {
+      zinnober: ['Börsengebühr halbiert', 'Börsengebühr geviertelt'],
+      varkane: ['+5 % Angriff für alle deine Schiffe', '+10 % Angriff für alle deine Schiffe'],
+      oom: ['Forschung läuft 10 % schneller', 'Forschung läuft 20 % schneller']
+    }
+  };
+
+  /* ---------- Eroberung: Tributwelten zahlen je Stunde diesen Anteil ihres vollen Lagers an die Heimatwelt ---------- */
+  D.CONQ = { tribute: 0.03, vassals: 2, perComputer: 3 };
+
+  /* ---------- Invasion aus dem Tiefraum (beginnt, nachdem die Schwarze Werft gefallen ist) ---------- */
+  D.INV = { name: 'Die Stillen', waves: 5, startH: [2, 4], pauseH: [3, 6],
+    nodes: [2, 3, 3, 4, 1], budget: [0.2, 0.28, 0.36, 0.48, 1.5], loot: 0.25, raidH: [3, 5], raid: 0.1,
+    names: ['Schwarm Alpha', 'Schwarm Beta', 'Schwarm Gamma', 'Schwarm Delta'], last: 'Das Schweigen',
+    bonus: 1.1 };                                             // nach dem Sieg fördern alle Minen dauerhaft 10 % mehr
+
+  /* ---------- Megaprojekte: je fünf Etappen, jede kostet das Doppelte der vorigen und dauert 30 Minuten länger ---------- */
+  D.MEGA = {
+    order: ['tor', 'dyson', 'ring', 'ohr'], max: 5, grow: 2, stepMin: 30,
+    tor:   { name: 'Sprungtor', icon: 'hyper', cost: [400000, 300000, 150000], req: { tech: { hyper: 3 } }, per: 0.18,
+      desc: 'Ein Ring aus Feldspulen, der Schiffe von Welt zu Welt wirft.', eff: 'Flüge zwischen deinen Welten dauern je Etappe 18 % kürzer.', done: 'Fertig gebaut springen Flotten in 10 Sekunden von Welt zu Welt.' },
+    dyson: { name: 'Dyson-Schwarm', icon: 'solar', cost: [500000, 600000, 100000], req: { tech: { energie: 8 } }, per: 0.06,
+      desc: 'Tausende Spiegel in enger Bahn um die Sonne der Heimatwelt.', eff: 'Alle Minen fördern je Etappe 6 % mehr.' },
+    ring:  { name: 'Werftring', icon: 'werft', cost: [600000, 300000, 100000], req: { bld: { werft: 8 } }, per: 0.12,
+      desc: 'Docks rund um den Äquator, in denen ganze Geschwader zugleich auf Kiel liegen.', eff: 'Schiffe und Abwehr entstehen je Etappe 12 % schneller.' },
+    ohr:   { name: 'Tiefraumohr', icon: 'radar', cost: [250000, 500000, 150000], req: { tech: { spio: 6, astro: 4 } }, per: 0.1,
+      desc: 'Ein Feld aus Antennen, das bis hinter den Rand des Sternenarms lauscht.', eff: 'Expeditionen bringen je Etappe 10 % mehr, Angreifer werden je Etappe 2 Minuten früher entdeckt.', done: 'Ab Etappe 3 ist ein zusätzlicher Expeditionsslot frei.' }
+  };
+
+  /* ---------- Daueraufträge und Flottenvorlagen ---------- */
+  D.ORDER = { pauses: [[0, 'ohne Pause'], [30, '30 Minuten'], [120, '2 Stunden']], retryMin: 10, tries: 12, minForce: 0.5, tpl: 6 };
+
+  /* ---------- Module für das Flaggschiff: Wirkung je Güte ---------- */
+  D.MOD = {
+    slots: ['waffe', 'schild', 'antrieb'], slotName: { waffe: 'Waffe', schild: 'Schild', antrieb: 'Antrieb' }, max: 12, tiers: 4,
+    per: { waffe: 0.2, schild: 0.2, antrieb: 0.06 },
+    text: { waffe: 'Angriff des Flaggschiffs', schild: 'Schild und Hülle des Flaggschiffs', antrieb: 'Tempo jeder Flotte, in der es mitfliegt' },
+    names: { waffe: ['Lanzenbatterie', 'Plasmawerfer', 'Schienengeschütz'], schild: ['Prallfeld', 'Wabenschild', 'Spiegelpanzer'], antrieb: ['Zwillingsbrenner', 'Faltkern', 'Stromsegel'] },
+    scrap: [0, 1, 2, 4, 7],                                   // Relikte fürs Zerlegen je Güte
+    drop: [[9, [[1, 80], [2, 20]]], [19, [[1, 40], [2, 45], [3, 15]]], [29, [[2, 45], [3, 40], [4, 15]]], [99, [[3, 55], [4, 45]]]]   // Güte nach Stufe des Gegners
+  };
+
+  /* ---------- Veteranen: Kampferfahrung je Schiffstyp ----------
+     Erfahrung = Wert der zerstörten Gegner, verteilt nach Feuerkraft. Ein Rang ist erreicht, wenn ein Typ das steps-Fache seines eigenen Preises zerstört hat. */
+  D.VET = { max: 5, atk: 0.03, hull: 0.02, steps: [40, 120, 360, 1080, 3240], names: ['Neulinge', 'Erprobte', 'Erfahrene', 'Veteranen', 'Elite', 'Legenden'] };
+
+  /* ---------- Ereignisse mit Entscheidung ----------
+     Wirkungen: ['pay'|'gain', Rohstoff, Stunden Förderung]  ['boost', Schlüssel, Faktor, Minuten]  ['relikte', n]  ['rep', Imperium, n]
+                ['ships', Typ, Stunden Förderung]  ['raid', Stärke]  ['debris', Stunden Förderung]  ['chance', Wahrscheinlichkeit, Wirkungen bei Glück, bei Pech, Text Glück, Text Pech]
+     Schlüssel für boost: mine (alle Minen), erz, sil, he3, solar, research, unit */
+  D.STORY = { gapH: [3, 6], firstMin: [40, 90], holdH: 12 };
+  D.STORIES = [
+    { id: 'streik', t: 'Streik im Bergwerk', d: 'Die Schichtführer auf {p} legen die Arbeit nieder. Sie wollen höhere Zulagen für die Tiefsohle.',
+      a: { l: 'Zulagen zahlen', fx: [['pay', 'erz', 0.6], ['boost', 'mine', 1.1, 120]], o: 'Die Zulagen sind bewilligt. Die Schichten fahren mit neuem Schwung ein.' },
+      b: { l: 'Hart bleiben', fx: [['boost', 'mine', 0.8, 60]], o: 'Der Streik dauert eine Stunde, dann fahren die Schichten murrend wieder ein.' } },
+    { id: 'notruf', t: 'Notruf im Nachbarsystem', d: 'Ein Frachter der Zinnober-Liga treibt mit ausgefallenem Antrieb im Nachbarsystem und funkt um Hilfe.',
+      a: { l: 'Schlepper schicken', fx: [['pay', 'he3', 0.5], ['rep', 'zinnober', 8], ['relikte', 1]], o: 'Deine Schlepper bringen den Frachter in Sicherheit. Die Liga bedankt sich mit einem Fundstück aus ihrem Archiv.' },
+      b: { l: 'Ladung bergen, Schiff zurücklassen', fx: [['gain', 'sil', 1.2], ['rep', 'zinnober', -10]], o: 'Die Ladung liegt in deinem Lager. In der Liga spricht sich herum, wer geholfen hat und wer nicht.' } },
+    { id: 'schmuggler', t: 'Schmuggler am Außendock', d: 'Ein Schmuggler bietet Helium-3 zum halben Preis an. Woher es stammt, sagt er nicht.',
+      a: { l: 'Kaufen', fx: [['pay', 'sil', 0.5], ['chance', 0.7, [['gain', 'he3', 1.5]], [['rep', 'varkane', -6]], 'Die Tanks sind voll, niemand hat etwas gesehen.', 'Die Ware war markiert. Eine Patrouille von Haus Varkane beschlagnahmt alles.']] },
+      b: { l: 'Bei Haus Varkane melden', fx: [['rep', 'varkane', 6]], o: 'Eine Patrouille nimmt den Schmuggler mit. Haus Varkane merkt sich deinen Namen.' } },
+    { id: 'fund', t: 'Etwas im Schacht', d: 'Auf Sohle neun von {p} steckt etwas im Gestein, das nicht dorthin gehört. Es summt.',
+      a: { l: 'Freilegen', fx: [['chance', 0.55, [['relikte', 2]], [['boost', 'erz', 0.7, 45]], 'Die Bergleute bergen zwei Relikte.', 'Der Schacht stürzt ein. Die Erzförderung läuft 45 Minuten nur mit 70 %.']] },
+      b: { l: 'Schacht versiegeln', fx: [['gain', 'erz', 0.4]], o: 'Der Schacht ist dicht. Das Gestein drumherum war gutes Erz.' } },
+    { id: 'ueberlaeufer', t: 'Ein Pirat will die Seiten wechseln', d: 'Ein Piratenkapitän bietet an, mit seinen Schiffen überzulaufen. Seine alten Kameraden werden das nicht mögen.',
+      a: { l: 'Aufnehmen', fx: [['ships', 'wespe', 0.8], ['raid', 1.2]], o: 'Die Schiffe stehen in deinem Hangar. Seine alte Bande ist schon unterwegs.' },
+      b: { l: 'An Haus Varkane ausliefern', fx: [['rep', 'varkane', 8], ['gain', 'erz', 0.5]], o: 'Haus Varkane zahlt das Kopfgeld.' } },
+    { id: 'forscher', t: 'Streit im Labor', d: 'Zwei Arbeitsgruppen wollen dieselbe Anlage: Die eine verspricht schnellere Forschung, die andere will ein Fundstück untersuchen.', need: { bld: { labor: 1 } },
+      a: { l: 'Anlage für die Forschung', fx: [['boost', 'research', 1.2, 180]], o: 'Die Forschung läuft drei Stunden lang 20 % schneller.' },
+      b: { l: 'Fundstück untersuchen', fx: [['relikte', 1]], o: 'Das Fundstück gibt ein Relikt frei.' } },
+    { id: 'brocken', t: 'Brocken im Anflug', d: 'Ein Gesteinsschwarm hält auf {p} zu. Die Abwehr könnte ihn zerschießen, oder du lässt ihn in den Orbit einschwenken.',
+      a: { l: 'Zerschießen', fx: [['pay', 'he3', 0.3]], o: 'Die Geschütze zerlegen den Schwarm. Nichts passiert.' },
+      b: { l: 'Einschwenken lassen', fx: [['chance', 0.6, [['debris', 1.5]], [['boost', 'solar', 0.7, 60]], 'Der Schwarm bleibt als Trümmerfeld über dem Planeten hängen. Ein Bergungsschiff kann es einsammeln.', 'Splitter treffen die Solarfelder. Sie liefern eine Stunde lang nur 70 %.']] } },
+    { id: 'geleit', t: 'Die Gilde sucht Geleit', d: 'Ein Konvoi der Zinnober-Liga will durch Piratengebiet und fragt nach Geleitschutz.',
+      a: { l: 'Geleit stellen', fx: [['pay', 'he3', 0.6], ['gain', 'sil', 1], ['rep', 'zinnober', 6]], o: 'Der Konvoi kommt durch. Die Gilde zahlt in Silikat.' },
+      b: { l: 'Ablehnen', fx: [], o: 'Der Konvoi sucht sich einen anderen Weg.' } },
+    { id: 'sonde', t: 'Fremde Sonde im Orbit', d: 'Eine Sonde des Kollektivs Oom umkreist {p} und vermisst deine Anlagen.',
+      a: { l: 'Abschießen', fx: [['gain', 'sil', 0.6], ['rep', 'oom', -8]], o: 'Die Trümmer liefern feines Silikat. Das Kollektiv verzeichnet den Verlust.' },
+      b: { l: 'Gewähren lassen', fx: [['rep', 'oom', 6], ['boost', 'research', 1.1, 120]], o: 'Das Kollektiv teilt im Gegenzug Messdaten. Die Forschung läuft zwei Stunden lang 10 % schneller.' } },
+    { id: 'dock', t: 'Riss im Dock', d: 'In der Raumwerft von {p} zeigt ein Tragarm Risse.', need: { bld: { werft: 1 } },
+      a: { l: 'Sofort tauschen', fx: [['pay', 'erz', 0.5]], o: 'Der Tragarm ist getauscht, die Werft läuft weiter.' },
+      b: { l: 'Weiterarbeiten', fx: [['chance', 0.5, [], [['boost', 'unit', 0.7, 90]], 'Der Arm hält.', 'Der Arm bricht. Die Werft baut 90 Minuten lang nur mit 70 % Tempo.']] } },
+    { id: 'erfinderin', t: 'Eine Erfinderin klopft an', d: 'Eine Ingenieurin aus dem Außenring will deine Werft umrüsten. Sie verlangt Silikat für ihre Maschinen.', need: { bld: { werft: 1 } },
+      a: { l: 'Anstellen', fx: [['pay', 'sil', 0.6], ['boost', 'unit', 1.25, 180]], o: 'Ihre Maschinen laufen. Drei Stunden lang entstehen Schiffe und Abwehr 25 % schneller.' },
+      b: { l: 'Wegschicken', fx: [], o: 'Sie zieht weiter.' } },
+    { id: 'fest', t: 'Gründungsfest', d: 'Die Belegschaft von {p} will das Gründungsfest feiern und bittet um einen freien Nachmittag.',
+      a: { l: 'Freigeben', fx: [['pay', 'sil', 0.3], ['boost', 'mine', 0.5, 30], ['boost', 'mine', 1.12, 240]], o: 'Eine halbe Stunde steht fast alles still. Danach läuft die Förderung für den Rest der vier Stunden 12 % besser.' },
+      b: { l: 'Arbeit geht vor', fx: [['gain', 'erz', 0.2]], o: 'Die Schichten fahren durch.' } },
+    { id: 'karte', t: 'Karte zu verkaufen', d: 'Ein Prospektor bietet die Karte eines alten Depots im Tiefraum an.',
+      a: { l: 'Kaufen', fx: [['pay', 'erz', 0.4], ['chance', 0.65, [['gain', 'erz', 1.2], ['gain', 'sil', 0.8]], [], 'Das Depot gibt es wirklich. Deine Frachter räumen es aus.', 'Die Karte führt ins Leere.']] },
+      b: { l: 'Ablehnen', fx: [], o: 'Der Prospektor zuckt die Schultern und geht.' } }
+  ];
+
+  /* ---------- Erfolge: [Art, Schlüssel, Zielwert], Belohnung in Relikten ----------
+     Arten: stat (Zähler), points, planets, flag (Stufe), mods (eingebaute Module), vet (höchster Rang), officers (Summe der Ränge),
+            mega (Etappen), vassals, allies (verbündete Imperien), cap (Hauptwelt geschlagen), won, inv */
+  D.ACH = [
+    { id: 'p1', g: 'Werk', t: 'Tausend Punkte', d: 'Erreiche 1.000 Punkte.', k: ['points', null, 1000], r: 1 },
+    { id: 'p2', g: 'Werk', t: 'Zehntausend Punkte', d: 'Erreiche 10.000 Punkte.', k: ['points', null, 10000], r: 3 },
+    { id: 'p3', g: 'Werk', t: 'Hunderttausend Punkte', d: 'Erreiche 100.000 Punkte.', k: ['points', null, 100000], r: 6 },
+    { id: 'b1', g: 'Werk', t: 'Baumeister', d: 'Baue 100 Gebäudestufen.', k: ['stat', 'buildLevels', 100], r: 2 },
+    { id: 'b2', g: 'Werk', t: 'Großbaumeister', d: 'Baue 300 Gebäudestufen.', k: ['stat', 'buildLevels', 300], r: 4 },
+    { id: 'f1', g: 'Werk', t: 'Forschergeist', d: 'Schließe 25 Forschungen ab.', k: ['stat', 'researchDone', 25], r: 2 },
+    { id: 'f2', g: 'Werk', t: 'Akademie', d: 'Schließe 75 Forschungen ab.', k: ['stat', 'researchDone', 75], r: 4 },
+    { id: 'k1', g: 'Werk', t: 'Drei Welten', d: 'Besitze 3 Planeten.', k: ['planets', null, 3], r: 2 },
+    { id: 'k2', g: 'Werk', t: 'Sechs Welten', d: 'Besitze 6 Planeten.', k: ['planets', null, 6], r: 4 },
+    { id: 'o1', g: 'Werk', t: 'Voller Stab', d: 'Bringe alle fünf Offiziere auf Rang 3.', k: ['officers', null, 15], r: 5 },
+    { id: 'm1', g: 'Werk', t: 'Erste Etappe', d: 'Stelle eine Etappe eines Megaprojekts fertig.', k: ['mega', null, 1], r: 2 },
+    { id: 'm2', g: 'Werk', t: 'Sternenbaumeister', d: 'Stelle zehn Etappen von Megaprojekten fertig.', k: ['mega', null, 10], r: 6 },
+    { id: 's1', g: 'Flotte', t: 'Erster Sieg', d: 'Gewinne einen Kampf.', k: ['stat', 'won', 1], r: 1 },
+    { id: 's2', g: 'Flotte', t: 'Hundert Siege', d: 'Gewinne 100 Kämpfe.', k: ['stat', 'won', 100], r: 3 },
+    { id: 's3', g: 'Flotte', t: 'Tausend Siege', d: 'Gewinne 1.000 Kämpfe.', k: ['stat', 'won', 1000], r: 6 },
+    { id: 'w1', g: 'Flotte', t: 'Werftstolz', d: 'Baue 1.000 Schiffe oder Verteidigungsanlagen.', k: ['stat', 'shipsBuilt', 1000], r: 3 },
+    { id: 'r1', g: 'Flotte', t: 'Schrottsammler', d: 'Birg 1 Million Rohstoffe aus Trümmerfeldern.', k: ['stat', 'recycled', 1000000], r: 2 },
+    { id: 'l1', g: 'Flotte', t: 'Beutezug', d: 'Erbeute 10 Millionen Rohstoffe.', k: ['stat', 'looted', 10000000], r: 3 },
+    { id: 'a1', g: 'Flotte', t: 'Wachsam', d: 'Wehre 10 Überfälle ab.', k: ['stat', 'raidsRepelled', 10], r: 3 },
+    { id: 'g1', g: 'Flotte', t: 'Bossjäger', d: 'Zerschlage eine Bossflotte.', k: ['stat', 'bossKills', 1], r: 2 },
+    { id: 'g2', g: 'Flotte', t: 'Schrecken der Verbände', d: 'Zerschlage 10 Bossflotten.', k: ['stat', 'bossKills', 10], r: 6 },
+    { id: 'h1', g: 'Flotte', t: 'Stolz der Flotte', d: 'Rüste das Flaggschiff auf Stufe 5 auf.', k: ['flag', null, 5], r: 3 },
+    { id: 'h2', g: 'Flotte', t: 'Vollendet', d: 'Rüste das Flaggschiff auf Stufe 10 auf.', k: ['flag', null, 10], r: 6 },
+    { id: 'h3', g: 'Flotte', t: 'Voll bestückt', d: 'Baue in alle drei Steckplätze des Flaggschiffs ein Modul ein.', k: ['mods', null, 3], r: 3 },
+    { id: 'v1', g: 'Flotte', t: 'Alte Hasen', d: 'Bringe einen Schiffstyp auf Rang 3.', k: ['vet', null, 3], r: 2 },
+    { id: 'v2', g: 'Flotte', t: 'Legenden', d: 'Bringe einen Schiffstyp auf Rang 5.', k: ['vet', null, 5], r: 5 },
+    { id: 'e1', g: 'Sternenarm', t: 'Tiefraumfahrer', d: 'Schicke 25 Expeditionen los.', k: ['stat', 'expeditions', 25], r: 2 },
+    { id: 'c1', g: 'Sternenarm', t: 'Zinnoberhof gefallen', d: 'Besiege die Hauptwelt der Zinnober-Liga.', k: ['cap', 'zinnober', 1], r: 4 },
+    { id: 'c2', g: 'Sternenarm', t: 'Feste Varkane gefallen', d: 'Besiege die Hauptwelt von Haus Varkane.', k: ['cap', 'varkane', 1], r: 5 },
+    { id: 'c3', g: 'Sternenarm', t: 'Kernknoten Oom gefallen', d: 'Besiege die Hauptwelt des Kollektivs Oom.', k: ['cap', 'oom', 1], r: 6 },
+    { id: 'c4', g: 'Sternenarm', t: 'Die Schwarze Werft', d: 'Besiege den Piratenkönig am Ende des Sternenarms.', k: ['won', null, 1], r: 10 },
+    { id: 'd1', g: 'Sternenarm', t: 'Gern gesehen', d: 'Erfülle 10 Aufträge der Imperien.', k: ['stat', 'dipJobs', 10], r: 3 },
+    { id: 'd2', g: 'Sternenarm', t: 'Bündnis', d: 'Werde mit einem Imperium verbündet.', k: ['allies', null, 1], r: 4 },
+    { id: 't1', g: 'Sternenarm', t: 'Statthalter', d: 'Halte drei Tributwelten zugleich.', k: ['vassals', null, 3], r: 3 },
+    { id: 't2', g: 'Sternenarm', t: 'Eroberer', d: 'Erobere fünf Welten.', k: ['stat', 'conquered', 5], r: 4 },
+    { id: 'y1', g: 'Sternenarm', t: 'Entscheider', d: 'Triff zehn Entscheidungen.', k: ['stat', 'stories', 10], r: 2 },
+    { id: 'i1', g: 'Sternenarm', t: 'Erste Welle', d: 'Schlage eine Welle der Stillen zurück.', k: ['stat', 'invWaves', 1], r: 4 },
+    { id: 'i2', g: 'Sternenarm', t: 'Der Sternenarm hält', d: 'Schlage die Invasion aus dem Tiefraum zurück.', k: ['inv', null, 1], r: 15 }
   ];
 
   return D;

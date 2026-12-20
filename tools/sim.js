@@ -2,7 +2,7 @@
    Aufruf: node tools/sim.js [Stunden] [Seed] [aktiv|locker]
    "aktiv" schaut alle paar Sekunden rein, "locker" nur alle 20 Minuten für 3 Minuten (wie ein Gelegenheitsspieler). */
 'use strict';
-const E = require('../src/world.js');
+const E = require('../src/world2.js');
 const D = E.D, K = D.K, MIN = 60e3, HOUR = 3600e3;
 const HOURS = Number(process.argv[2] || 48), SEED = Number(process.argv[3] || 4242), MODE = process.argv[4] || 'aktiv';
 E.rand = (function () { let a = SEED; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();

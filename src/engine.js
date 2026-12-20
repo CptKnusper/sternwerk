@@ -54,8 +54,10 @@
   E.buildTime = (cost, p) => Math.max(3, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'bld')) * 1000;
   const off = (s, id) => (s && s.officers && s.officers[id]) || 0;      // Rang eines Offiziers (0 = nicht angeheuert)
   E.officer = off;
-  E.researchTime = (cost, p, s) => Math.max(5, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'tech') / (1 + 0.1 * off(s, 'forsch'))) * 1000;
-  E.unitTime = (def, p, s) => Math.max(2, K.unitTimeA * Math.pow(sum3(def.cost), K.timeB) / accel(p, 'unit') / (1 + 0.1 * off(s, 'werft'))) * 1000;
+  /* Stellgröße aus den Erweiterungen (Verträge, Megaprojekte, Ereignisse …): 1 = unverändert. Siehe world2.js. */
+  E.mod = (s, key) => (s && E.hooks.mod ? E.hooks.mod(s, key) : 1);
+  E.researchTime = (cost, p, s) => Math.max(5, K.timeA * Math.pow(sum3(cost), K.timeB) / accel(p, 'tech') / (1 + 0.1 * off(s, 'forsch')) / E.mod(s, 'research')) * 1000;
+  E.unitTime = (def, p, s) => Math.max(2, K.unitTimeA * Math.pow(sum3(def.cost), K.timeB) / accel(p, 'unit') / (1 + 0.1 * off(s, 'werft')) / E.mod(s, 'unit')) * 1000;
   E.storage = lvl => Math.floor(K.storageBase * Math.pow(K.storageGrow, lvl) / 100) * 100;
   E.capOf = (s, lvl) => Math.floor(E.storage(lvl) * (1 + 0.08 * (s.tech.logistik || 0)) / 100) * 100;      // mit Lagerlogistik
   const grow = (base, L) => L > 0 ? base * L * Math.pow(1.1, L) : 0;
@@ -64,7 +66,7 @@
   E.rates = function (s, p, now) {
     const T = s.tech, b = p.bld, pos = D.POS[p.pos];
     const boost = key => { let m = 1; for (const x of s.boosts) if (x.until > now && x.key === key && (x.pid == null || x.pid === p.id)) m *= x.mult; return m; };
-    const mineM = (1 + 0.03 * (T.bergbau || 0)) * (1 + 0.05 * off(s, 'foerder')), enM = 1 + 0.03 * (T.energie || 0);
+    const mineM = (1 + 0.03 * (T.bergbau || 0)) * (1 + 0.05 * off(s, 'foerder')) * E.mod(s, 'mine'), enM = 1 + 0.03 * (T.energie || 0);
     const trait = k => p.trait === k ? 1.15 : 1;
     const use = grow(K.mineUse.erzmine, b.erzmine) + grow(K.mineUse.silmine, b.silmine) + grow(K.mineUse.he3, b.he3);
     const solar = grow(K.solar, b.solar) * pos.solar * enM * boost('solar');
@@ -85,8 +87,10 @@
       sil: K.baseProd.sil + gross.sil * factor,
       he3: K.baseProd.he3 + gross.he3 * factor - fusionUse * ff
     };
+    const extra = E.hooks.income ? E.hooks.income(s, p) : null;          // Tribut eroberter Welten, landet auf der Heimatwelt
+    if (extra) for (const k of D.RES) prod[k] += extra[k];
     const cap = { erz: E.capOf(s, b.erzlager || 0), sil: E.capOf(s, b.sillager || 0), he3: E.capOf(s, b.he3tank || 0) };
-    return { prod: prod, gross: gross, cap: cap, enProd: enProd, enUse: use, factor: factor, solar: solar, fusion: fusionMax * ff, fusionUse: fusionUse * ff };
+    return { prod: prod, gross: gross, cap: cap, extra: extra, enProd: enProd, enUse: use, factor: factor, solar: solar, fusion: fusionMax * ff, fusionUse: fusionUse * ff };
   };
   /* Was eine einzelne Gebäudestufe bringt (für die Anzeige) */
   E.bldEffect = function (s, p, id, lvl) {
@@ -174,6 +178,7 @@
     const home = makePlanet(s, 'Heimatwelt', K.homeSys, K.homePos, now, { fields: 185, trait: null });
     home.res = { erz: 800, sil: 500, he3: 100 };
     s.planets.push(home);
+    if (E.hooks.ensure) E.hooks.ensure(s);
     msg(s, 'system', 'Willkommen im Sternwerk',
       'Du übernimmst ein kleines Förderwerk am Rand des Sternenarms. Bau Minen aus, forsche, bau Schiffe – und arbeite dich System für System nach draußen vor. Die Aufträge auf der Basis-Seite zeigen dir den Weg.');
     return s;
@@ -391,6 +396,7 @@
     for (const k in s.npc) { const n = s.npc[k]; n.t += d; if (n.spy) n.spy.t += d; }
     if (s.boss) { for (const k of ['born', 'until', 'moveAt']) s.boss[k] += d; if (s.boss.spy) s.boss.spy.t += d; }
     if (s.flag && s.flag.until) s.flag.until += d;
+    if (E.hooks.shift) E.hooks.shift(s, d);
   }
 
   /* ---------- Punkte ---------- */
@@ -451,6 +457,7 @@
       if (!p.t) p.t = s.t;
     }
     s.v = D.SAVE_VERSION;
+    if (E.hooks.ensure) E.hooks.ensure(s);
     return s;
   };
 

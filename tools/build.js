@@ -19,7 +19,7 @@ const fonts = [
   font('barlow-condensed', 'barlow-condensed-latin-700-normal.woff2', 'Barlow Condensed', 700)
 ].join('\n');
 
-const js = ['data.js', 'engine.js', 'world.js', 'models.js', 'ui-core.js', 'ui-sound.js', 'ui-models.js', 'ui-map.js', 'ui-orbit.js', 'ui-werk.js', 'ui-kampf.js', 'ui-views.js', 'ui-sheets.js'].map(f => '/* ===== ' + f + ' ===== */\n' + src(f)).join('\n');
+const js = ['data.js', 'engine.js', 'world.js', 'world2.js', 'models.js', 'ui-core.js', 'ui-sound.js', 'ui-models.js', 'ui-map.js', 'ui-orbit.js', 'ui-werk.js', 'ui-kampf.js', 'ui-views.js', 'ui-sheets.js'].map(f => '/* ===== ' + f + ' ===== */\n' + src(f)).join('\n');
 if (js.indexOf('</script') >= 0) throw new Error('Quelltext enthält </script');
 /* Symbole aus icons.js als festes SVG-Sprite am Seitenanfang (Safari löst <use> so am zuverlässigsten auf) */
 const iconBox = {}; new Function('self', src('icons.js'))(iconBox);

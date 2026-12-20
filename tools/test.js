@@ -1,7 +1,7 @@
 /* Prüft den Spielkern: node tools/test.js */
 'use strict';
 const assert = require('assert');
-const E = require('../src/world.js');
+const E = require('../src/world2.js');
 const D = E.D, K = D.K, MIN = 60e3, HOUR = 3600e3;
 
 let seed = 12345;
@@ -9,7 +9,7 @@ E.rand = (function () { let a = seed; return function () { a = (a + 0x6D2B79F5) 
 
 const seeded = n => { let a = n; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 let passed = 0;
-function test(name, fn) { try { fn(); passed++; console.log('  ok  ' + name); } catch (e) { console.log('FAIL  ' + name + '\n      ' + (e.stack || e)); process.exitCode = 1; } }
+function test(name, fn) { const t0 = Date.now(); try { fn(); passed++; console.log('  ok  ' + name + (Date.now() - t0 > 1500 ? '  (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)' : '')); } catch (e) { console.log('FAIL  ' + name + '\n      ' + (e.stack || e)); process.exitCode = 1; } }
 const T0 = Date.UTC(2026, 11, 19, 12, 0, 0);
 const rich = (s, n) => { const p = s.planets[0]; p.res = { erz: n, sil: n, he3: n }; s.settings.raids = 'aus'; s.timers.event = 0; return p; };
 
@@ -488,6 +488,341 @@ test('Flaggschiff: Indienststellung, Ausbau, Führung, Verlust und Bergung', () 
   const old = JSON.parse(E.serialize(s)); delete old.flag; delete old.boss; delete old.timers.boss;
   const o = E.deserialize(JSON.stringify(old)); E.advance(o, o.t + 1000); assert(!o.flag); assert.strictEqual(E.flagLvl(o), 0);
   const back = E.deserialize(E.serialize(s)); assert.deepStrictEqual(back.flag, s.flag);
+});
+
+/* ---------- Version 1.4 ---------- */
+const nestNear = (s, max) => Object.keys(s.npc).filter(k => s.npc[k].k === 'pirat' && s.npc[k].l <= (max || 3)).sort((a, b) => Math.abs(+a.split(':')[0] - K.homeSys) - Math.abs(+b.split(':')[0] - K.homeSys))[0];
+const strong = s => { s.tech.antrieb = 8; s.tech.computer = 8; s.tech.waffen = 8; s.tech.schild = 8; s.tech.panzer = 8; };
+const fly = (s, f) => { assert(f.ok, f.err); E.advance(s, f.fleet.t1 + 1000); return f.fleet; };
+
+test('Diplomatie: Ansehen, Geschenk, Verträge, Waffenruhe, Aufträge, Strafexpedition', () => {
+  const s = E.newGame(T0, 91), p = rich(s, 1e9); strong(s);
+  Object.assign(p.bld, { erzmine: 10, silmine: 10, solar: 16, labor: 3 });
+  let i = E.dipInfo(s, p, 'zinnober');
+  assert.strictEqual(i.rep, 0); assert.strictEqual(i.stage, 'Neutral'); assert(i.pactErr && i.truceErr);
+  const e0 = p.res.erz; assert(E.dipGift(s, p, 'zinnober').ok);
+  assert.strictEqual(s.dip.zinnober.rep, D.DIP.giftRep); assert.strictEqual(p.res.erz, e0 - i.gift.cost[0]);
+  assert(!E.dipGift(s, p, 'zinnober').ok, 'Geschenk nur alle zwei Stunden');
+  assert(!E.dipPact(s, 'zinnober').ok, 'Vertrag erst ab Wohlgesonnen');
+  E.dipAdd(s, 'zinnober', 20); s.relikte = 10;
+  const fee0 = E.marketFee(s); assert(E.dipPact(s, 'zinnober').ok); assert.strictEqual(s.relikte, 10 - D.DIP.pactCost);
+  assert(Math.abs(E.marketFee(s) / fee0 - 0.5) < 1e-9, 'Börsengebühr halbiert');
+  E.dipAdd(s, 'zinnober', 40); assert.strictEqual(E.dipInfo(s, p, 'zinnober').stage, 'Verbündet'); assert(Math.abs(E.marketFee(s) / fee0 - 0.25) < 1e-9);
+  const t0 = E.researchInfo(s, p, 'energie').time; E.dipAdd(s, 'oom', 25); assert(E.dipPact(s, 'oom').ok);
+  assert(Math.abs(t0 / E.researchInfo(s, p, 'energie').time - 1.1) < 1e-6, 'Forschung 10 % schneller');
+  E.dipAdd(s, 'varkane', 25); assert(E.dipPact(s, 'varkane').ok); assert.strictEqual(E.ownSide(s, {}).atk, 1.05);
+  // Angriff auf eine Welt der Liga kostet Ansehen, unter „Wohlgesonnen“ ist der Vertrag weg
+  p.ships = { kreuzer: 6000, frachter: 100 };
+  const k = Object.keys(s.npc).find(x => s.npc[x].f === 'zinnober' && !s.npc[x].cap), to = k.split(':').map(Number), rep0 = s.dip.zinnober.rep;
+  fly(s, E.sendFleet(s, p, { to: to, m: 'angriff', ships: { kreuzer: 3000 } }));
+  assert.strictEqual(s.dip.zinnober.rep, rep0 + D.DIP.attack); assert.strictEqual(E.pactLvl(s, 'zinnober'), 1, 'nur noch wohlgesonnen');
+  E.dipAdd(s, 'zinnober', -40); assert(!s.dip.zinnober.pact); assert(s.msgs.some(m => /Handelsvertrag gekündigt/.test(m.title)));
+  assert.strictEqual(E.marketFee(s), fee0);
+  // feindselig: Strafexpedition, dann Waffenruhe, dann Wortbruch
+  E.advance(s, s.t + HOUR); s.fleets = []; s.settings.raids = 'normal'; s.timers.protect = false; s.timers.raid = 0; s.stats.won = 5; s.hostility = {};
+  E.dipAdd(s, 'varkane', -200); assert.strictEqual(E.dipInfo(s, p, 'varkane').stage, 'Feindselig'); assert(!s.dip.varkane.pact);
+  assert(E.dipInfo(s, p, 'varkane').gift.err, 'keine Geschenke an Feinde');
+  E.advance(s, s.t + 1000); assert(s.timers.dipRaid > s.t, 'Strafexpedition angesetzt');
+  E.advance(s, s.timers.dipRaid + 1000); assert(s.fleets.some(f => f.own === 'n' && f.src === 'varkane'), 'Flotte von Haus Varkane im Anflug');
+  s.fleets = s.fleets.filter(f => f.own !== 'n');
+  assert(E.dipTruce(s, p, 'varkane').ok); assert.strictEqual(s.dip.varkane.rep, D.DIP.hostileAt + 5); assert(E.dipInfo(s, p, 'varkane').truce > s.t);
+  s.timers.dipRaid = 0; E.advance(s, s.t + 1000); assert(!s.timers.dipRaid, 'während der Waffenruhe keine Strafexpedition');
+  const kv = Object.keys(s.npc).find(x => s.npc[x].f === 'varkane' && !s.npc[x].cap), rv = s.dip.varkane.rep;
+  s.settings.raids = 'aus'; p.ships = { kreuzer: 6000 };
+  fly(s, E.sendFleet(s, p, { to: kv.split(':').map(Number), m: 'angriff', ships: { kreuzer: 6000 } }));
+  assert.strictEqual(s.dip.varkane.rep, rv + D.DIP.attack + D.DIP.breach, 'Wortbruch kostet extra'); assert.strictEqual(s.dip.varkane.truce, 0);
+  // Aufträge
+  E.advance(s, s.t + HOUR); s.fleets = [];
+  assert(D.DIP.order.every(f => s.dip[f].job || s.dip[f].jobAt), 'Aufträge kommen von selbst');
+  s.dip.oom.job = { type: 'lief', res: 'sil', amt: 5000, until: s.t + HOUR, r: { relikte: 1 } };
+  const ro = s.dip.oom.rep, rel = s.relikte, si = p.res.sil;
+  assert(E.dipDeliver(s, p, 'oom').ok); assert.strictEqual(s.dip.oom.rep, ro + D.DIP.jobRep); assert.strictEqual(s.relikte, rel + 1); assert.strictEqual(p.res.sil, si - 5000);
+  assert(!s.dip.oom.job && s.dip.oom.jobAt > s.t); assert.strictEqual(s.stats.dipJobs, 1);
+  const nest = nestNear(s, 40); s.dip.oom.job = { type: 'kopf', key: nest, name: s.npc[nest].n, until: s.t + HOUR, r: { relikte: 1, erz: 1000, sil: 500 } };
+  p.ships = { kreuzer: 6000 }; fly(s, E.sendFleet(s, p, { to: nest.split(':').map(Number), m: 'angriff', ships: { kreuzer: 6000 } }));
+  assert(!s.dip.oom.job, 'Kopfgeld erfüllt'); assert.strictEqual(s.stats.dipJobs, 2);
+  s.dip.oom.job = { type: 'lief', res: 'erz', amt: 1, until: s.t + 1000, r: { relikte: 1 } }; E.advance(s, s.t + 5000); assert(!s.dip.oom.job, 'Auftrag verfällt');
+});
+
+test('Eroberung: Tributwelt zahlt an die Heimatwelt, Kolonie übernimmt Gebäude und Flotte', () => {
+  const s = E.newGame(T0, 92), p = rich(s, 1e9); strong(s); s.tech.astro = 2;
+  const k = nestNear(s), to = k.split(':').map(Number);
+  p.ships = { kreuzer: 3000, siedler: 3, frachter: 50 };
+  assert(E.missionsFor(s, p, E.target(s, to[0], to[1], s.t)).indexOf('eroberung') >= 0);
+  assert(!E.planFleet(s, p, { to: to, m: 'eroberung', mode: 'tribut', ships: { kreuzer: 10 } }, s.t).ok, 'ohne Siedlerschiff geht es nicht');
+  const cap = Object.keys(s.npc).find(x => s.npc[x].cap).split(':').map(Number);
+  assert(E.missionsFor(s, p, E.target(s, cap[0], cap[1], s.t)).indexOf('eroberung') < 0, 'Hauptwelten lassen sich nicht erobern');
+  const r0 = E.rates(s, p, s.t).prod.erz;
+  let f = E.sendFleet(s, p, { to: to, m: 'eroberung', mode: 'tribut', ships: { kreuzer: 1000, siedler: 1 } }); assert(f.ok && f.fleet.mode === 'tribut');
+  E.advance(s, f.fleet.t1 + 1000);
+  const n = s.npc[k]; assert(n && n.v === 1 && n.tr[0] > 0, 'Tributwelt');
+  assert(Math.abs(E.rates(s, p, s.t).prod.erz - r0 - n.tr[0]) < 1e-6, 'Tribut steckt in der Förderung der Heimatwelt');
+  assert.deepStrictEqual(n.tr, E.tributeOf('pirat', n.l));
+  assert(E.missionsFor(s, p, E.target(s, to[0], to[1], s.t)).indexOf('angriff') < 0, 'Tributwelten greift man nicht an');
+  assert.strictEqual(E.vassals(s).length, 1); assert(s.msgs.some(m => /^Unterworfen/.test(m.title) && m.data.conq === 'tribut'));
+  E.advance(s, s.t + HOUR); assert.strictEqual(p.ships.siedler, 2, 'ein Siedlerschiff ist verbraucht'); assert.strictEqual(s.stats.conquered, 1);
+  p.bld.erzlager = 12; p.res.erz = 0; E.advance(s, s.t + HOUR); assert(Math.abs(p.res.erz - K.baseProd.erz - n.tr[0]) < 2, 'der Tribut kommt an: ' + p.res.erz); p.res.erz = 1e9;
+  // Grenze: zwei Tributwelten und je drei Stufen Leitrechner eine weitere
+  assert.strictEqual(E.maxVassals(s), D.CONQ.vassals + Math.floor(8 / D.CONQ.perComputer));
+  assert(E.vassalFree(s, k).ok); assert(Math.abs(E.rates(s, p, s.t).prod.erz - r0) < 1e-6); assert.strictEqual(E.vassals(s).length, 0);
+  // als Kolonie übernehmen
+  f = E.sendFleet(s, p, { to: to, m: 'eroberung', mode: 'kolonie', ships: { kreuzer: 1000, siedler: 1, frachter: 50 } });
+  E.advance(s, f.fleet.t1 + 1000);
+  const c = E.planetAt(s, to[0], to[1]);
+  assert(c && !s.npc[k], 'neue Kolonie statt Piratennest'); assert.strictEqual(s.planets.length, 2);
+  assert(c.bld.erzmine >= 1 && c.bld.solar >= 1 && E.fieldsUsed(c) <= c.fields * 0.6 + 3, 'Gebäude stehen: ' + JSON.stringify(c.bld));
+  assert(c.ships.kreuzer > 900 && c.ships.frachter === 50 && !c.ships.siedler, 'die Flotte bleibt als Besatzung');
+  assert(!s.fleets.some(x => x.id === f.fleet.id)); assert(s.msgs.some(m => /^Erobert/.test(m.title)));
+  assert(E.rates(s, c, s.t).prod.erz > K.baseProd.erz, 'die Minen laufen');
+  // kein Platz mehr für eine zweite eroberte Kolonie (Astrokartografie 2 = zwei Planeten)
+  const k2 = Object.keys(s.npc).find(x => s.npc[x].k === 'pirat' && x !== k), to2 = k2.split(':').map(Number);
+  assert(!E.planFleet(s, p, { to: to2, m: 'eroberung', mode: 'kolonie', ships: { kreuzer: 100, siedler: 1 } }, s.t).ok);
+  assert(E.planFleet(s, p, { to: to2, m: 'eroberung', mode: 'tribut', ships: { kreuzer: 100, siedler: 1 } }, s.t).ok);
+});
+
+test('Invasion: Wellen nach dem Fall der Schwarzen Werft, Schwärme, Überfälle, Sieg', () => {
+  const s = E.newGame(T0, 93), p = rich(s, 1e9); strong(s); s.tech.computer = 12;
+  E.advance(s, s.t + HOUR); assert(!s.inv, 'vorher keine Invasion');
+  s.won = true; E.advance(s, s.t + 1000);
+  assert(s.inv && s.inv.st === 'wait' && s.timers.inv > s.t); assert(s.msgs.some(m => m.title === 'Signale aus dem Tiefraum'));
+  E.advance(s, s.timers.inv + 1000);
+  assert.strictEqual(s.inv.wave, 1); assert.strictEqual(s.inv.nodes.length, D.INV.nodes[0]);
+  const node = s.inv.nodes[0], t = E.target(s, node.sys, K.invPos, s.t);
+  assert(t.kind === 'npc' && t.boss && t.inv && t.npc === node); assert.deepStrictEqual(E.missionsFor(s, p, t), ['angriff', 'spionage']);
+  assert(E.systemView(s, node.sys, s.t).some(x => x.inv)); assert.strictEqual(E.invInfo(s).st, 'run');
+  // Schwärme schicken Verbände
+  s.settings.raids = 'normal'; s.timers.protect = false; s.timers.raid = 0;
+  E.advance(s, Math.min.apply(null, s.inv.nodes.map(n => n.raidAt)) + 1000);
+  const raid = s.fleets.find(f => f.own === 'n' && f.src === 'inv'); assert(raid, 'Verband der Stillen im Anflug');
+  s.fleets = []; s.settings.raids = 'aus';
+  // Welle für Welle zerschlagen
+  const rel = s.relikte; let mods = 0;
+  for (let w = 1; w <= D.INV.waves; w++) {
+    assert.strictEqual(s.inv.nodes.length, D.INV.nodes[w - 1], 'Welle ' + w);
+    for (let guard = 0; s.inv.nodes.length; guard++) {
+      assert(guard < 12, 'Schwarm fällt nicht');
+      const n = s.inv.nodes[0]; p.ships = { titan: 3000, frachter: 500 }; p.res.he3 = 1e12;
+      const f = E.sendFleet(s, p, { to: [n.sys, K.invPos], m: 'angriff', ships: { titan: 3000, frachter: 500 } }); assert(f.ok, f.err);
+      E.advance(s, f.fleet.t1 + f.fleet.dur + 5000);
+    }
+    if (w < D.INV.waves) { assert.strictEqual(s.inv.st, 'pause'); E.advance(s, s.timers.inv + 1000); assert.strictEqual(s.inv.wave, w + 1); }
+  }
+  assert.strictEqual(s.inv.st, 'done'); assert.strictEqual(s.stats.invWaves, D.INV.waves); assert.strictEqual(s.stats.invKills, D.INV.nodes.reduce((a, b) => a + b, 0));
+  assert(s.relikte > rel + 20); assert(Math.abs(E.mod(s, 'mine') - D.INV.bonus) < 1e-9, 'Förderbonus nach dem Sieg');
+  assert(s.msgs.some(m => m.title === 'Der Sternenarm hält'));
+  mods = s.mods.length; assert(mods >= 1 && mods <= D.MOD.max, 'Schwärme lassen Module zurück: ' + mods);
+  E.advance(s, s.t + 48 * HOUR); assert.strictEqual(s.inv.st, 'done', 'danach ist Ruhe'); assert(!s.inv.nodes.length);
+});
+
+test('Megaprojekte: Etappen, Kosten, Wirkung von Dyson-Schwarm, Werftring, Sprungtor, Tiefraumohr', () => {
+  const s = E.newGame(T0, 94), p = rich(s, 1e12);
+  assert(/^Benötigt/.test(E.megaInfo(s, p, 'dyson').err)); assert(!E.megaBuild(s, p, 'dyson').ok);
+  s.tech.energie = 8; s.tech.hyper = 3; s.tech.spio = 6; s.tech.astro = 4; s.tech.antrieb = 5; s.tech.computer = 4;
+  Object.assign(p.bld, { werft: 8, erzmine: 10, solar: 20 });
+  const g0 = E.rates(s, p, s.t).gross.erz, u0 = E.unitTime(D.SHIP.wespe, p, s), e0 = p.res.erz, eco0 = E.spent(s).eco;
+  const r = E.megaBuild(s, p, 'dyson'); assert(r.ok); assert.strictEqual(r.time, D.MEGA.stepMin * MIN);
+  assert.strictEqual(p.res.erz, e0 - D.MEGA.dyson.cost[0]); assert(!E.megaBuild(s, p, 'dyson').ok, 'eine Etappe nach der anderen');
+  E.advance(s, s.mega.dyson.end + 1000); assert.strictEqual(s.mega.dyson.lvl, 1); assert.strictEqual(s.mega.dyson.end, 0);
+  assert(Math.abs(E.rates(s, p, s.t).gross.erz / g0 - 1.06) < 1e-9, '+6 % Förderung');
+  assert.deepStrictEqual(E.megaInfo(s, p, 'dyson').cost, D.MEGA.dyson.cost.map(c => c * 2)); assert.strictEqual(E.megaInfo(s, p, 'dyson').time, 2 * D.MEGA.stepMin * MIN);
+  assert.strictEqual(E.spent(s).eco - eco0, E.sum3(D.MEGA.dyson.cost), 'zählt für die Punkte');
+  const upTo = (id, lvl) => { while (s.mega[id].lvl < lvl) { assert(E.megaBuild(s, p, id).ok); s.relikte = 999; assert(E.megaSpeed(s, id).ok); } };
+  upTo('ring', 2); assert(Math.abs(u0 / E.unitTime(D.SHIP.wespe, p, s) - 1.24) < 1e-6, 'Werft 24 % schneller');
+  // Sprungtor: nur Flüge zwischen eigenen Welten
+  const q = E._.makePlanet(s, 'Zwei', 30, 3, s.t); s.planets.push(q); p.ships = { kurier: 10 };
+  const d0 = E.planFleet(s, p, { to: [30, 3], m: 'transport', ships: { kurier: 10 } }, s.t).dur, a0 = E.planFleet(s, p, { to: [30, 9], m: 'expedition', ships: { kurier: 10 } }, s.t).dur;
+  upTo('tor', 1); assert.strictEqual(E.planFleet(s, p, { to: [30, 3], m: 'transport', ships: { kurier: 10 } }, s.t).dur, Math.round(d0 * 0.82));
+  assert.strictEqual(E.planFleet(s, p, { to: [30, 9], m: 'expedition', ships: { kurier: 10 } }, s.t).dur, a0, 'andere Flüge bleiben gleich');
+  upTo('tor', 5); assert.strictEqual(E.planFleet(s, p, { to: [30, 3], m: 'transport', ships: { kurier: 10 } }, s.t).dur, 10000);
+  assert.strictEqual(E.megaInfo(s, p, 'tor').cost, null); assert(!E.megaBuild(s, p, 'tor').ok, 'fertig gebaut');
+  assert(s.msgs.some(m => m.title === 'Sprungtor vollendet'));
+  const f = fly(s, E.sendFleet(s, p, { to: [30, 3], m: 'transport', ships: { kurier: 10 }, cargo: { erz: 500 } })); assert(Math.abs(q.res.erz - 500) < 10); assert.strictEqual(f.dur, 10000);
+  // Tiefraumohr
+  const x0 = E.expSlots(s); upTo('ohr', 3); assert.strictEqual(E.expSlots(s), x0 + 1); assert(Math.abs(E.mod(s, 'exp') - 1.3) < 1e-9);
+  assert.strictEqual(s.stats.megaStages, 1 + 2 + 5 + 3);
+});
+
+test('Daueraufträge: Flotten fliegen von selbst weiter, warten, enden bei Verlust', () => {
+  const s = E.newGame(T0, 95), p = rich(s, 1e9); strong(s);
+  const k = nestNear(s), to = k.split(':').map(Number);
+  p.ships = { kreuzer: 400, frachter: 40, berger: 5, kurier: 30 };
+  assert(!E.orderCreate(s, p, { to: [20, 9], m: 'expedition', ships: { kreuzer: 10 } }).ok, 'Expeditionen wiederholen sich nicht');
+  let r = E.orderCreate(s, p, { to: to, m: 'angriff', ships: { kreuzer: 200, frachter: 20 }, pause: 0 });
+  assert(r.ok && r.fleet.order === r.order.id); const o = s.orders[0];
+  assert.strictEqual(p.ships.kreuzer, 200);
+  E.advance(s, s.t + 30 * MIN);
+  assert(o.runs >= 3, 'fliegt von selbst weiter: ' + o.runs); assert(s.stats.won >= 3);
+  assert(o.fid ? s.fleets.some(f => f.id === o.fid && f.order === o.id) : o.next > 0);
+  assert(!s.msgs.some(m => /Dauerauftrag beendet/.test(m.title)));
+  assert(E.orderCancel(s, o.id).ok); E.advance(s, s.t + 30 * MIN);
+  assert.strictEqual(s.fleets.length, 0, 'nach dem Beenden kehrt die Flotte heim und bleibt'); assert.strictEqual(p.ships.kreuzer, 400);
+  // mit Pause
+  r = E.orderCreate(s, p, { to: to, m: 'angriff', ships: { kreuzer: 200, frachter: 20 }, pause: 30 });
+  const f1 = r.fleet; E.advance(s, f1.t1 + f1.dur + 2000);
+  assert.strictEqual(s.fleets.length, 0); assert(Math.abs(r.order.next - (f1.t1 + f1.dur + 30 * MIN)) < 2000, 'nächster Start nach der Pause');
+  E.advance(s, r.order.next + 1000); assert.strictEqual(s.fleets.length, 1); assert.strictEqual(r.order.runs, 1);
+  E.orderCancel(s, r.order.id); E.advance(s, s.t + HOUR);
+  // Transportroute zwischen zwei Welten
+  const q = E._.makePlanet(s, 'Zwei', K.homeSys, 7, s.t); s.planets.push(q);
+  r = E.orderCreate(s, p, { to: [K.homeSys, 7], m: 'transport', ships: { kurier: 30 }, cargo: { erz: 20000, sil: 5000 }, pause: 0 }); assert(r.ok, r.err);
+  E.advance(s, s.t + 20 * MIN);
+  assert(r.order.runs >= 2); assert(q.res.erz >= 2 * 20000 && q.res.erz % 20000 < K.baseProd.erz, 'jede Fahrt bringt dieselbe Fracht: ' + q.res.erz);
+  E.orderCancel(s, r.order.id); E.advance(s, s.t + HOUR);
+  // Bergung wartet auf das nächste Trümmerfeld
+  s.debris[K.homeSys + ':2'] = { erz: 30000, sil: 10000 };
+  r = E.orderCreate(s, p, { to: [K.homeSys, 2], m: 'bergung', ships: { berger: 5 }, pause: 0 }); assert(r.ok, r.err);
+  E.advance(s, s.t + 20 * MIN);
+  assert(!s.debris[K.homeSys + ':2'], 'Trümmerfeld abgeräumt'); assert(s.orders.indexOf(r.order) >= 0 && r.order.next > s.t, 'wartet');
+  s.debris[K.homeSys + ':2'] = { erz: 5000, sil: 0 }; const runs = r.order.runs;
+  E.advance(s, s.t + 30 * MIN); assert(r.order.runs > runs, 'fliegt wieder, sobald etwas da ist');
+  E.orderCancel(s, r.order.id); E.advance(s, s.t + HOUR);
+  // Grenze und Verlust
+  assert.strictEqual(E.orderSlots(s), 1 + 4);
+  const hard = Object.keys(s.npc).find(x => s.npc[x].cap && s.npc[x].f === 'feste').split(':').map(Number);
+  p.ships = { wespe: 20 };
+  r = E.orderCreate(s, p, { to: hard, m: 'angriff', ships: { wespe: 20 }, pause: 0 }); assert(r.ok);
+  E.advance(s, r.fleet.t1 + 3 * HOUR);
+  assert.strictEqual(s.orders.length, 0, 'ohne Schiffe endet der Auftrag'); assert(s.msgs.some(m => /Dauerauftrag beendet/.test(m.title)));
+});
+
+test('Flottenvorlagen, Module und Veteranen', () => {
+  const s = E.newGame(T0, 96), p = rich(s, 1e9); strong(s);
+  // Vorlagen
+  assert(!E.tplSave(s, 'Leer', {}).ok);
+  let r = E.tplSave(s, '  Jagdverband  ', { kreuzer: 50, wespe: 0, frachter: 10.7, unsinn: 5 }); assert(r.ok);
+  assert.strictEqual(r.tpl.name, 'Jagdverband'); assert.deepStrictEqual(r.tpl.ships, { kreuzer: 50, frachter: 10 });
+  assert.strictEqual(E.tplSave(s, '', { wespe: 5 }).tpl.name, 'Vorlage 2'); assert(E.tplRename(s, r.tpl.id, 'Hammer').ok);
+  for (let i = 2; i < D.ORDER.tpl; i++) assert(E.tplSave(s, '', { wespe: i }).ok);
+  assert(!E.tplSave(s, '', { wespe: 1 }).ok, 'Obergrenze'); E.tplDelete(s, r.tpl.id); assert.strictEqual(s.tpl.length, D.ORDER.tpl - 1);
+  // Module: ohne Flaggschiff nicht einbaubar
+  const m1 = E.modGive(s, 5); assert(m1.tier >= 1 && m1.tier <= 2 && D.MOD.slots.indexOf(m1.slot) >= 0);
+  assert(!E.modEquip(s, m1.id).ok);
+  p.bld.werft = 5; assert(E.flagBuild(s, p).ok); E.advance(s, s.flag.until + 1000);
+  s.mods = [{ id: 901, slot: 'waffe', tier: 2, name: 'Lanzenbatterie' }, { id: 902, slot: 'schild', tier: 3, name: 'Prallfeld' }, { id: 903, slot: 'antrieb', tier: 4, name: 'Faltkern' }, { id: 904, slot: 'waffe', tier: 4, name: 'Plasmawerfer' }];
+  assert.strictEqual(E.modLabel(s.mods[0]), 'Lanzenbatterie, Güte II'); assert.strictEqual(E.modEffect(s.mods[0]), '+40 % Angriff des Flaggschiffs');
+  const v0 = E.fleetStats(s, { flagg: 1, kreuzer: 5 }).speed, w0 = E.fleetStats(s, { kreuzer: 5 }).speed;
+  for (const id of [901, 902, 903]) assert(E.modEquip(s, id).ok);
+  assert.strictEqual(s.mods.length, 1); const side = E.ownSide(s, { flagg: 1 });
+  assert(Math.abs(side.fm.a - 1.4) < 1e-9 && Math.abs(side.fm.d - 1.6) < 1e-9);
+  assert(Math.abs(E.fleetStats(s, { flagg: 1, kreuzer: 5 }).speed / v0 - 1.24) < 1e-9, 'Antrieb zieht die Flotte mit'); assert.strictEqual(E.fleetStats(s, { kreuzer: 5 }).speed, w0);
+  assert(E.modEquip(s, 904).ok); assert.strictEqual(s.flag.mod.waffe.id, 904); assert(s.mods.some(m => m.id === 901), 'das alte Modul wandert ins Lager');
+  const rel = s.relikte; assert.strictEqual(E.modScrap(s, 901).relikte, D.MOD.scrap[2]); assert.strictEqual(s.relikte, rel + D.MOD.scrap[2]);
+  assert(E.modRemove(s, 'schild').ok); assert(!s.flag.mod.schild); assert(!E.modRemove(s, 'schild').ok);
+  // im Kampf: ein Flaggschiff mit Waffe der Güte IV schlägt härter zu
+  const foe = { ships: { kreuzer: 12 }, def: {}, tech: {} };
+  E.rand = seeded(3); const a = E.battle({ ships: { flagg: 1 }, tech: {}, flag: 1 }, foe);
+  E.rand = seeded(3); const b = E.battle({ ships: { flagg: 1 }, tech: {}, flag: 1, fm: { a: 1.8, d: 1.8 } }, foe);
+  assert(b.def.ships.after.kreuzer < a.def.ships.after.kreuzer && b.rounds >= a.rounds, 'mit Modulen fällt mehr und es hält länger: ' + b.def.ships.after.kreuzer + ' statt ' + a.def.ships.after.kreuzer);
+  // Bossflotte lässt ein Modul zurück
+  E.rand = seeded(12345); s.stats.won = 3; s.mods = []; E.advance(s, s.t + 2 * HOUR); assert(s.boss, 'Bossflotte da');
+  p.ships = { kreuzer: 9000, frachter: 300 }; const bv = s.boss.v0;
+  fly(s, E.sendFleet(s, p, { to: [s.boss.sys, K.bossPos], m: 'angriff', ships: { kreuzer: 9000, frachter: 300 } }));
+  const bm = s.msgs.find(m => m.data && m.data.boss && m.data.kind === 'battle');
+  assert(bm && bm.data.mod && s.mods.length === 1 && s.mods[0].id === bm.data.mod.id, 'Modul aus den Trümmern'); assert(/Modul fürs Flaggschiff/.test(bm.body));
+  // Veteranen: Erfahrung aus zerstörtem Wert, Ränge wirken im Kampf
+  assert.strictEqual(E.vetRank(s, 'wespe'), 0); assert(s.vet.kreuzer > bv * 0.95 && s.vet.kreuzer <= bv + 1e-6, 'die Kreuzer haben gelernt: ' + s.vet.kreuzer + ' von ' + bv); assert(!s.vet.frachter);
+  assert.strictEqual(E.vetInfo(s, 'sonde'), null); assert.strictEqual(E.vetInfo(s, 'flagg'), null);
+  const c = E.sum3(D.SHIP.wespe.cost); s.vet.wespe = D.VET.steps[2] * c;
+  let vi = E.vetInfo(s, 'wespe'); assert.strictEqual(vi.rank, 3); assert.strictEqual(vi.name, 'Veteranen'); assert.strictEqual(vi.atk, 9); assert.strictEqual(vi.hull, 6);
+  s.vet.wespe = D.VET.steps[4] * c * 10; vi = E.vetInfo(s, 'wespe'); assert.strictEqual(vi.rank, D.VET.max); assert.strictEqual(vi.hi, null);
+  assert.strictEqual(E.ownSide(s, {}).vet.wespe, 5);
+  E.rand = seeded(8); const n0 = E.battle({ ships: { wespe: 500 }, tech: {} }, { ships: { wespe: 500 }, def: {}, tech: {} });
+  E.rand = seeded(8); const n5 = E.battle({ ships: { wespe: 500 }, tech: {}, vet: { wespe: 5 } }, { ships: { wespe: 500 }, def: {}, tech: {} });
+  assert(n5.att.after.wespe > (n0.att.after.wespe || 0), 'Legenden verlieren weniger: ' + n5.att.after.wespe + ' statt ' + n0.att.after.wespe);
+  // Erfahrung fließt nur an Kampfschiffe und anteilig neben der Abwehr
+  const s2 = E.newGame(T0, 97); E.advance(s2, s2.t + 1000);
+  E.hooks.afterBattle(s2, { r: { winner: 'def', att: { before: { kreuzer: 10 }, after: { kreuzer: 0 } }, def: { ships: { before: { wespe: 10, kurier: 5 }, after: { wespe: 10, kurier: 5 } }, def: { before: { flak: 90 }, after: { flak: 90 } } } }, side: 'def', data: {} });
+  const all = 10 * E.sum3(D.SHIP.kreuzer.cost), share = 10 * D.SHIP.wespe.a / (10 * D.SHIP.wespe.a + 5 * D.SHIP.kurier.a + 90 * D.DEF.flak.a);
+  assert(Math.abs(s2.vet.wespe - all * share) < 1e-6); assert(!s2.vet.kurier);
+});
+
+test('Ereignisse mit Entscheidung: Vorschau, Wahl, Folgen, Verfall', () => {
+  const s = E.newGame(T0, 98), p = rich(s, 1e7);
+  Object.assign(p.bld, { erzmine: 12, silmine: 10, he3: 8, solar: 20, werft: 2, labor: 2 });
+  E.advance(s, s.t + 3 * HOUR); assert(!s.story && !s.timers.story, 'am Anfang noch keine');
+  s.mission = 6; E.advance(s, s.t + 1000); assert(s.timers.story > s.t);
+  E.advance(s, s.timers.story + 1000);
+  assert(s.story, 'Ereignis wartet'); assert(s.msgs.some(m => m.data && m.data.kind === 'story'));
+  // jedes Ereignis: Vorschau stimmt mit der Wirkung überein
+  for (const def of D.STORIES) for (const key of ['a', 'b']) {
+    const g = E.deserialize(E.serialize(s)); g.story = { id: def.id, pid: g.planets[0].id, t: g.t, until: g.t + HOUR };
+    const q = g.planets[0], info = E.storyInfo(g), before = Object.assign({}, q.res), rel = g.relikte, nb = g.boosts.length;
+    assert(info && info.text.indexOf('{p}') < 0 && info[key].label === def[key].l, def.id);
+    assert(info[key].can, def.id + ' ' + key + ' bezahlbar');
+    const r = E.storyChoose(g, key); assert(r.ok, def.id + ': ' + r.err);
+    assert(!g.story && g.timers.story > g.t, 'nächstes ist angesetzt'); assert.strictEqual(g.stats.stories, 1);
+    assert(g.msgs[0].title === def.t + ': ' + def[key].l && g.msgs[0].body.length > 10, def.id);
+    for (const e of def[key].fx) {
+      if (e[0] === 'pay' && !def[key].fx.some(x => x[0] === 'chance')) assert(q.res[e[1]] < before[e[1]], def.id + ' zahlt');
+      if (e[0] === 'gain' && !def[key].fx.some(x => x[0] === 'pay' && x[1] === e[1])) assert(q.res[e[1]] > before[e[1]], def.id + ' bringt');
+      if (e[0] === 'relikte') assert.strictEqual(g.relikte, rel + e[1]);
+      if (e[0] === 'boost') assert(g.boosts.length > nb, def.id + ' wirkt eine Weile');
+      if (e[0] === 'rep') assert.strictEqual(g.dip[e[1]].rep, e[2]);
+      if (e[0] === 'ships') assert(q.ships[e[1]] >= 1);
+    }
+  }
+  // Zahlung, Schub und Text am Beispiel Streik
+  s.story = { id: 'streik', pid: p.id, t: s.t, until: s.t + HOUR };
+  const info = E.storyInfo(s), e0 = p.res.erz, g0 = E.rates(s, p, s.t).gross.erz;
+  assert(/^−[\d.]+ Erz$/.test(info.a.lines[0]) && info.a.lines[1] === '+10 % Förderung für 2 h', info.a.lines.join(' | '));
+  assert.strictEqual(info.b.lines[0], '−20 % Förderung für 1 h');
+  assert(E.storyChoose(s, 'a').ok); assert(p.res.erz < e0); assert(Math.abs(E.rates(s, p, s.t).gross.erz / g0 - 1.1) < 1e-9);
+  E.advance(s, s.t + 121 * MIN); assert(Math.abs(E.rates(s, p, s.t).gross.erz / g0 - 1) < 1e-9, 'Schub läuft aus');
+  // Forschung und Werft reagieren auf Schübe
+  const t0 = E.researchInfo(s, p, 'energie').time; s.story = { id: 'forscher', pid: p.id, t: s.t, until: s.t + HOUR }; E.storyChoose(s, 'a');
+  assert(Math.abs(t0 / E.researchInfo(s, p, 'energie').time - 1.2) < 1e-6);
+  // zu wenig im Lager: Wahl gesperrt
+  s.story = { id: 'streik', pid: p.id, t: s.t, until: s.t + HOUR }; p.res.erz = 0;
+  assert(!E.storyInfo(s).a.can); assert(!E.storyChoose(s, 'a').ok); assert(E.storyChoose(s, 'b').ok);
+  // unbeachtet verfällt es, und lange Abwesenheit häuft nichts an
+  E.advance(s, s.timers.story + 1000); assert(s.story); const until = s.story.until;
+  E.advance(s, until + 1000); assert(!s.story && s.timers.story > s.t);
+  const n = s.msgs.filter(m => m.data && m.data.kind === 'story').length;
+  E.advance(s, s.t + 96 * HOUR); assert(s.msgs.filter(m => m.data && m.data.kind === 'story').length <= n + 1);
+});
+
+test('Erfolge: Fortschritt, Meldung, Belohnung nur einmal', () => {
+  const s = E.newGame(T0, 99); E.advance(s, s.t + 1000);
+  let a = E.achState(s); assert.strictEqual(a.length, D.ACH.length); assert(a.every(x => !x.done && !x.claimed));
+  const ids = {}; for (const x of D.ACH) { assert(!ids[x.id], 'doppelte Kennung ' + x.id); ids[x.id] = 1; assert(x.r >= 1 && x.k[2] >= 1 && x.t && x.d); }
+  assert(!E.achClaim(s, 's1').ok, 'noch nicht erreicht');
+  s.stats.won = 1; s.stats.bossKills = 10; s.won = true; s.flag = { name: 'X', lvl: 5, st: 'ok', until: 0, mod: { waffe: { id: 1, slot: 'waffe', tier: 1, name: 'x' } } }; s.planets[0].ships.flagg = 1;
+  s.officers = { foerder: 3, forsch: 3, werft: 3, navig: 3, wache: 3 }; s.dip.oom.rep = 60;
+  E.achCheck(s);
+  a = E.achState(s); const by = id => a.find(x => x.a.id === id);
+  for (const id of ['p1', 's1', 'g1', 'g2', 'c4', 'h1', 'o1', 'd2']) assert(by(id).done, id + ' erreicht');     // p1: der Ausbau des Flaggschiffs bringt Punkte
+  assert(!by('h2').done && by('h2').cur === 5 && !by('h3').done && by('h3').cur === 1);
+  assert.strictEqual(E.achOpen(s), 8); assert((s._log || []).some(l => l.type === 'erfolg'));
+  const rel = s.relikte; assert.strictEqual(E.achClaim(s, 'g2').relikte, 6); assert.strictEqual(s.relikte, rel + 6); assert(!E.achClaim(s, 'g2').ok, 'nur einmal');
+  assert.strictEqual(E.achOpen(s), 7);
+  s.dip.oom.rep = 0; E.achCheck(s); assert(E.achState(s).find(x => x.a.id === 'd2').done, 'einmal erreicht bleibt erreicht');
+});
+
+test('Version 1.4: Speichern, alte Spielstände, Uhr zurückstellen', () => {
+  const s = E.newGame(T0, 100), p = rich(s, 1e9); strong(s);
+  s.stats.won = 5; s.mission = 6; s.won = true; p.bld.werft = 8; s.tech.energie = 8;
+  E.megaBuild(s, p, 'dyson'); E.tplSave(s, 'A', { wespe: 3 }); E.modGive(s, 20); E.dipAdd(s, 'oom', 30);
+  p.ships = { kreuzer: 100 }; assert(E.orderCreate(s, p, { to: nestNear(s).split(':').map(Number), m: 'angriff', ships: { kreuzer: 100 }, pause: 30 }).ok);
+  E.advance(s, s.t + 5 * HOUR);
+  const back = E.deserialize(E.serialize(s));
+  for (const k of ['dip', 'mega', 'orders', 'tpl', 'mods', 'vet', 'ach', 'achSeen', 'story', 'inv']) assert.deepStrictEqual(back[k], JSON.parse(JSON.stringify(s[k])), k);
+  E.advance(back, back.t + HOUR);
+  // Spielstand aus Version 1.3: alle neuen Felder fehlen
+  const old = JSON.parse(E.serialize(s));
+  for (const k of ['dip', 'mega', 'orders', 'tpl', 'mods', 'vet', 'ach', 'achSeen', 'story', 'inv', 'dipT', 'lastStory']) delete old[k];
+  for (const k of ['dipRaid', 'story', 'inv']) delete old.timers[k];
+  old.won = false; old.hostility = { varkane: 3 }; for (const f of old.fleets) delete f.order;
+  const o = E.deserialize(JSON.stringify(old));
+  assert.strictEqual(o.dip.varkane.rep, -24, 'alter Groll wird zu Ansehen'); assert.strictEqual(o.dip.oom.rep, 0); assert.deepStrictEqual(o.orders, []);
+  E.advance(o, o.t + 3 * HOUR); assert(E.achState(o).length);
+  // Uhr zurück: alle neuen Zeitpunkte rücken mit
+  const g = E.deserialize(E.serialize(s)); g.story = { id: 'fest', pid: g.planets[0].id, t: g.t, until: g.t + HOUR }; g.dip.oom.truce = g.t + HOUR; g.mega.dyson.end = g.t + HOUR;
+  const snap = { story: g.story.until, truce: g.dip.oom.truce, mega: g.mega.dyson.end, inv: g.timers.inv, order: g.orders[0] ? g.orders[0].next : 0, node: g.inv && g.inv.nodes[0] ? g.inv.nodes[0].raidAt : 0 };
+  E.advance(g, g.t - HOUR);
+  assert.strictEqual(g.story.until, snap.story - HOUR); assert.strictEqual(g.dip.oom.truce, snap.truce - HOUR); assert.strictEqual(g.mega.dyson.end, snap.mega - HOUR);
+  if (snap.inv) assert.strictEqual(g.timers.inv, snap.inv - HOUR);
+  if (snap.order) assert.strictEqual(g.orders[0].next, snap.order - HOUR);
+  if (snap.node) assert.strictEqual(g.inv.nodes[0].raidAt, snap.node - HOUR);
 });
 
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));
