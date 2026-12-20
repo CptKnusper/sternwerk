@@ -284,4 +284,33 @@ test('Alle Voraussetzungen verweisen auf existierende Gebäude und Technologien'
   for (const t of [D.NPC_SHIPS, D.NPC_DEF]) for (const row of t) { let w = 0; for (const id in row[1]) { assert(D.SHIP[id] || D.DEF[id]); w += row[1][id]; } assert(Math.abs(w - 1) < 1e-9); }
 });
 
+test('Kampfrunden werden aufgezeichnet, Flottenzeiten stimmen', () => {
+  const r = E.battle({ ships: { kreuzer: 20, wespe: 100 }, tech: {} }, { ships: { kreuzer: 18 }, def: { railgun: 30, flak: 50 }, tech: {} });
+  assert.strictEqual(r.steps.length, r.rounds);
+  assert.deepStrictEqual(r.steps[r.steps.length - 1].a, r.att.after);
+  assert.deepStrictEqual(r.steps[r.steps.length - 1].s, r.def.ships.after);
+  assert.deepStrictEqual(r.steps[r.steps.length - 1].d, r.def.def.after);
+  for (let i = 1; i < r.steps.length; i++) for (const id in r.steps[i].a) assert(r.steps[i].a[id] <= r.steps[i - 1].a[id]);
+  const s = E.newGame(T0, 21), p = rich(s, 1e6);
+  s.tech.antrieb = 3; s.tech.computer = 3; s.tech.astro = 1; p.ships = { wespe: 10, kurier: 5 };
+  const f = E.sendFleet(s, p, { to: [20, 9], m: 'expedition', ships: { wespe: 10, kurier: 5 } }).fleet;
+  let eta = E.fleetEta(f);
+  assert.strictEqual(eta.arrive, f.t1); assert.strictEqual(eta.home, f.t1 + K.expeditionHold + f.dur);
+  assert.strictEqual(E.fleetFrac(f, f.t0), 0); assert(Math.abs(E.fleetFrac(f, f.t0 + f.dur / 2) - 0.5) < 1e-6);
+  E.advance(s, f.t1 + 1000);
+  assert.strictEqual(f.st, 'halt'); assert.strictEqual(E.fleetFrac(f, s.t), 1); assert.strictEqual(E.fleetEta(f).leave, f.t2);
+  E.advance(s, f.t2 + 1000);
+  if (s.fleets.length) { const g = s.fleets[0]; assert(g.rd > 0); assert(E.fleetFrac(g, s.t) > 0.9); assert.strictEqual(E.fleetEta(g).home, g.t3); assert.strictEqual(E.fleetFrac(g, g.t3), 0); }
+  // Rückruf auf halber Strecke: Rückweg dauert so lange wie der bisherige Hinweg
+  p.ships = { wespe: 5 }; const t1 = s.t;
+  const g2 = E.sendFleet(s, p, { to: [30, 9], m: 'expedition', ships: { wespe: 5 } });
+  if (g2.ok) { E.advance(s, t1 + g2.fleet.dur / 2); E.recall(s, g2.fleet.id); assert(Math.abs(E.fleetFrac(g2.fleet, s.t) - 0.5) < 0.01); }
+  // Überfälle haben einen Startpunkt und stehen in der Meldung
+  s.settings.raids = 'normal'; s.timers.protect = false; s.timers.raid = s.t + 1000;
+  E.advance(s, s.t + 2000);
+  const raid = s.fleets.find(x => x.own === 'n');
+  assert(raid && raid.from && raid.from[0] !== p.sys, 'Überfall mit Herkunft');
+  assert(s._log.some(l => l.id && l.type === 'alarm'), 'Meldung verweist auf die Nachricht');
+});
+
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

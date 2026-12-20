@@ -80,6 +80,8 @@
     zahnrad: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     hilfe: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17l.01 0"/>',
     ziel: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>',
-    heim: '<path d="M3 11l9-7 9 7M6 9.5V20h12V9.5"/>'
+    heim: '<path d="M3 11l9-7 9 7M6 9.5V20h12V9.5"/>',
+    play: '<path d="M7 4.5l12 7.5-12 7.5z"/>',
+    skip: '<path d="M5 5l9 7-9 7zM18 5v14"/>'
   };
 })(typeof self !== 'undefined' ? self : this);

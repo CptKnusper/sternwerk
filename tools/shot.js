@@ -23,7 +23,7 @@ fs.mkdirSync(outDir, { recursive: true });
   await page.waitForTimeout(600);
   let n = 0;
   const shot = async name => { await page.waitForTimeout(250); await page.screenshot({ path: path.join(outDir, prefix + String(++n).padStart(2, '0') + '-' + name + '.png') }); };
-  const tap = async sel => { const el = page.locator(sel).first(); if (!(await el.count())) { errors.push('nicht gefunden: ' + sel); return false; } await el.click({ timeout: 3000 }).catch(e => errors.push('Klick fehlgeschlagen: ' + sel + ' ' + e.message.split('\n')[0])); await page.waitForTimeout(150); return true; };
+  const tap = async sel => { await page.evaluate(() => document.querySelectorAll('.toast').forEach(e => e.remove())); const el = page.locator(sel).first(); if (!(await el.count())) { errors.push('nicht gefunden: ' + sel); return false; } await el.click({ timeout: 3000 }).catch(e => errors.push('Klick fehlgeschlagen: ' + sel + ' ' + e.message.split('\n')[0])); await page.waitForTimeout(150); return true; };
   const tab = v => tap('#tabs [data-v="' + v + '"]');
   const closeSheet = async () => { if (await page.locator('.sheet [data-a="close"]').count()) await tap('.sheet [data-a="close"]'); };
 
@@ -42,7 +42,7 @@ fs.mkdirSync(outDir, { recursive: true });
     await tab('basis');
     await page.waitForTimeout(9000);
     await shot('basis-nach-9s');
-    await tab('galaxie');
+    await tab('galaxie'); await tap('[data-a="gview"][data-v="system"]');
     await shot('galaxie-neu');
     await tab('mehr');
     await tap('[data-a="more"][data-v="auftraege"]');
@@ -65,7 +65,7 @@ fs.mkdirSync(outDir, { recursive: true });
     await tap('[data-a="produce"][data-id="wespe"]');
     await tap('[data-a="sub"][data-v="abwehr"]'); await shot('abwehr');
     await tab('flotte'); await shot('flotte');
-    await tab('galaxie'); await shot('galaxie');
+    await tab('galaxie'); await tap('[data-a="gview"][data-v="system"]'); await shot('galaxie');
     // erstes Piratennest im System oder Nachbarsystem antippen
     for (let i = 0; i < 6; i++) { if (await page.locator('.pd.o-pirat').count()) break; await tap('[data-a="gsys"][data-d="1"]'); }
     await page.locator('button.row.tap:has(.pd.o-pirat)').first().click().catch(() => errors.push('kein Piratennest gefunden'));

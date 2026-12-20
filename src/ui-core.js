@@ -5,7 +5,7 @@
   const E = window.SW, D = E.D, K = D.K;
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
-  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle' };
+  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle' };
   const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup';
 
   /* ---------- Helfer ---------- */
@@ -112,19 +112,24 @@
   };
 
   /* ---------- Meldungen ---------- */
-  U.toast = function (text, bad) {
+  U.toast = function (text, bad, msgId) {
     const box = $('#toasts');
     while (box.children.length >= 2) box.removeChild(box.firstChild);
-    const el = document.createElement('div');
-    el.className = 'toast' + (bad ? ' bad' : ''); el.textContent = text; el.setAttribute('role', 'status');
+    const el = document.createElement(msgId ? 'button' : 'div');
+    el.className = 'toast' + (bad ? ' bad' : '') + (msgId ? ' tap' : ''); el.textContent = text; el.setAttribute('role', 'status');
+    if (msgId) { el.dataset.a = 'msg'; el.dataset.id = msgId; el.insertAdjacentHTML('beforeend', '<span>Ansehen</span>'); }
     box.appendChild(el);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 3900);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, msgId ? 4900 : 3900);
   };
   function flushLog(quiet) {
     const log = U.S._log || [];
     U.S._log = [];
     if (quiet) return log;
-    for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm');
+    for (const l of log) {
+      if (l.co && l.type === 'kampf' && U.mapFlash) U.mapFlash(l.co[0], /Niederlage|Geplündert/.test(l.text));
+      if (l.bld && U.werkDone) U.werkDone(l.pid, l.bld);
+    }
+    for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', l.type === 'kampf' && !U.ui.sheet ? l.id : 0);
     return log;
   }
 
@@ -171,8 +176,14 @@
     const top = U._view === U.ui.view + '/' + U.ui.sub + '/' + U.ui.more ? main.scrollTop : 0;
     U._main = html; U._view = U.ui.view + '/' + U.ui.sub + '/' + U.ui.more;
     main.innerHTML = html; main.scrollTop = top;
+    U.drawCanvases();
+    const werk = $('#werk'); if (werk) werk.scrollLeft = U.ui.werkX;
+  };
+  U.drawCanvases = function () {
     const cv = $('#heroCv'); if (cv) U.drawHero(cv, U.cur());
     const arm = $('#armCv'); if (arm) U.drawArm(arm);
+    if (U.drawMap) U.drawMap();
+    if (U.drawWerk) U.drawWerk();
   };
   U.renderSheet = function (force) {
     const root = $('#sheet-root'), sh = U.ui.sheet;
@@ -184,8 +195,9 @@
       '<div class="sheet-body">' + o.body + '</div>' + (o.foot ? '<div class="sheet-foot">' + o.foot + '</div>' : '') + '</div></div>';
     if (html === U._sheet && !force) return;
     if (!force && U._sheet && typing(root)) return;
-    const body = $('.sheet-body', root), top = body && U._sheetType === sh.type ? body.scrollTop : 0;
+    const body = $('.sheet-body', root), same = !!body && U._sheetType === sh.type, top = same ? body.scrollTop : 0;
     U._sheet = html; U._sheetType = sh.type; root.innerHTML = html;
+    if (same) $('.sheet', root).style.animation = 'none';      // hochfahren soll das Blatt nur beim Öffnen, nicht bei jedem Neuzeichnen
     const nb = $('.sheet-body', root); if (nb) nb.scrollTop = top;
     if (U.afterSheet) U.afterSheet(sh);
   };
@@ -197,6 +209,10 @@
       el.style.width = (b > a ? Math.max(0, Math.min(100, (now - a) / (b - a) * 100)) : 100).toFixed(1) + '%';
     });
     document.querySelectorAll('[data-eta]').forEach(el => setText(el, U.etaText(p, el.dataset.eta.split(',').map(Number))));
+    document.querySelectorAll('[data-trk]').forEach(el => {
+      const f = U.S.fleets.find(x => x.id === +el.dataset.trk);
+      if (f) el.style.setProperty('--k', (E.fleetFrac(f, now) * 100).toFixed(2) + '%');
+    });
     const full = document.querySelectorAll('[data-full]');
     if (full.length) {
       const r = E.rates(U.S, p, now);
@@ -291,7 +307,8 @@
     E.advance(U.S, Date.now());
     flushLog();
     U.renderAll();
-    if (++ticks % 5 === 0) U.save();
+    if (U.mapTick) U.mapTick();
+    if (++ticks % 5 === 0) { U.save(); if (U.drawWerk) U.drawWerk(); }      // Füllstände in der Werksansicht nachziehen
   };
   /* Nach längerer Abwesenheit: alles nachrechnen und zusammenfassen statt mit Meldungen zu überschütten */
   U.catchUp = function () {
@@ -319,7 +336,9 @@
       else if (U.S) { if (hiddenAt && Date.now() - hiddenAt > 3 * 60e3 && !U.ui.sheet) U.catchUp(); else E.advance(U.S, Date.now()); U.renderAll(true); }
     });
     window.addEventListener('pagehide', U.save);
-    window.addEventListener('resize', () => { const cv = $('#heroCv'), arm = $('#armCv'); if (cv) U.drawHero(cv, U.cur()); if (arm) U.drawArm(arm); });
+    window.addEventListener('resize', U.drawCanvases);
+    document.addEventListener('scroll', e => { if (e.target && e.target.id === 'werk') U.ui.werkX = e.target.scrollLeft; }, true);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(U.drawCanvases);      // Beschriftung der Karte braucht die Schrift
     try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: E.serialize(U.S) })); } catch (e) { /* nur in der Claude-Vorschau vorhanden */ }
   }
   U.start = function () {

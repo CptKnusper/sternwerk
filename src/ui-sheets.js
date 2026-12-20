@@ -71,7 +71,13 @@
         const eff = e.prod != null ? num(e.prod) + ' je Std.' : e.en != null ? num(e.en) + ' Energie' : e.cap != null ? num(e.cap) : e.fields != null ? '+' + e.fields + ' Felder' : e.speed != null ? '×' + e.speed.toFixed(2).replace('.', ',') + ' Tempo' : '';
         rows += '<tr' + (l === lvl ? ' class="me"' : '') + '><td>Stufe ' + l + '</td><td>' + eff + '</td><td>' + U.short(c[0] + c[1] + c[2]) + '</td></tr>';
       }
-      return { title: def.name, body: '<p>' + def.desc + '</p>' + reqLine(p, def.req) + '<h3>Stufen</h3><table class="tbl"><thead><tr><th></th><th>Leistung</th><th>Kosten gesamt</th></tr></thead><tbody>' + rows + '</tbody></table>' };
+      const i = E.buildInfo(S, p, id), queued = i.lvl - 1 - lvl;
+      const foot = i.locked ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
+        (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
+        '<button class="btn wide" data-a="build" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + (lvl || queued ? 'Ausbauen auf Stufe ' + i.lvl : 'Bauen') + '</button>';
+      return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht gebaut') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Bauschleife' : '') + '. ' +
+        (i.locked ? '' : 'Stufe ' + i.lvl + ': ' + U.effectText(p, id, i.lvl) + '.') + '</p>' + reqLine(p, def.req) +
+        '<h3>Stufen</h3><table class="tbl"><thead><tr><th></th><th>Leistung</th><th>Kosten gesamt</th></tr></thead><tbody>' + rows + '</tbody></table>', foot: foot };
     }
     if (sh.k === 'tech') {
       const def = D.TECH[id], lvl = S.tech[id] || 0, i = E.researchInfo(S, p, id);
@@ -245,7 +251,7 @@
     const d = m.data || {}, p = U.cur();
     let body = (m.body ? '<p>' + esc(m.body) + '</p>' : '') + '<p class="num">' + U.clock(m.t) + '</p>', foot = '';
     if (d.kind === 'battle') {
-      body += battleBlock(d);
+      body = U.kampfHtml(m) + body + battleBlock(d);
       if (!d.exp && !d.defend && S.npc[d.co[0] + ':' + d.co[1]]) foot += '<button class="btn wide" data-a="sendTo" data-s="' + d.co[0] + '" data-p="' + d.co[1] + '" data-m="angriff">Erneut angreifen</button>';
       if (!d.exp && S.debris[d.co[0] + ':' + d.co[1]]) foot += '<button class="btn ghost wide" data-a="sendTo" data-s="' + d.co[0] + '" data-p="' + d.co[1] + '" data-m="bergung"' + (p.ships.berger >= 1 ? '' : ' disabled') + '>Trümmer bergen' + (p.ships.berger >= 1 ? '' : ' (kein Bergungsschiff)') + '</button>';
     } else if (d.kind === 'spy') {
@@ -301,7 +307,7 @@
   A.claim = () => { const r = E.claimMission(U.S, U.cur()); if (say(r)) U.toast('Belohnung im Lager von ' + U.cur().name); };
   A.claimDaily = d => { if (say(E.claimDaily(U.S, U.cur(), +d.i))) U.toast('Belohnung im Lager von ' + U.cur().name); };
   A.info = d => { U.ui.sheet = { type: 'info', k: d.k, id: d.id }; };
-  A.missionGo = () => { const m = E.missionState(U.S); if (!m) return; const g = U.MGO[m.m.c[0]]; U.ui.view = g[0]; if (g[1]) U.ui.sub = g[1]; U.ui.more = null; };
+  A.missionGo = () => { const m = E.missionState(U.S); if (!m) return; const g = U.MGO[m.m.c[0]]; U.ui.view = g[0]; if (g[1]) U.ui.sub = g[1]; U.ui.more = null; if (g[0] === 'galaxie') U.ui.gview = 'system'; };
 
   A.gsys = d => { U.ui.gsys = d.v ? +d.v : Math.max(1, Math.min(K.systems, U.ui.gsys + Number(d.d))); };
   A.target = d => { U.ui.sheet = { type: 'target', sys: +d.s, pos: +d.p }; };
@@ -339,7 +345,12 @@
   };
   A.recall = d => { if (say(E.recall(U.S, +d.id))) U.toast('Flotte kehrt um'); };
 
-  A.msg = d => { const m = U.S.msgs.find(x => x.id === +d.id); if (m) { m.read = true; U.ui.sheet = { type: 'msg', id: m.id }; } };
+  A.msg = d => { const m = U.S.msgs.find(x => x.id === +d.id); if (m) { U.kampfOpen(m, !m.read); m.read = true; U.ui.sheet = { type: 'msg', id: m.id }; } };
+  A.kampfPlay = () => { U.kampfStart(); };
+  A.kampfSkip = () => { U.kampfSkip(); };
+  A.gview = d => { U.ui.gview = d.v; };
+  A.mapTap = (d, el, e) => { U.mapTap(el, e); };
+  A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };
   A.readAll = () => { for (const m of U.S.msgs) m.read = true; };
   A.delMsg = d => { U.S.msgs = U.S.msgs.filter(m => m.id !== +d.id); U.ui.sheet = null; };
@@ -383,7 +394,7 @@
       if (a === 'closeBack' && e.target !== el) return;
       if (!A[a]) return;
       E.advance(U.S, Date.now());
-      A[a](el.dataset, el);
+      A[a](el.dataset, el, e);
       U.renderAll(true);
     });
     document.addEventListener('input', e => {

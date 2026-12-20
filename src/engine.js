@@ -182,10 +182,16 @@
     if (data) m.data = data;
     s.msgs.unshift(m);
     if (s.msgs.length > K.msgMax) s.msgs.length = K.msgMax;
-    log(s, type, title);
+    log(s, type, title, m);
     return m;
   }
-  function log(s, type, text) { (s._log || (s._log = [])).push({ type: type, text: text, t: s.t }); s._dirty = true; }
+  /* Flüchtiges Protokoll für die Oberfläche (Meldungen am Bildschirmrand, Blitze auf der Karte); wird nicht gespeichert */
+  function log(s, type, text, m, extra) {
+    const e = { type: type, text: text, t: s.t };
+    if (extra) Object.assign(e, extra);
+    if (m) { e.id = m.id; if (m.data && m.data.co) e.co = m.data.co; }
+    (s._log || (s._log = [])).push(e); s._dirty = true;
+  }
   function stat(s, key, n) { s.stats[key] = (s.stats[key] || 0) + (n == null ? 1 : n); }
   E.unread = s => s.msgs.reduce((a, m) => a + (m.read ? 0 : 1), 0);
 
@@ -322,7 +328,7 @@
       if (p.bq.length) cand(p.bq[0].end, T => {
         const q = p.bq.shift();
         p.bld[q.id] = q.lvl; stat(s, 'buildLevels');
-        log(s, 'bau', D.BLD[q.id].name + ' Stufe ' + q.lvl + ' fertig' + (s.planets.length > 1 ? ' (' + p.name + ')' : ''));
+        log(s, 'bau', D.BLD[q.id].name + ' Stufe ' + q.lvl + ' fertig' + (s.planets.length > 1 ? ' (' + p.name + ')' : ''), null, { bld: q.id, pid: p.id });
         startBuild(p, T);
       });
       if (p.sq.length) cand(p.sq[0].next, T => {

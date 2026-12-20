@@ -4,6 +4,8 @@ Weltraum-Aufbauspiel fürs iPhone, als Homescreen-App (PWA). Einzelspieler, schn
 
 Rohstoffe fördern (Erz, Silikat, Helium-3), Gebäude ausbauen, forschen, Schiffe und Abwehr bauen, Piratennester und KI-Imperien angreifen, Kolonien gründen, Trümmerfelder bergen, Expeditionen in den Tiefraum schicken.
 
+Seit Version 1.1: Werksansicht (der Planet von der Oberfläche, alle Gebäude als Panorama), Galaxiekarte mit sichtbaren Flottenbewegungen, Zeitleisten für jede Flotte (Ankunft und Heimkehr) und Kampfberichte, die die Schlacht Runde für Runde abspielen.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.
@@ -20,9 +22,13 @@ Der Spielstand liegt nur auf dem Gerät (localStorage, Schlüssel `sternwerk:sav
 | `src/data.js` | Alle Spieldaten und Stellschrauben: Kosten, Werte, Tempo, Aufträge, Fraktionen. |
 | `src/engine.js` | Spielkern: Formeln, Bauschleifen, Zeitrechnung (auch Offline-Fortschritt), Speichern. |
 | `src/world.js` | Galaxie, KI-Gegner, Flotten, Kampf, Expeditionen, Händler, Aufträge. |
-| `src/ui-*.js`, `src/style.css`, `src/icons.js` | Oberfläche. |
+| `src/ui-core.js`, `src/ui-views.js`, `src/ui-sheets.js` | Oberfläche: Grundgerüst, Seiten, Blätter und Aktionen. |
+| `src/ui-werk.js` | Werksansicht: zeichnet Landschaft und Gebäude je nach Stufe, dazu alles, was sich bewegt. |
+| `src/ui-map.js` | Galaxiekarte: Sternenarm als Spirale, Flotten als bewegte Punkte. |
+| `src/ui-kampf.js` | Kampfanimation: berechnet aus einem Kampfbericht den Ablauf und spielt ihn ab. |
+| `src/style.css`, `src/icons.js` | Gestaltung und Symbole. |
 | `pwa/` | Vorlagen für Service Worker und Manifest, App-Icon als SVG. |
-| `tools/` | Bauen, Tests, Tempo-Simulation. |
+| `tools/` | Bauen, Tests, Tempo-Simulation, Klickprüfungen im iPhone-Format (`shot*.js`, `monkey.js`, brauchen Playwright). |
 
 ## Ändern und neu bauen
 

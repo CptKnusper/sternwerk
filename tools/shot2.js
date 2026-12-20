@@ -27,7 +27,8 @@ fs.mkdirSync(outDir, { recursive: true });
   await page.waitForTimeout(700);
   let n = 0;
   const shot = async name => { await page.waitForTimeout(450); await page.screenshot({ path: path.join(outDir, 'c' + String(++n).padStart(2, '0') + '-' + name + '.png') }); };
-  const tap = async sel => { const el = page.locator(sel).first(); if (!(await el.count())) { errors.push('nicht gefunden: ' + sel); return false; } await el.click({ timeout: 3000 }).catch(e => errors.push('Klick fehlgeschlagen: ' + sel + ' ' + e.message.split('\n')[0])); await page.waitForTimeout(150); return true; };
+  /* Meldungen mit „Ansehen“ liegen kurz über dem Kopf und sind antippbar; für die Prüfung räumen wir sie vorher weg */
+  const tap = async sel => { await page.evaluate(() => document.querySelectorAll('.toast').forEach(e => e.remove())); const el = page.locator(sel).first(); if (!(await el.count())) { errors.push('nicht gefunden: ' + sel); return false; } await el.click({ timeout: 3000 }).catch(e => errors.push('Klick fehlgeschlagen: ' + sel + ' ' + e.message.split('\n')[0])); await page.waitForTimeout(150); return true; };
   const tab = v => tap('#tabs [data-v="' + v + '"]');
   const check = (ok, text) => { notes.push((ok ? '  ok  ' : 'FAIL  ') + text); if (!ok) errors.push('Prüfung: ' + text); };
   const ev = fn => page.evaluate(fn);
@@ -59,7 +60,7 @@ fs.mkdirSync(outDir, { recursive: true });
   check(await ev(() => SWUI.S.relikte) === rel0 + 2, 'Händlerangebot gekauft (2 Relikte)');
 
   // Kolonie gründen
-  await tab('galaxie');
+  await tab('galaxie'); await tap('[data-a="gview"][data-v="system"]');
   const planets0 = await ev(() => SWUI.S.planets.length);
   await page.locator('button.row.tap:has(.pd.t-leer)').first().click();
   await page.waitForTimeout(200); await shot('freier-platz');
@@ -88,7 +89,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
   // Bergung am eigenen Planeten
   await ev(() => { const S = SWUI.S, p = S.planets[0]; S.debris[p.sys + ':' + p.pos] = { erz: 50000, sil: 30000 }; SWUI.ui.gsys = p.sys; });
-  await tab('galaxie');
+  await tab('galaxie'); await tap('[data-a="gview"][data-v="system"]');
   const home = await ev(() => { const p = SWUI.S.planets[0]; return { sys: p.sys, pos: p.pos }; });
   const runs0 = await ev(() => SWUI.S.stats.recycledRuns || 0);
   await tap('button.row.tap[data-s="' + home.sys + '"][data-p="' + home.pos + '"]');
@@ -100,7 +101,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
   // Transport zur Kolonie mit voller Ladung
   const col = await ev(() => { const c = SWUI.S.planets[1]; SWUI.ui.gsys = c.sys; return { sys: c.sys, pos: c.pos, erz: c.res.erz }; });
-  await tab('galaxie');
+  await tab('galaxie'); await tap('[data-a="gview"][data-v="system"]');
   await tap('button.row.tap[data-s="' + col.sys + '"][data-p="' + col.pos + '"]');
   await tap('[data-a="sendOpen"][data-m="transport"]');
   await tap('[data-a="cargoAll"]'); await shot('transport-senden');

@@ -34,20 +34,30 @@
     });
     return h;
   }
-  function fleetRow(f) {
-    const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t);
-    const name = f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
-    const when = f.st === 'hin' ? f.t1 : f.st === 'halt' ? f.t2 : f.t3;
-    const state = f.st === 'hin' ? 'Hinflug, Ankunft in ' : f.st === 'halt' ? 'Erkundet, Rückflug beginnt in ' : 'Rückflug, zu Hause in ';
-    const cargo = f.cargo.erz + f.cargo.sil + f.cargo.he3;
-    return '<div class="row"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(name) + ' ' + f.to[0] + ':' + f.to[1] + '</span></div>' +
-      '<div class="sub">' + state + '<span class="num" data-cd="' + when + '"></span></div><div class="sub">' + U.unitList(f.ships, D.SHIP) + (cargo >= 1 ? ', Fracht ' + num(cargo) : '') + '</div></div>' +
-      (f.st !== 'rueck' ? '<button class="btn ghost sm" data-a="recall" data-id="' + f.id + '">Zurückrufen</button>' : '') + '</div>';
+  /* Strecke einer Flotte: links der Start, rechts das Ziel, der Marker wandert mit (siehe patchLive) */
+  function track(f, a, b, cls) {
+    return '<div class="trk ' + cls + '" data-trk="' + f.id + '" style="--k:' + (E.fleetFrac(f, U.S.t) * 100).toFixed(2) + '%"><i></i><b></b></div>' +
+      '<div class="trk-l"><span>' + a + '</span><span>' + b + '</span></div>';
   }
+  const cd = t => '<span class="num" data-cd="' + t + '"></span>';
+  function fleetRow(f) {
+    const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), home = E.planet(S, f.pid), eta = E.fleetEta(f);
+    const name = f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
+    const cargo = f.cargo.erz + f.cargo.sil + f.cargo.he3;
+    const left = f.st === 'hin' ? 'Ankunft in ' + cd(eta.arrive) : f.st === 'halt' ? 'Erkundet noch ' + cd(eta.leave) : 'Auf dem Rückweg';
+    const right = eta.home ? 'zu Hause in ' + cd(eta.home) : 'bleibt dort';
+    return '<div class="fl"><div class="fl-h"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(name) + ' ' + f.to[0] + ':' + f.to[1] + '</span></div>' +
+      '<div class="sub">von ' + esc(home ? home.name : 'der Heimatwelt') + ' ' + f.from[0] + ':' + f.from[1] + '</div></div>' +
+      (f.st !== 'rueck' ? '<button class="btn ghost sm" data-a="recall" data-id="' + f.id + '">Zurückrufen</button>' : '') + '</div>' +
+      track(f, left, right, f.st) +
+      '<div class="sub">' + U.unitList(f.ships, D.SHIP) + (cargo >= 1 ? ', Fracht ' + num(cargo) : '') + '</div></div>';
+  }
+  U.fleetRow = fleetRow;
   function raidCard(f) {
     const S = U.S, tp = E.planet(S, f.tpid), n = Object.keys(f.ships).reduce((a, id) => a + f.ships[id], 0);
     const who = D.FACTION[f.src] ? D.FACTION[f.src].name : 'Piraten';
-    return '<div class="card warn"><h3>Angriff auf ' + esc(tp ? tp.name : '?') + ' in <span class="num" data-cd="' + f.t1 + '"></span></h3><p>' + who + ' mit ' +
+    return '<div class="card warn"><h3>Angriff auf ' + esc(tp ? tp.name : '?') + ' in <span class="num" data-cd="' + f.t1 + '"></span></h3>' +
+      track(f, f.from ? 'aus System ' + f.from[0] : 'im Anflug', esc(tp ? tp.name : '?') + ' ' + f.to[0] + ':' + f.to[1], 'foe') + '<p>' + who + ' mit ' +
       ((S.tech.spio || 0) >= 2 ? U.unitList(f.ships, D.SHIP) : num(n) + (n === 1 ? ' Schiff' : ' Schiffen') + ' (Sensortechnik 2 zeigt die Typen)') +
       '. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Gib sie vorher aus oder verstärke die Abwehr.</p></div>';
   }
@@ -66,12 +76,34 @@
   U.missionCard = missionCard;
 
   /* ================= Basis ================= */
+  /* Werksansicht: das Bild zeichnet ui-werk.js, hier liegen die Bauplätze als Schaltflächen darüber */
+  function werk(p) {
+    const S = U.S, W = U.WERK;
+    let x = W.pad, plots = '';
+    for (const [id, w] of W.plots) {
+      let name, sub, act;
+      if (id === 'abwehr') {
+        const n = D.DEF_ORDER.reduce((a, k) => a + (p.def[k] || 0), 0);
+        name = 'Abwehr'; sub = n ? num(n) + (n === 1 ? ' Anlage' : ' Anlagen') : 'keine Anlagen'; act = 'data-a="jump" data-v="ausbau" data-s="abwehr"';
+      } else {
+        const lvl = p.bld[id] || 0, qi = p.bq.findIndex(q => q.id === id), n = p.bq.filter(q => q.id === id).length;
+        name = D.BLD[id].name; act = 'data-a="info" data-k="bld" data-id="' + id + '"';
+        sub = qi === 0 ? 'Stufe ' + (lvl + 1) + ' in <span class="num" data-cd="' + p.bq[0].end + '"></span>' : n ? 'Stufe ' + (lvl + n) + ' geplant'
+          : lvl ? 'Stufe ' + lvl : E.buildInfo(S, p, id).locked ? 'gesperrt' : 'Bauplatz';
+      }
+      plots += '<button class="plot" style="left:' + x + 'px;width:' + w + 'px" ' + act + '><b>' + name + '</b><span>' + sub + '</span></button>';
+      x += w;
+    }
+    return '<section class="werk" id="werk" aria-label="Werksansicht von ' + esc(p.name) + '"><div class="werk-in" style="width:' + W.width + 'px">' +
+      '<canvas id="werkCv" style="height:' + W.height + 'px"></canvas><canvas id="werkFx" style="height:' + W.height + 'px"></canvas>' + plots + '</div></section>';
+  }
   V.basis = function () {
     const S = U.S, p = U.cur(), pos = D.POS[p.pos], r = E.rates(S, p, S.t);
     let h = '<section class="hero"><canvas id="heroCv"></canvas><div class="txt">' +
       '<button class="hero-name" data-a="rename" aria-label="Planet umbenennen">' + esc(p.name) + ic('stift') + '</button>' +
       '<p>' + pos.name + ' auf Platz ' + p.sys + ':' + p.pos + '</p>' +
       '<p>' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut' + (p.trait && p.trait !== 'weit' ? ', ' + D.TRAIT[p.trait].text : '') + '</p></div></section>';
+    h += werk(p);
     for (const f of U.hostile()) h += raidCard(f);
     h += missionCard();
     if (S.trader) h += '<div class="card act"><h3>Wanderhändler angedockt</h3><p>Er bleibt noch <span class="num" data-cd="' + S.trader.until + '"></span>.</p><div class="foot"><button class="btn ghost sm" data-a="go" data-v="haendler">Angebote ansehen</button></div></div>';
@@ -202,13 +234,14 @@
     for (const f of U.hostile()) h += raidCard(f);
     h += '<div class="sec"><h2>Unterwegs</h2><p class="note">' + E.fleetsOut(S) + ' von ' + E.fleetSlots(S) + ' Flotten' + (E.expSlots(S) ? ', ' + E.expOut(S) + ' von ' + E.expSlots(S) + ' Expeditionen' : '') + '. Mehr Slots bringt der Leitrechner.</p></div>';
     const fl = S.fleets.filter(f => f.own === 'p');
-    h += fl.length ? fl.map(fleetRow).join('') : '<p class="empty">Keine Flotte unterwegs.</p>';
+    h += fl.length ? fl.map(fleetRow).join('') + '<div class="sec"><button class="btn ghost sm" data-a="jump" data-v="galaxie" data-g="karte">' + ic('t_galaxie') + 'Auf der Karte zeigen</button></div>'
+      : '<p class="empty">Keine Flotte unterwegs.</p>';
     h += '<div class="sec"><h2>Auf ' + esc(p.name) + '</h2></div>';
     const ids = D.SHIP_ORDER.filter(id => p.ships[id] >= 1);
     if (!ids.length) h += '<p class="empty">Hier stehen keine Schiffe. Gebaut werden sie unter Ausbau, Werft.</p>';
     else {
       for (const id of ids) h += '<div class="row"><button class="ico sm" data-a="info" data-k="ship" data-id="' + id + '" aria-label="Details zu ' + D.SHIP[id].name + '">' + ic(id) + '</button><div class="grow"><div class="ttl">' + D.SHIP[id].name + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
-      h += '<div class="sec"><button class="btn" data-a="tab" data-v="galaxie">Ziel in der Galaxie wählen</button><p class="note" style="margin-top:8px">Flotten startest du, indem du in der Galaxie ein Ziel antippst.</p></div>';
+      h += '<div class="sec"><button class="btn" data-a="jump" data-v="galaxie" data-g="system">Ziel in der Galaxie wählen</button><p class="note" style="margin-top:8px">Flotten startest du, indem du in der Galaxie ein Ziel antippst.</p></div>';
     }
     const defs = D.DEF_ORDER.filter(id => p.def[id] >= 1);
     h += '<div class="sec"><h2>Abwehr</h2><p class="note">' + (defs.length ? U.unitList(p.def, D.DEF) : 'Dieser Planet hat keine Verteidigungsanlagen.') + '</p></div>';
@@ -246,15 +279,46 @@
     return '<button class="row tap" data-a="target" data-s="' + t.sys + '" data-p="' + t.pos + '"><span class="pos">' + (t.pos === K.deepPos ? '' : t.pos) + '</span><span class="pd ' + disc + '"></span>' +
       '<span class="grow"><span class="ttl">' + title + '</span><span class="sub" style="display:block">' + sub + '</span></span><span class="btn-row" style="justify-content:flex-end">' + tags + '</span></button>';
   }
+  function systemSummary(sys) {
+    const rows = E.systemView(U.S, sys, U.S.t), c = { own: 0, foe: 0, wrack: 0, free: 0, deb: 0 };
+    for (const t of rows) {
+      if (t.kind === 'own') c.own++; else if (t.kind === 'npc') { if (t.npc.k === 'wrack') c.wrack++; else c.foe++; } else if (t.kind !== 'tief') c.free++;
+      if (t.debris) c.deb++;
+    }
+    const out = [];
+    if (c.own) out.push(c.own === 1 ? 'deine Welt' : c.own + ' deiner Welten');
+    if (c.foe) out.push(c.foe + (c.foe === 1 ? ' Gegner' : ' Gegner'));
+    if (c.wrack) out.push(c.wrack + (c.wrack === 1 ? ' verlassene Welt' : ' verlassene Welten'));
+    if (c.free) out.push(c.free + (c.free === 1 ? ' freier Platz' : ' freie Plätze'));
+    if (c.deb) out.push(c.deb + (c.deb === 1 ? ' Trümmerfeld' : ' Trümmerfelder'));
+    return out.join(', ');
+  }
+  function mapView() {
+    const S = U.S, sys = U.ui.gsys, own = S.fleets.filter(f => f.own === 'p'), foes = U.hostile();
+    let h = '<button class="gmap" id="gmap" data-a="mapTap" aria-label="Karte des Sternenarms mit 60 Systemen. Gewählt ist System ' + sys + '. Antippen wählt ein System."><canvas id="mapCv"></canvas><canvas id="mapFx"></canvas></button>' +
+      '<button class="row tap" data-a="gview" data-v="system"><span class="pos num">' + sys + '</span><span class="grow"><span class="ttl">System ' + sys + ' <span class="lv">' + zone(sys) + '</span></span>' +
+      '<span class="sub" style="display:block">' + systemSummary(sys) + '</span></span>' + ic('chev', 'go') + '</button>';
+    h += '<div class="sec"><h2>Unterwegs</h2></div>';
+    for (const f of foes) h += raidCard(f);
+    h += own.length ? own.map(fleetRow).join('') : (foes.length ? '' : '<p class="empty">Keine Flotte unterwegs. Tippe ein System an und wähle dort ein Ziel.</p>');
+    h += '<div class="sec"><ul class="lg"><li><i class="d own"></i>deine Welten</li><li><i class="d pir"></i>Piraten</li><li><i class="d emp"></i>Imperium</li><li><i class="d cap"></i>Hauptwelt</li>' +
+      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li></ul></div>';
+    return h;
+  }
   V.galaxie = function () {
-    const S = U.S, sys = U.ui.gsys, p = U.cur();
-    let h = '<div class="gal-nav"><button class="btn ghost sm" data-a="gsys" data-d="-1" aria-label="Vorheriges System"' + (sys <= 1 ? ' disabled' : '') + '>' + ic('back') + '</button>' +
+    const S = U.S, sys = U.ui.gsys, p = U.cur(), gv = U.ui.gview;
+    const seg = '<div class="seg" role="tablist">' + [['karte', 'Karte'], ['system', 'System ' + sys]].map(t =>
+      '<button role="tab" data-a="gview" data-v="' + t[0] + '" aria-selected="' + (gv === t[0]) + '">' + t[1] + '</button>').join('') + '</div>';
+    if (gv === 'karte') return seg + mapView();
+    let h = seg + '<div class="gal-nav"><button class="btn ghost sm" data-a="gsys" data-d="-1" aria-label="Vorheriges System"' + (sys <= 1 ? ' disabled' : '') + '>' + ic('back') + '</button>' +
       '<div class="sys">System ' + sys + '<small>' + zone(sys) + '</small></div>' +
       '<button class="btn ghost sm" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>' +
       '<div class="arm" id="arm" role="slider" aria-label="System wählen" aria-valuemin="1" aria-valuemax="' + K.systems + '" aria-valuenow="' + sys + '"><canvas id="armCv"></canvas></div>';
     h += E.systemView(S, sys, S.t).map(systemRow).join('');
     h += '<div class="sec btn-row">' + (sys !== p.sys ? '<button class="btn ghost sm" data-a="gsys" data-v="' + p.sys + '">' + ic('heim') + 'Zu ' + esc(p.name) + '</button>' : '') +
       '<span class="note" style="align-self:center">Die Leiste zeigt den ganzen Sternenarm: Striche sind Gegner, gelbe Punkte deine Welten. Tippen springt.</span></div>';
+    const here = S.fleets.filter(f => f.own === 'p' && (f.to[0] === sys || f.from[0] === sys));
+    if (here.length) h += '<div class="sec"><h2>Unterwegs in diesem System</h2></div>' + here.map(fleetRow).join('');
     return h;
   };
 
@@ -357,8 +421,10 @@
     const sec = (t, d) => '<div class="sec"><h2>' + t + '</h2><p class="note textblock">' + d + '</p></div>';
     return sec('So läuft das Werk', 'Minen fördern Erz, Silikat und Helium-3, auch wenn die App zu ist. Ist ein Lager voll, steht die Förderung für diesen Rohstoff. Vor längeren Pausen lohnt sich ein größeres Lager.') +
       sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
-      sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten.') +
-      sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück.') +
+      sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
+      sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist.') +
+      sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
+      sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück. Jeder Kampfbericht spielt die Schlacht Runde für Runde ab.') +
       sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +
       sec('Kolonien', 'Astrokartografie erlaubt weitere Planeten. Schick ein Siedlerschiff auf einen freien Platz. Innen ist es heiß (viel Solarenergie), außen kalt (viel Helium-3), in der Mitte gibt es die meisten Felder.') +
       sec('Expeditionen', 'Der Tiefraum jedes Systems ist ein Ziel für Expeditionen. Je weiter draußen, desto größer Funde und Gefahr. Nimm Frachter für die Funde und Kampfschiffe für Hinterhalte mit.') +

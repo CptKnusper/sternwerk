@@ -75,9 +75,9 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 .row { display: flex; gap: 12px; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--hair); min-height: 58px; }
 .row.tap { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--hair); text-align: left; }
 .row.locked { opacity: .55; }
-.row .ttl { font-weight: 600; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.row .ttl .lv { font-weight: 400; color: var(--mute); font-size: 15px; }
-.row .sub { color: var(--mute); font-size: 14.5px; line-height: 1.3; }
+.row .ttl, .fl .ttl { font-weight: 600; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.row .ttl .lv, .fl .ttl .lv { font-weight: 400; color: var(--mute); font-size: 15px; }
+.row .sub, .fl .sub { color: var(--mute); font-size: 14.5px; line-height: 1.3; }
 .ico { flex: none; width: 44px; height: 44px; border-radius: var(--r); background: var(--plate); display: grid; place-items: center; border: 0; padding: 0; }
 .ico .ic { width: 26px; height: 26px; }
 .ico.sm { width: 34px; height: 34px; } .ico.sm .ic { width: 20px; height: 20px; }
@@ -173,8 +173,8 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 .pos { width: 20px; color: var(--mute); font-variant-numeric: tabular-nums; text-align: right; flex: none; }
 
 /* Blätter von unten */
-.sheet-back { position: absolute; inset: 0; z-index: 20; background: rgba(4, 12, 16, .66); display: flex; align-items: flex-end; }
-.sheet { width: 100%; max-height: 92%; background: var(--deck); border-radius: 14px 14px 0 0; display: flex; flex-direction: column; animation: up .18s ease-out; }
+.sheet-back { position: absolute; inset: 0; z-index: 20; background: rgba(4, 12, 16, .66); display: flex; align-items: flex-end; cursor: pointer; }   /* cursor: sonst meldet iOS den Tipp auf die Fläche nicht */
+.sheet { cursor: auto; width: 100%; max-height: 92%; background: var(--deck); border-radius: 14px 14px 0 0; display: flex; flex-direction: column; animation: up .18s ease-out; }
 .sheet-head { display: flex; align-items: flex-start; gap: 10px; padding: 16px 12px 10px 16px; }
 .sheet-head h2 { font-size: 24px; flex: 1; margin: 2px 0 0; }
 .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 16px; overscroll-behavior: contain; }
@@ -193,6 +193,8 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 #toasts { position: absolute; left: 12px; right: 12px; top: calc(max(8px, env(safe-area-inset-top)) + 2px); display: grid; gap: 6px; z-index: 30; pointer-events: none; }
 .toast { background: var(--ivory); color: #12272F; border-radius: var(--r); padding: 9px 12px; font-weight: 500; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); animation: toast 3.8s forwards; }
 .toast.bad { background: var(--alarm); color: #2A0B03; }
+.toast.tap { pointer-events: auto; width: 100%; border: 0; text-align: left; font: 500 16px/1.35 var(--f-body); display: flex; justify-content: space-between; align-items: center; gap: 12px; animation-duration: 4.8s; }
+.toast.tap span { flex: none; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 @keyframes toast { 0% { opacity: 0; transform: translateY(-8px); } 6%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 /* Tableiste */
@@ -209,6 +211,58 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, monospace; color: var(--ivory); background: var(--hull); border: 1px solid var(--line); border-radius: var(--r); padding: 8px; -webkit-user-select: text; user-select: text; }
 .menu .row { min-height: 60px; }
 .menu .row .ic.go { color: var(--mute); width: 18px; height: 18px; }
+/* Werksansicht: breites Bild zum seitlichen Wischen, jeder Bauplatz ist eine Schaltfläche über dem Bild */
+.werk { overflow-x: auto; overflow-y: hidden; border-bottom: 1px solid var(--hair); background: var(--hull); scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.werk::-webkit-scrollbar { display: none; }
+.werk-in { position: relative; height: 202px; }
+.werk canvas { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+.plot { position: absolute; top: 0; bottom: 0; padding: 0 2px 7px; background: none; border: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; white-space: nowrap; }
+.plot b { font: 600 14px/1.2 var(--f-body); }
+.plot span { font-size: 13.5px; line-height: 1.2; color: var(--mute); }
+.plot:active { background: rgba(240, 233, 216, .07); }
+
+/* Flotte unterwegs: Strecke vom Start (links) zum Ziel (rechts), --k ist der zurückgelegte Anteil */
+.fl { padding: 11px 16px 12px; border-bottom: 1px solid var(--hair); }
+.fl-h { display: flex; gap: 12px; align-items: center; }
+.fl > .sub { margin-top: 5px; }
+.trk { position: relative; height: 18px; margin: 9px 5px 0; --k: 0%; }
+.trk i { position: absolute; left: 0; right: 0; top: 8px; height: 2px; background: var(--line); border-radius: 1px; }
+.trk i::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--k); background: var(--ivory); transition: width 1s linear; }
+.trk::before, .trk::after { content: ""; position: absolute; top: 5px; width: 8px; height: 8px; border-radius: 50%; z-index: 1; }
+.trk::before { left: -4px; background: var(--signal); }
+.trk::after { right: -4px; background: var(--hull); border: 2px solid var(--ivory); }
+.trk b { position: absolute; z-index: 2; top: 3px; left: var(--k); margin-left: -6px; width: 0; height: 0; border-left: 12px solid var(--ivory); border-top: 6px solid transparent; border-bottom: 6px solid transparent; transition: left 1s linear; }
+.trk.rueck b { transform: scaleX(-1); }
+.trk.halt b { border: 0; width: 12px; height: 12px; border-radius: 50%; background: var(--ivory); animation: halt 1.6s ease-in-out infinite; }
+.trk.foe::before { background: var(--alarm); }
+.trk.foe::after { background: var(--signal); border-color: var(--signal); }
+.trk.foe i::before { background: var(--alarm); }
+.trk.foe b { border-left-color: var(--alarm); }
+.trk-l { display: flex; justify-content: space-between; gap: 12px; margin: 3px 0 0; font-size: 14.5px; }
+.trk-l span:last-child { text-align: right; color: var(--mute); }
+.card .trk-l { margin-bottom: 8px; }
+@keyframes halt { 50% { transform: scale(.55); opacity: .6; } }
+
+/* Galaxiekarte */
+.gmap { position: relative; display: block; width: 100%; aspect-ratio: 1 / .93; padding: 0; border: 0; background: none; cursor: pointer; }
+.gmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gmap #mapFx { pointer-events: none; }
+.row .ic.go { color: var(--mute); width: 18px; height: 18px; }
+.lg { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 5px 16px; color: var(--mute); font-size: 14px; }
+.lg li { display: inline-flex; align-items: center; gap: 7px; }
+.lg .d { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.lg .own { background: var(--signal); }
+.lg .pir { background: #C9684F; width: 7px; height: 7px; }
+.lg .emp { border: 2px solid var(--alarm); }
+.lg .cap { background: var(--alarm); border-radius: 0; width: 8px; height: 8px; transform: rotate(45deg); }
+.lg .f1 { background: var(--signal); box-shadow: 0 0 7px var(--signal); }
+.lg .f2 { background: var(--ivory); box-shadow: 0 0 7px var(--ivory); }
+.lg .f3 { background: var(--alarm); box-shadow: 0 0 7px var(--alarm); }
+
+/* Kampfverlauf im Bericht */
+.kampf { display: grid; gap: 8px; justify-items: start; margin-bottom: 14px; }
+.kampf canvas { display: block; width: 100%; height: 196px; }
+
 /* Liegt die Seite unter der Statusleiste (Icon wurde noch mit durchscheinender Leiste angelegt, oder iOS schiebt sie
    trotzdem darunter), zeichnet iOS 26 dort und gut 40 px darunter alles weich. Dann rückt der Kopfinhalt aus dieser Zone
    heraus; die Fläche darüber bleibt einfarbig, und eine weichgezeichnete Farbfläche fällt nicht auf.

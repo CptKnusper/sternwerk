@@ -232,12 +232,26 @@
     if (!f) return fail('Flotte nicht gefunden');
     if (f.st === 'rueck') return fail('Die Flotte ist schon auf dem Rückweg');
     f.t3 = f.st === 'hin' ? s.t + (s.t - f.t0) : s.t + f.dur;
-    f.st = 'rueck'; f.recalled = 1; s._dirty = true;
+    f.st = 'rueck'; f.rd = f.dur; f.recalled = 1; s._dirty = true;
     return ok();
   };
 
   function removeFleet(s, f) { s.fleets = s.fleets.filter(x => x !== f); s._dirty = true; }
-  function back(s, f, T, dur) { f.st = 'rueck'; f.t3 = T + Math.round(dur || f.dur); s._dirty = true; }
+  function back(s, f, T, dur) { f.st = 'rueck'; f.rd = Math.round(dur || f.dur); f.t3 = T + f.rd; s._dirty = true; }
+  /* Wo eine Flotte gerade ist: 0 = am Startplaneten, 1 = am Ziel */
+  E.fleetFrac = function (f, now) {
+    if (f.st === 'hin') return clamp((now - f.t0) / Math.max(1, f.t1 - f.t0), 0, 1);
+    if (f.st === 'halt') return 1;
+    return clamp((f.t3 - now) / Math.max(1, f.rd || f.dur), 0, 1);
+  };
+  /* Zeitpunkte einer Flotte: Ankunft am Ziel, Ende der Erkundung, Rückkehr (0 = kommt nicht zurück) */
+  E.fleetEta = function (f) {
+    if (f.own !== 'p') return { arrive: f.t1, home: 0 };
+    const stays = f.m === 'stationieren' || f.m === 'kolonie';
+    if (f.st === 'hin') return { arrive: f.t1, home: stays ? 0 : f.t1 + (f.m === 'expedition' ? K.expeditionHold : 0) + f.dur };
+    if (f.st === 'halt') return { leave: f.t2, home: f.t2 + f.dur };
+    return { home: f.t3 };
+  };
   function cargoSum(f) { return f.cargo.erz + f.cargo.sil + f.cargo.he3; }
   function trimCargo(s, f) {
     const cap = E.fleetStats(s, f.ships).cargo, tot = cargoSum(f);
@@ -440,16 +454,18 @@
         y.n = y.hp <= 0 ? 0 : Math.min(y.n, Math.ceil(y.hp / y.H - 1e-9));
       }
     };
+    const out = (L, isDef, field) => { const o = {}; for (const u of L) if (u.isDef === isDef) o[u.id] = u[field]; return o; };
     let rounds = 0;
+    const steps = [];                                                   // Stand nach jeder Runde, für die Kampfanimation
     while (rounds < 6 && alive(A) > 0 && alive(B) > 0) {
       rounds++;
       const ra = fire(A, B), rb = fire(B, A);
       apply(B, ra); apply(A, rb);
+      steps.push({ a: out(A, false, 'n'), s: out(B, false, 'n'), d: out(B, true, 'n') });
     }
-    const out = (L, isDef, field) => { const o = {}; for (const u of L) if (u.isDef === isDef) o[u.id] = u[field]; return o; };
     const a = alive(A), b = alive(B);
     return {
-      rounds: rounds, winner: b === 0 ? (a > 0 ? 'att' : 'draw') : a === 0 ? 'def' : 'draw',
+      rounds: rounds, steps: steps, winner: b === 0 ? (a > 0 ? 'att' : 'draw') : a === 0 ? 'def' : 'draw',
       att: { before: out(A, false, 'n0'), after: out(A, false, 'n') },
       def: { ships: { before: out(B, false, 'n0'), after: out(B, false, 'n') }, def: { before: out(B, true, 'n0'), after: out(B, true, 'n') } }
     };
@@ -478,12 +494,21 @@
     return { ships: ships, lvl: lvl, tech: Math.floor(lvl / 3) };
   }
   E.fleetForBudget = fleetForBudget;
+  function raidOrigin(s, p) {            // das nächstgelegene Piratennest in einem anderen System
+    let best = null, bd = 1e9;
+    for (const k in s.npc) {
+      if (s.npc[k].k !== 'pirat') continue;
+      const c = k.split(':').map(Number), d = Math.abs(c[0] - p.sys);
+      if (d > 0 && d < bd) { bd = d; best = c; }
+    }
+    return best || [Math.min(K.systems, p.sys + 3), 1];
+  }
   function spawnRaid(s, T, o) {
-    const fl = fleetForBudget(o.budget), p = o.target;
-    s.fleets.push({ id: s.nextId++, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
+    const fl = fleetForBudget(o.budget), p = o.target, from = o.from || raidOrigin(s, p);
+    s.fleets.push({ id: s.nextId++, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, from: from, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
     const who = D.FACTION[o.src] ? 'Eine Flotte ' + D.FACTION[o.src].adj : 'Eine Piratenflotte';
     msg(s, 'alarm', 'Angriff auf ' + p.name + ' im Anflug',
-      who + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Gib sie vorher aus oder verstärke die Abwehr.');
+      who + ' aus System ' + from[0] + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Gib sie vorher aus oder verstärke die Abwehr.');
   }
   function retaliate(s, n, f, T, lvl) {
     s.hostility[n.f] = Math.min(5, (s.hostility[n.f] || 0) + 1);
@@ -492,7 +517,7 @@
     if (s.fleets.some(x => x.own === 'n' && x.src === n.f)) return;
     const eco = E.spent(s).eco;
     const budget = Math.min(E.npcTemplate(n.k, lvl).budget * 0.4, Math.max(6000, eco * 0.12 * (1 + 0.15 * s.hostility[n.f])));
-    spawnRaid(s, T, { budget: budget, src: n.f, target: E.planet(s, f.pid) || s.planets[0], delay: rnd(15, 30) * MIN });
+    spawnRaid(s, T, { budget: budget, src: n.f, from: [f.to[0], f.to[1]], target: E.planet(s, f.pid) || s.planets[0], delay: rnd(15, 30) * MIN });
   }
   function raidArrive(s, f, T) {
     const p = E.planet(s, f.tpid);
