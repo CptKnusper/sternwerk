@@ -27,6 +27,12 @@ Seit Version 1.4:
 - Module in drei Steckplätzen des Flaggschiffs, Kampferfahrung und Ränge je Schiffstyp.
 - Ereignisse mit Entscheidung, Erfolge mit Relikten als Belohnung, erzeugte Hintergrundmusik.
 
+Seit Version 1.4.1:
+
+- Kopfzeile zeigt die Förderung je Stunde, darunter eine immer sichtbare Statusleiste für Bau, Labor und Werft mit Restzeit und Fortschritt.
+- Belohnungen: Ist das Lager des gewählten Planeten zu voll, fragt das Spiel vor dem Abholen, wohin damit.
+- Sendeblatt: jeden Rohstoff einzeln bis zur Grenze von Lager und Laderaum laden.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.

@@ -851,4 +851,25 @@ test('Version 1.4: Speichern, alte Spielstände, Uhr zurückstellen', () => {
   if (snap.node) assert.strictEqual(g.inv.nodes[0].raidAt, snap.node - HOUR);
 });
 
+test('Belohnungen: passt sie ins Lager, und Abholen auf einem anderen Planeten', () => {
+  const s = E.newGame(T0, 97), p = rich(s, 1000);
+  const cap = E.rates(s, p, s.t).cap;
+  assert.deepStrictEqual(E.rewardFit(s, p, { erz: 100, relikte: 2 }), { ok: true, over: {} });
+  p.res.erz = cap.erz - 50;
+  let f = E.rewardFit(s, p, { erz: 200, sil: 10 });
+  assert(!f.ok); assert.strictEqual(f.over.erz, 150); assert(!('sil' in f.over));
+  p.res.erz = cap.erz + 500; f = E.rewardFit(s, p, { erz: 200 });
+  assert.strictEqual(f.over.erz, 200, 'höchstens die Belohnung selbst');
+  assert(E.rewardFit(s, p, { sil: 100, relikte: 5, ships: { wespe: 3 } }).ok, 'Relikte und Schiffe brauchen kein Lager');
+  // Der Auftrag ist erfüllt, die Heimatwelt ist voll: die Belohnung geht auf den zweiten Planeten
+  const q = E._.makePlanet(s, 'Zwei', K.homeSys, 7, s.t); s.planets.push(q); q.res = { erz: 10, sil: 10, he3: 10 };
+  p.bld.solar = 1;
+  const st = E.missionState(s); assert(st.done); assert(!E.rewardFit(s, p, st.m.r).ok); assert(E.rewardFit(s, q, st.m.r).ok);
+  const home = Object.assign({}, p.res);
+  assert(E.claimMission(s, q).ok); assert.strictEqual(s.mission, 1);
+  assert.strictEqual(q.res.erz, 10 + st.m.r.erz); assert.strictEqual(q.res.sil, 10 + st.m.r.sil); assert.deepStrictEqual(p.res, home, 'die Heimatwelt bleibt unberührt');
+  // über dem Lager geht nichts verloren, aber die Förderung steht
+  p.res.erz = cap.erz + 5000; E.advance(s, s.t + HOUR); assert.strictEqual(p.res.erz, cap.erz + 5000);
+});
+
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

@@ -265,7 +265,8 @@
     if (CARGO_OK[sh.m]) {
       h += '<h3>Fracht</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + D.RES.map(k =>
         '<div class="field"><label for="q-c-' + k + '"><span class="c c-' + k + '">' + ic(k) + D.RES_SHORT[k] + '</span></label><input id="q-c-' + k + '" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="c:' + k + '" value="' + esc(U.ui.qty['c:' + k] || '') + '" placeholder="0"></div>').join('') +
-        '</div><div class="chips" style="margin-top:10px"><button class="chip" data-a="cargoAll">So viel wie möglich laden</button><button class="chip" data-a="cargoNone">Leer</button></div>';
+        '</div><div class="cargo-max">' + D.RES.map(k => '<button class="chip" data-a="cargoMax" data-k="' + k + '" aria-label="So viel ' + D.RES_NAME[k] + ' wie möglich laden">max</button>').join('') + '</div>' +
+        '<div class="chips" style="margin-top:10px"><button class="chip" data-a="cargoAll">Alles: so viel wie möglich</button><button class="chip" data-a="cargoNone">Leer</button></div>';
     }
     const plan = sendPlan(sh);
     h += '<div id="sendSum">' + sendSum(sh, plan) + '</div>';
@@ -382,8 +383,40 @@
     const k = d.k + ':' + d.id, n = int(U.ui.qty[k]);
     if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.sfx('tap'); }
   };
-  A.claim = () => { const r = E.claimMission(U.S, U.cur()); if (say(r)) { U.toast('Belohnung im Lager von ' + U.cur().name); U.sfx('coin'); } };
-  A.claimDaily = d => { if (say(E.claimDaily(U.S, U.cur(), +d.i))) { U.toast('Belohnung im Lager von ' + U.cur().name); U.sfx('coin'); } };
+  /* Belohnung abholen: Sie geht ins Lager des gewählten Planeten. Passt sie dort nicht hinein, fragt ein Blatt, wohin damit. */
+  const rewardOf = sh => {
+    if (sh.what === 'daily') { const d = E.dailyState(U.S)[sh.i]; return d && d.done && !d.t.claimed ? d.r : null; }
+    const m = E.missionState(U.S); return m && m.done ? m.m.r : null;
+  };
+  function claimAt(what, i, p) {
+    const r = what === 'daily' ? E.claimDaily(U.S, p, i) : E.claimMission(U.S, p);
+    if (say(r)) { U.toast('Belohnung im Lager von ' + p.name); U.sfx('coin'); }
+    return !!(r && r.ok);
+  }
+  function claimAsk(what, i) {
+    const r = rewardOf({ what: what, i: i }), p = U.cur();
+    if (r && !E.rewardFit(U.S, p, r).ok) U.ui.sheet = { type: 'claim', what: what, i: i };
+    else claimAt(what, i, p);
+  }
+  A.claim = () => claimAsk('mission', 0);
+  A.claimDaily = d => claimAsk('daily', +d.i);
+  A.claimAt = d => { const sh = U.ui.sheet, p = E.planet(U.S, +d.pid); if (sh && sh.type === 'claim' && p && claimAt(sh.what, sh.i, p)) U.ui.sheet = null; };
+  U.overText = o => D.RES.filter(k => o[k]).map(k => num(o[k]) + ' ' + D.RES_NAME[k]).join(', ');
+  SH.claim = function (sh) {
+    const S = U.S, r = rewardOf(sh), cur = U.cur();
+    if (!r) return null;
+    const here = E.rewardFit(S, cur, r);
+    const rows = S.planets.map(p => ({ p: p, f: E.rewardFit(S, p, r) })).sort((a, b) => (b.f.ok ? 1 : 0) - (a.f.ok ? 1 : 0));      // wo sie passt, zuerst
+    let h = '<p>Die Belohnung passt nicht ganz ins Lager von ' + esc(cur.name) + '. Zu viel wären ' + U.overText(here.over) + '.</p>' +
+      '<div class="meta" style="margin-top:8px">' + U.gain(r) + '</div>' +
+      '<p class="note" style="margin-top:8px">Was über das Lager hinausgeht, bleibt erhalten. Die Förderung dieses Rohstoffs steht dort aber still, bis wieder Platz ist.' +
+      (r.ships ? ' Die Schiffe aus der Belohnung landen auf demselben Planeten.' : '') + '</p><h3>' + (rows.length > 1 ? 'Wohin damit?' : 'Trotzdem abholen?') + '</h3>';
+    for (const x of rows) h += '<button class="row tap" data-a="claimAt" data-pid="' + x.p.id + '"><span class="pd t-' + D.POS[x.p.pos].type + (x.p.id === cur.id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(x.p.name) +
+      ' <span class="lv">' + x.p.sys + ':' + x.p.pos + (x.p.id === cur.id ? ', gewählt' : '') + '</span></span>' +
+      '<span class="sub ' + (x.f.ok ? 'fit' : 'warn') + '" style="display:block">' + (x.f.ok ? 'Passt ins Lager' : 'Zu voll für ' + U.overText(x.f.over)) + '</span></span>' + ic('chev', 'go') + '</button>';
+    h += '<p class="note" style="margin-top:12px">' + (sh.what === 'daily' ? 'Tagesaufträge verfallen um Mitternacht, hol die Belohnung also vorher ab.' : 'Die Belohnung läuft nicht weg: Du kannst auch erst Rohstoffe ausgeben oder das Lager ausbauen.') + '</p>';
+    return { title: 'Lager zu voll', body: h };
+  };
   A.info = d => { U.ui.sheet = d.id === 'flagg' ? { type: 'flag' } : { type: 'info', k: d.k, id: d.id }; };
   A.missionGo = () => { const m = E.missionState(U.S); if (!m) return; const g = U.MGO[m.m.c[0]]; U.ui.view = g[0]; if (g[1]) U.ui.sub = g[1]; U.ui.more = null; if (g[0] === 'galaxie') U.ui.gview = 'system'; };
 
@@ -411,6 +444,16 @@
     for (const k of D.RES) { const n = Math.min(room, k === 'he3' ? he3Free : Math.floor(p.res[k])); q['c:' + k] = n > 0 ? String(n) : ''; room -= n; }
   };
   A.cargoNone = () => { for (const k of D.RES) U.ui.qty['c:' + k] = ''; };
+  /* Einen Rohstoff auffüllen: so viel, wie im Lager liegt und neben der übrigen Fracht noch in den Laderaum passt */
+  A.cargoMax = d => {
+    const p = U.cur(), q = U.ui.qty, sh = U.ui.sheet, k = d.k;
+    q['c:' + k] = '';
+    const plan = sendPlan(sh), used = D.RES.reduce((a, r) => a + (r === k ? 0 : int(q['c:' + r])), 0), room = Math.max(0, (plan.cap || 0) - used);
+    const have = k === 'he3' ? Math.max(0, Math.floor(p.res.he3) - (plan.fuel || 0)) : Math.floor(p.res[k]);
+    const n = Math.min(room, have);
+    q['c:' + k] = n > 0 ? String(n) : '';
+    if (!n) U.toast(!(plan.cap > 0) ? 'Wähle zuerst Schiffe mit Laderaum' : room <= 0 ? 'Der Laderaum ist schon voll. Leere erst ein anderes Feld.' : 'Davon liegt nichts frei im Lager von ' + p.name, true);
+  };
   A.sendGo = () => {
     const sh = U.ui.sheet, plan = sendPlan(sh);
     if (!plan.ok) { U.toast(plan.err, true); return; }

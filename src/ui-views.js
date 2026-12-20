@@ -70,7 +70,16 @@
     return '<div class="card' + (m.done ? ' act' : '') + '"><div class="k">Auftrag ' + (m.idx + 1) + ' von ' + m.total + '</div><h3>' + m.m.t + '</h3><p>' + m.m.d + '</p>' +
       (m.need > 1 ? '<div class="pb go"><b style="width:' + Math.round(m.cur / m.need * 100) + '%"></b></div>' : '') +
       '<div class="foot">' + U.gain(m.m.r) + (m.done ? '<button class="btn" data-a="claim">Belohnung abholen</button>'
-        : (m.need > 1 ? '<span class="mute num">' + num(m.cur) + ' von ' + num(m.need) + '</span>' : '') + '<button class="btn ghost sm" data-a="missionGo">' + MGO[m.m.c[0]][2] + '</button>') + '</div></div>';
+        : (m.need > 1 ? '<span class="mute num">' + num(m.cur) + ' von ' + num(m.need) + '</span>' : '') + '<button class="btn ghost sm" data-a="missionGo">' + MGO[m.m.c[0]][2] + '</button>') + '</div>' +
+      (m.done ? destNote(m.m.r) : '') + '</div>';
+  }
+  /* Wohin eine Belohnung geht: steht dabei, sobald es mehr als einen Planeten gibt oder das Lager dafür zu voll ist */
+  function destNote(r) {
+    const S = U.S, p = U.cur();
+    if (!(r.erz || r.sil || r.he3 || r.ships)) return '';
+    const fit = E.rewardFit(S, p, r);
+    if (!fit.ok) return '<p class="err">Das Lager von ' + esc(p.name) + ' ist dafür zu voll. ' + (S.planets.length > 1 ? 'Beim Abholen kannst du einen anderen Planeten wählen.' : 'Gib erst Rohstoffe aus oder bau das Lager aus.') + '</p>';
+    return S.planets.length > 1 ? '<p>Geht ins Lager von ' + esc(p.name) + '.</p>' : '';
   }
   /* Wohin ein Auftrag führt: [Ansicht, Unterseite, Beschriftung] */
   const MGO = { bld: ['ausbau', 'gebaeude', 'Zu den Gebäuden'], tech: ['ausbau', 'forschung', 'Zur Forschung'], ship: ['ausbau', 'werft', 'Zur Werft'], def: ['ausbau', 'abwehr', 'Zur Abwehr'],
@@ -202,7 +211,7 @@
   }
   function research(p) {
     const S = U.S;
-    if (!(p.bld.labor > 0)) return '<div class="card"><h3>Kein Forschungslabor auf ' + esc(p.name) + '</h3><p>Geforscht wird dort, wo ein Labor steht. Bau eines unter Gebäude, Abschnitt Anlagen.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
+    if (!(p.bld.labor > 0)) return queueRows(p, ['tech']) + '<div class="card"><h3>Kein Forschungslabor auf ' + esc(p.name) + '</h3><p>Geforscht wird dort, wo ein Labor steht. Bau eines unter Gebäude, Abschnitt Anlagen.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
     let h = queueRows(p, ['tech']);
     const tree = S.settings.forschung !== 'liste';
     h += '<div class="sec"><p class="note">Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager von ' + esc(p.name) + ', das Tempo bestimmt das Labor hier (Stufe ' + p.bld.labor + ').</p></div>';
@@ -414,7 +423,7 @@
   MORE.auftraege = function () {
     const S = U.S;
     let h = '<div class="sec"><h2>Aufträge</h2></div>' + missionCard();
-    h += '<div class="sec"><h2>Tagesaufträge</h2><p class="note">Jeden Tag um Mitternacht gibt es drei neue.</p></div>';
+    h += '<div class="sec"><h2>Tagesaufträge</h2><p class="note">Jeden Tag um Mitternacht gibt es drei neue.' + (S.planets.length > 1 ? ' Belohnungen gehen ins Lager von ' + esc(U.cur().name) + '.' : '') + '</p></div>';
     E.dailyState(S).forEach((d, i) => {
       h += '<div class="row"><span class="ico sm">' + ic(d.t.claimed ? 'check' : 'auftrag') + '</span><div class="grow"><div class="ttl">' + d.t.t + '</div>' +
         (d.t.claimed ? '<div class="sub">Belohnung abgeholt</div>' : '<div class="meta">' + U.gain(d.r) + '<span class="t num">' + d.cur + ' von ' + d.t.n + '</span></div><div class="pb go"><b style="width:' + Math.round(d.cur / d.t.n * 100) + '%"></b></div>') + '</div>' +
@@ -431,7 +440,8 @@
       for (const o of S.trader.offers) {
         const can = !o.used && (o.pay.relikte || 0) <= S.relikte && D.RES.every(k => (o.pay[k] || 0) <= p.res[k]);
         h += '<div class="row"><div class="grow"><div class="ttl">' + o.t + '</div><div class="sub">' + o.d + '</div>' +
-          '<div class="meta"><span class="mute">Du bekommst</span>' + U.gain(o.get) + '</div><div class="meta"><span class="mute">Preis</span>' + U.gain(o.pay) + '</div></div>' +
+          '<div class="meta"><span class="mute">Du bekommst</span>' + U.gain(o.get) + '</div><div class="meta"><span class="mute">Preis</span>' + U.gain(o.pay) + '</div>' +
+          (!o.used && !E.rewardFit(S, p, o.get).ok ? '<div class="sub warn">Passt nicht ganz ins Lager von ' + esc(p.name) + '.</div>' : '') + '</div>' +
           '<button class="btn sm" data-a="traderBuy" data-id="' + o.id + '"' + (can ? '' : ' disabled') + '>' + (o.used ? 'Gekauft' : 'Kaufen') + '</button></div>';
       }
     }
@@ -512,6 +522,7 @@
   MORE.hilfe = function () {
     const sec = (t, d) => '<div class="sec"><h2>' + t + '</h2><p class="note textblock">' + d + '</p></div>';
     return sec('So läuft das Werk', 'Minen fördern Erz, Silikat und Helium-3, auch wenn die App zu ist. Ist ein Lager voll, steht die Förderung für diesen Rohstoff. Vor längeren Pausen lohnt sich ein größeres Lager.') +
+      sec('Kopfzeile', 'Oben stehen die Lager des gewählten Planeten und darunter die Förderung je Stunde. Die Leiste darunter zeigt, was dort gerade gebaut, im Labor erforscht und in der Werft gefertigt wird, mit Restzeit und Fortschritt. Sie bleibt auf jeder Seite sichtbar, ein Tipp führt zur jeweiligen Schleife. Belohnungen gehen ins Lager des gewählten Planeten. Passt eine nicht hinein, fragt das Spiel vorher, wohin damit.') +
       sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
       sec('Forschungsbaum', 'Die Forschung ist ein Baum mit drei Ästen: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet unter dem Baum um.') +

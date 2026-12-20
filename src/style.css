@@ -24,6 +24,7 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 :focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
 .ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -0.18em; }
 .mute { color: var(--mute); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }      /* nur für Vorleser */
 .num { font-variant-numeric: tabular-nums; }
 .grow { flex: 1; min-width: 0; }
 [hidden] { display: none !important; }
@@ -61,8 +62,20 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 .g-he3 .lb .ic, .c-he3 .ic { color: var(--he3); } .g-he3 .bar b { background: var(--he3); }
 .g-en .lb .ic, .c-en .ic { color: var(--en); } .g-en .bar b { background: var(--en); }
 .c-relikte .ic { color: var(--rel); }
+.gauge .rt { display: block; min-height: 15px; font-size: 12.5px; line-height: 15px; color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }      /* Förderung je Stunde */
+.gauge .rt.bad { color: var(--alarm); }
 .gauge.full .v, .gauge.neg .v { color: var(--alarm); }
 .gauge.full .bar b, .gauge.neg .bar b { background: var(--alarm); }
+/* Statusleiste: was gerade gebaut, geforscht und gefertigt wird. Drei feste Plätze, damit beim Start eines Auftrags nichts springt. */
+.jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px -12px 0; padding: 5px 12px 0; border-top: 1px solid var(--line); }
+.job { position: relative; display: block; min-width: 0; padding: 0; background: none; border: 0; text-align: left; font-size: 13.5px; line-height: 18px; white-space: nowrap; }
+.job::after { content: ''; position: absolute; top: -6px; bottom: -9px; left: -5px; right: -5px; }      /* größere Tippfläche */
+.job .jl { color: var(--mute); margin-right: 5px; }
+.job .jt { font-weight: 600; font-variant-numeric: tabular-nums; }
+.job .jq { color: var(--mute); font-size: 12px; margin-left: 4px; }
+.job.idle .jt { font-weight: 400; color: var(--mute); }
+.job .pb { display: block; height: 3px; margin-top: 3px; }
+@media (max-width: 349px) { .job { font-size: 12px; } .job .jq { display: none; } .jobs { gap: 8px; } .gauges { gap: 8px; } .gauge .v { font-size: 16px; } }
 .alarm-bar { display: flex; align-items: center; gap: 8px; margin: 8px -12px -9px; padding: 8px 12px; background: var(--alarm); color: #2A0B03; font-weight: 600; border: 0; width: calc(100% + 24px); text-align: left; }
 
 /* ---------- Inhalt ---------- */
@@ -124,6 +137,9 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 .card.act { border-left-color: var(--signal); }
 .card.warn { border-left-color: var(--alarm); }
 .sub.warn { color: var(--alarm); }
+.sub.fit { color: var(--go); }
+.cargo-max { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }      /* je Rohstoff: so viel wie möglich */
+.cargo-max .chip { justify-content: center; min-height: 34px; }
 .card .k { color: var(--mute); font-size: 14px; }
 .card p { margin-top: 3px; color: var(--mute); }
 .card .foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }

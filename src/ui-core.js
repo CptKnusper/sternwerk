@@ -145,21 +145,46 @@
     const disc = $('#plDisc'), cls = 'pd sm t-' + D.POS[p.pos].type;
     if (disc.className !== cls) disc.className = cls;
     for (const k of D.RES) {
-      const g = $('#g-' + k), full = p.res[k] >= r.cap[k];
+      const g = $('#g-' + k), full = p.res[k] >= r.cap[k], pr = r.prod[k], rt = $('.rt', g);
       setText($('.v', g), U.num(p.res[k]));
       $('.bar b', g).style.width = Math.min(100, p.res[k] / r.cap[k] * 100).toFixed(1) + '%';
       g.classList.toggle('full', full);
+      /* Förderung je Stunde; ist das Lager voll, steht sie still */
+      setText(rt, full && pr >= 0 ? 'Lager voll' : (pr >= 0 ? '+' : '−') + U.short(Math.abs(pr)) + '/h');
+      rt.classList.toggle('bad', full || pr < 0);
     }
-    const ge = $('#g-en'), bal = Math.round(r.enProd - r.enUse);
+    const ge = $('#g-en'), bal = Math.round(r.enProd - r.enUse), ert = $('.rt', ge);
     setText($('.v', ge), (bal >= 0 ? '+' : '−') + U.num(Math.abs(bal)));
     $('.bar b', ge).style.width = (r.enUse > 0 ? Math.min(100, r.enProd / r.enUse * 100) : 100).toFixed(1) + '%';
     ge.classList.toggle('neg', bal < 0);
+    setText(ert, r.factor < 1 ? 'Minen ' + Math.round(r.factor * 100) + ' %' : '');
+    ert.classList.toggle('bad', r.factor < 1);
+    U.renderJobs();
     setText($('#relN'), U.num(S.relikte));
     const un = E.unread(S), dot = $('#funkN');
     dot.hidden = un === 0; setText(dot, un > 99 ? '99+' : String(un));
     const hos = U.hostile()[0], bar = $('#alarmBar');
     bar.hidden = !hos;
     if (hos) { const tp = E.planet(S, hos.tpid); setText($('#alarmTxt'), 'Angriff auf ' + (tp ? tp.name : '?') + ' in ' + U.dur(hos.t1 - S.t)); }
+  };
+  /* Statusleiste unter den Füllständen: Bau und Werft des gewählten Planeten, dazu die Forschung. Immer sichtbar, auf jedem Reiter.
+     Restzeit und Balken laufen über data-cd und data-pb mit (patchLive). */
+  U.renderJobs = function () {
+    const S = U.S, p = U.cur(), slots = [];
+    /* Für Vorleser steht dabei, was läuft; sichtbar sind Platz, Restzeit und Balken */
+    const slot = (label, sub, what, start, end, more) => '<button class="job' + (end ? '' : ' idle') + '" data-a="jump" data-v="ausbau" data-s="' + sub + '">' +
+      '<span class="jl">' + label + '</span>' + (end ? '<span class="vh">' + esc(what) + ', fertig in </span><span class="jt" data-cd="' + end + '"></span>' +
+        (more > 0 ? '<span class="jq" aria-hidden="true">+' + more + '</span><span class="vh">, ' + more + ' weitere in der Schleife</span>' : '') : '<span class="jt">frei</span>') +
+      '<i class="pb" aria-hidden="true">' + (end ? '<b data-pb="' + end + '" data-s="' + start + '"></b>' : '') + '</i></button>';
+    const b = p.bq[0];
+    slots.push(slot('Bau', 'gebaeude', b ? D.BLD[b.id].name + ' Stufe ' + b.lvl : '', b ? b.start : 0, b ? b.end : 0, p.bq.length - 1));
+    const t = S.rq[0];
+    slots.push(t || S.planets.some(x => x.bld.labor > 0) ? slot('Labor', 'forschung', t ? D.TECH[t.id].name + ' Stufe ' + t.lvl : '', t ? t.start : 0, t ? t.end : 0, S.rq.length - 1) : '<span></span>');
+    const u = p.sq[0];                                // die ganze Serie: vom ersten bis zum letzten Stück
+    slots.push(u || p.bld.werft > 0 ? slot('Werft', u && u.k === 'd' ? 'abwehr' : 'werft', u ? u.n + '× ' + E.unitDef(u.k, u.id).name : '',
+      u ? u.next - (u.done + 1) * u.unit : 0, u ? u.next + (u.n - u.done - 1) * u.unit : 0, p.sq.length - 1) : '<span></span>');
+    const html = slots.join('');
+    if (html !== U._jobs) { U._jobs = html; $('#jobs').innerHTML = html; }
   };
   U.renderTabs = function () {
     const S = U.S, ui = U.ui, m = E.missionState(S);

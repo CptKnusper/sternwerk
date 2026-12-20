@@ -976,6 +976,16 @@
     }
     return { m: m, idx: s.mission, total: D.MISSIONS.length, cur: Math.min(cur, need), need: need, done: cur >= need };
   };
+  /* Passt eine Belohnung ins Lager von p? over: was je Rohstoff darüber hinausginge. Verloren geht nichts,
+     aber über dem Lager steht die Förderung still. Die Oberfläche fragt deshalb vorher nach. */
+  E.rewardFit = function (s, p, r) {
+    const cap = E.rates(s, p, s.t).cap, over = {}; let ok = true;
+    for (const k of D.RES) {
+      const add = r[k] || 0, o = Math.floor(p.res[k] + add - cap[k]);
+      if (add > 0 && o > 0) { over[k] = Math.min(o, add); ok = false; }
+    }
+    return { ok: ok, over: over };
+  };
   E.claimMission = function (s, p) {
     const st = E.missionState(s);
     if (!st || !st.done) return fail('Der Auftrag ist noch nicht erfüllt');

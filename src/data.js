@@ -8,7 +8,7 @@
   'use strict';
   const D = {};
 
-  D.VERSION = '1.4.0';
+  D.VERSION = '1.4.1';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
