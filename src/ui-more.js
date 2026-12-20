@@ -87,7 +87,7 @@
     let h = '<div class="sec"><h2>Megaprojekte</h2><p class="note">Vier Großbauten für dein ganzes Reich, jeder in fünf Etappen. Bezahlt wird aus dem Lager von ' + esc(p.name) + ', jede Etappe kostet das Doppelte der vorigen.</p></div>';
     for (const id of D.MEGA.order) {
       const def = D.MEGA[id], i = E.megaInfo(S, p, id), next = i.lvl + 1, full = i.lvl >= i.max;
-      h += '<div class="card mega' + (i.end ? ' act' : '') + '"><div class="mega-h">' + megaArt(id, i.lvl, !!i.end) + '<div class="grow"><h3>' + def.name + '</h3><div class="k">' + (full ? 'Vollendet' : i.lvl ? 'Etappe ' + i.lvl + ' von ' + i.max : 'Noch nicht begonnen') + '</div><p>' + def.desc + '</p></div></div>' +
+      h += '<div class="card mega' + (i.end ? ' act' : '') + '"><div class="mega-h">' + megaArt(id, i.lvl, !!i.end) + '<div class="grow"><h3>' + def.name + '</h3><div class="k">' + (full ? 'Vollendet' : i.end ? 'Etappe ' + (i.lvl + 1) + ' von ' + i.max + ' im Bau' : i.lvl ? i.lvl + ' von ' + i.max + ' Etappen fertig' : 'Noch nicht begonnen') + '</div><p>' + def.desc + '</p></div></div>' +
         '<p>' + def.eff + (def.done ? ' ' + def.done : '') + '</p>';
       if (i.end) {
         const left = i.end - S.t, c = left > 20000 ? E.speedCost(left) : 0;
@@ -215,13 +215,14 @@
     return '<div class="chips" style="margin-top:10px">' + (S.tpl || []).map(t => '<button class="chip" data-a="tplUse" data-id="' + t.id + '">' + esc(t.name) + '</button>').join('') +
       '<button class="chip" data-a="tplSave">Auswahl als Vorlage speichern</button></div>';
   };
+  const taken = (n, max, what) => n + ' von ' + max + ' ' + what + (n === 1 ? ' ist' : ' sind') + ' belegt.';
   X.sendExtra = function (sh, t) {
     const S = U.S; let h = '';
     if (sh.m === 'eroberung' && t.kind === 'npc') {
       const tr = E.tributeOf(t.npc.k, t.lvl);
       h += '<h3>Nach dem Sieg</h3><div class="chips">' + [['tribut', 'Als Tributwelt halten'], ['kolonie', 'Als Kolonie übernehmen']].map(c => '<button class="chip" data-a="sendMode" data-v="' + c[0] + '" aria-pressed="' + ((sh.mode || 'tribut') === c[0]) + '">' + c[1] + '</button>').join('') + '</div>' +
-        '<p class="note" style="margin-top:8px">' + (sh.mode === 'kolonie' ? 'Die Welt wird dein Planet, die Minen laufen schon, und die Flotte bleibt als Besatzung dort. ' + S.planets.length + ' von ' + E.maxPlanets(S) + ' Planeten sind belegt.'
-          : 'Die Welt zahlt je Stunde ' + E.lootText(res3(tr)) + ' an deine Heimatwelt. ' + E.vassals(S).length + ' von ' + E.maxVassals(S) + ' Tributwelten sind belegt.') + ' Du musst den Kampf gewinnen, das Siedlerschiff wird dabei verbraucht.</p>';
+        '<p class="note" style="margin-top:8px">' + (sh.mode === 'kolonie' ? 'Die Welt wird dein Planet, die Minen laufen schon, und die Flotte bleibt als Besatzung dort. ' + taken(S.planets.length, E.maxPlanets(S), 'Planeten')
+          : 'Die Welt zahlt je Stunde ' + E.lootText(res3(tr)) + ' an deine Heimatwelt. ' + taken(E.vassals(S).length, E.maxVassals(S), 'Tributwelten')) + ' Du musst den Kampf gewinnen, das Siedlerschiff wird dabei verbraucht.</p>';
     }
     if (X.canRepeat(sh)) {
       h += '<h3>Wiederholen</h3><div class="chips">' + [['0', 'Einmal fliegen'], ['1', 'Als Dauerauftrag']].map(c => '<button class="chip" data-a="sendRep" data-v="' + c[0] + '" aria-pressed="' + (!!sh.rep === (c[0] === '1')) + '">' + c[1] + '</button>').join('') + '</div>';
@@ -230,7 +231,7 @@
         (sh.m === 'transport' ? ', mit derselben Fracht. Liegt weniger als die Hälfte davon im Lager, wartet sie.'
           : sh.m === 'bergung' ? ', sobald am Ziel Trümmer treiben. Bringen drei Flüge hintereinander weniger ein, als sie an Helium-3 kosten, endet der Auftrag.'
           : '. Der Auftrag endet, wenn die Flotte fällt, wenn er Schiffe im Wert der halben Flotte gekostet hat oder wenn drei Flüge hintereinander weniger Beute bringen, als sie an Helium-3 kosten.') + ' ' +
-        (S.orders || []).length + ' von ' + E.orderSlots(S) + ' Daueraufträgen sind belegt.</p>';
+        taken((S.orders || []).length, E.orderSlots(S), 'Daueraufträgen') + '</p>';
     }
     return h;
   };
@@ -244,7 +245,13 @@
     const t = (U.S.tpl || []).find(x => x.id === +d.id), p = U.cur(), sh = U.ui.sheet;
     if (!t) return;
     let short = false;
-    for (const id of D.SHIP_ORDER) { const want = sh && sh.m === 'spionage' && id !== 'sonde' ? 0 : t.ships[id] || 0, n = Math.min(want, p.ships[id] || 0); if (n < want) short = true; U.ui.qty['f:' + id] = n ? String(n) : ''; }
+    for (const id of D.SHIP_ORDER) {
+      let want = sh && sh.m === 'spionage' && id !== 'sonde' ? 0 : t.ships[id] || 0;
+      if (id === 'siedler' && sh && (sh.m === 'eroberung' || sh.m === 'kolonie')) want = Math.max(want, 1);        // ohne Siedlerschiff gäbe es nichts zu erobern oder zu gründen
+      const n = Math.min(want, p.ships[id] || 0);
+      if (n < want) short = true;
+      U.ui.qty['f:' + id] = n ? String(n) : '';
+    }
     if (short) U.toast('Auf ' + p.name + ' stehen nicht alle Schiffe der Vorlage');
   };
   A.tplDel = d => { E.tplDelete(U.S, +d.id); U.save(); };

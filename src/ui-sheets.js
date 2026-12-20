@@ -200,7 +200,7 @@
       const P = D.POS[sh.pos], can = S.planets.length < E.maxPlanets(S);
       body = '<p>' + t.info.typeName + ' mit ' + t.info.fields + ' Feldern' + (t.info.trait === 'weit' ? ', besonders weitläufig' : t.info.trait ? ', ' + D.TRAIT[t.info.trait].name.toLowerCase() + ' (' + D.TRAIT[t.info.trait].text + ')' : '') + '.</p>' +
         '<table class="tbl"><tbody><tr><td>Solarenergie</td><td>' + Math.round(P.solar * 100) + ' %</td></tr><tr><td>Helium-3</td><td>' + Math.round(P.he3 * 100) + ' %</td></tr><tr><td>Temperatur</td><td>' + (P.temp > 0 ? '+' : '−') + Math.abs(P.temp) + ' °C</td></tr></tbody></table>' +
-        '<p style="margin-top:10px">' + (can ? 'Du kannst hier eine Kolonie gründen. Das Siedlerschiff wird dabei verbraucht.' : 'Für eine weitere Kolonie fehlt Astrokartografie: ' + S.planets.length + ' von ' + E.maxPlanets(S) + ' Planeten sind belegt.') + '</p>';
+        '<p style="margin-top:10px">' + (can ? 'Du kannst hier eine Kolonie gründen. Das Siedlerschiff wird dabei verbraucht.' : 'Für eine weitere Kolonie fehlt Astrokartografie: ' + S.planets.length + ' von ' + E.maxPlanets(S) + ' Planeten ' + (S.planets.length === 1 ? 'ist' : 'sind') + ' belegt.') + '</p>';
       foot = btn('kolonie', 'Kolonie gründen', !can ? 'Astrokartografie fehlt' : !(p.ships.siedler >= 1) ? 'kein Siedlerschiff auf ' + esc(p.name) : '');
     }
     if (t.debris) {

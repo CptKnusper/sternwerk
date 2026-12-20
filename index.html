@@ -5934,7 +5934,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       const P = D.POS[sh.pos], can = S.planets.length < E.maxPlanets(S);
       body = '<p>' + t.info.typeName + ' mit ' + t.info.fields + ' Feldern' + (t.info.trait === 'weit' ? ', besonders weitläufig' : t.info.trait ? ', ' + D.TRAIT[t.info.trait].name.toLowerCase() + ' (' + D.TRAIT[t.info.trait].text + ')' : '') + '.</p>' +
         '<table class="tbl"><tbody><tr><td>Solarenergie</td><td>' + Math.round(P.solar * 100) + ' %</td></tr><tr><td>Helium-3</td><td>' + Math.round(P.he3 * 100) + ' %</td></tr><tr><td>Temperatur</td><td>' + (P.temp > 0 ? '+' : '−') + Math.abs(P.temp) + ' °C</td></tr></tbody></table>' +
-        '<p style="margin-top:10px">' + (can ? 'Du kannst hier eine Kolonie gründen. Das Siedlerschiff wird dabei verbraucht.' : 'Für eine weitere Kolonie fehlt Astrokartografie: ' + S.planets.length + ' von ' + E.maxPlanets(S) + ' Planeten sind belegt.') + '</p>';
+        '<p style="margin-top:10px">' + (can ? 'Du kannst hier eine Kolonie gründen. Das Siedlerschiff wird dabei verbraucht.' : 'Für eine weitere Kolonie fehlt Astrokartografie: ' + S.planets.length + ' von ' + E.maxPlanets(S) + ' Planeten ' + (S.planets.length === 1 ? 'ist' : 'sind') + ' belegt.') + '</p>';
       foot = btn('kolonie', 'Kolonie gründen', !can ? 'Astrokartografie fehlt' : !(p.ships.siedler >= 1) ? 'kein Siedlerschiff auf ' + esc(p.name) : '');
     }
     if (t.debris) {
@@ -6335,7 +6335,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     let h = '<div class="sec"><h2>Megaprojekte</h2><p class="note">Vier Großbauten für dein ganzes Reich, jeder in fünf Etappen. Bezahlt wird aus dem Lager von ' + esc(p.name) + ', jede Etappe kostet das Doppelte der vorigen.</p></div>';
     for (const id of D.MEGA.order) {
       const def = D.MEGA[id], i = E.megaInfo(S, p, id), next = i.lvl + 1, full = i.lvl >= i.max;
-      h += '<div class="card mega' + (i.end ? ' act' : '') + '"><div class="mega-h">' + megaArt(id, i.lvl, !!i.end) + '<div class="grow"><h3>' + def.name + '</h3><div class="k">' + (full ? 'Vollendet' : i.lvl ? 'Etappe ' + i.lvl + ' von ' + i.max : 'Noch nicht begonnen') + '</div><p>' + def.desc + '</p></div></div>' +
+      h += '<div class="card mega' + (i.end ? ' act' : '') + '"><div class="mega-h">' + megaArt(id, i.lvl, !!i.end) + '<div class="grow"><h3>' + def.name + '</h3><div class="k">' + (full ? 'Vollendet' : i.end ? 'Etappe ' + (i.lvl + 1) + ' von ' + i.max + ' im Bau' : i.lvl ? i.lvl + ' von ' + i.max + ' Etappen fertig' : 'Noch nicht begonnen') + '</div><p>' + def.desc + '</p></div></div>' +
         '<p>' + def.eff + (def.done ? ' ' + def.done : '') + '</p>';
       if (i.end) {
         const left = i.end - S.t, c = left > 20000 ? E.speedCost(left) : 0;
@@ -6463,13 +6463,14 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return '<div class="chips" style="margin-top:10px">' + (S.tpl || []).map(t => '<button class="chip" data-a="tplUse" data-id="' + t.id + '">' + esc(t.name) + '</button>').join('') +
       '<button class="chip" data-a="tplSave">Auswahl als Vorlage speichern</button></div>';
   };
+  const taken = (n, max, what) => n + ' von ' + max + ' ' + what + (n === 1 ? ' ist' : ' sind') + ' belegt.';
   X.sendExtra = function (sh, t) {
     const S = U.S; let h = '';
     if (sh.m === 'eroberung' && t.kind === 'npc') {
       const tr = E.tributeOf(t.npc.k, t.lvl);
       h += '<h3>Nach dem Sieg</h3><div class="chips">' + [['tribut', 'Als Tributwelt halten'], ['kolonie', 'Als Kolonie übernehmen']].map(c => '<button class="chip" data-a="sendMode" data-v="' + c[0] + '" aria-pressed="' + ((sh.mode || 'tribut') === c[0]) + '">' + c[1] + '</button>').join('') + '</div>' +
-        '<p class="note" style="margin-top:8px">' + (sh.mode === 'kolonie' ? 'Die Welt wird dein Planet, die Minen laufen schon, und die Flotte bleibt als Besatzung dort. ' + S.planets.length + ' von ' + E.maxPlanets(S) + ' Planeten sind belegt.'
-          : 'Die Welt zahlt je Stunde ' + E.lootText(res3(tr)) + ' an deine Heimatwelt. ' + E.vassals(S).length + ' von ' + E.maxVassals(S) + ' Tributwelten sind belegt.') + ' Du musst den Kampf gewinnen, das Siedlerschiff wird dabei verbraucht.</p>';
+        '<p class="note" style="margin-top:8px">' + (sh.mode === 'kolonie' ? 'Die Welt wird dein Planet, die Minen laufen schon, und die Flotte bleibt als Besatzung dort. ' + taken(S.planets.length, E.maxPlanets(S), 'Planeten')
+          : 'Die Welt zahlt je Stunde ' + E.lootText(res3(tr)) + ' an deine Heimatwelt. ' + taken(E.vassals(S).length, E.maxVassals(S), 'Tributwelten')) + ' Du musst den Kampf gewinnen, das Siedlerschiff wird dabei verbraucht.</p>';
     }
     if (X.canRepeat(sh)) {
       h += '<h3>Wiederholen</h3><div class="chips">' + [['0', 'Einmal fliegen'], ['1', 'Als Dauerauftrag']].map(c => '<button class="chip" data-a="sendRep" data-v="' + c[0] + '" aria-pressed="' + (!!sh.rep === (c[0] === '1')) + '">' + c[1] + '</button>').join('') + '</div>';
@@ -6478,7 +6479,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
         (sh.m === 'transport' ? ', mit derselben Fracht. Liegt weniger als die Hälfte davon im Lager, wartet sie.'
           : sh.m === 'bergung' ? ', sobald am Ziel Trümmer treiben. Bringen drei Flüge hintereinander weniger ein, als sie an Helium-3 kosten, endet der Auftrag.'
           : '. Der Auftrag endet, wenn die Flotte fällt, wenn er Schiffe im Wert der halben Flotte gekostet hat oder wenn drei Flüge hintereinander weniger Beute bringen, als sie an Helium-3 kosten.') + ' ' +
-        (S.orders || []).length + ' von ' + E.orderSlots(S) + ' Daueraufträgen sind belegt.</p>';
+        taken((S.orders || []).length, E.orderSlots(S), 'Daueraufträgen') + '</p>';
     }
     return h;
   };
@@ -6492,7 +6493,13 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const t = (U.S.tpl || []).find(x => x.id === +d.id), p = U.cur(), sh = U.ui.sheet;
     if (!t) return;
     let short = false;
-    for (const id of D.SHIP_ORDER) { const want = sh && sh.m === 'spionage' && id !== 'sonde' ? 0 : t.ships[id] || 0, n = Math.min(want, p.ships[id] || 0); if (n < want) short = true; U.ui.qty['f:' + id] = n ? String(n) : ''; }
+    for (const id of D.SHIP_ORDER) {
+      let want = sh && sh.m === 'spionage' && id !== 'sonde' ? 0 : t.ships[id] || 0;
+      if (id === 'siedler' && sh && (sh.m === 'eroberung' || sh.m === 'kolonie')) want = Math.max(want, 1);        // ohne Siedlerschiff gäbe es nichts zu erobern oder zu gründen
+      const n = Math.min(want, p.ships[id] || 0);
+      if (n < want) short = true;
+      U.ui.qty['f:' + id] = n ? String(n) : '';
+    }
     if (short) U.toast('Auf ' + p.name + ' stehen nicht alle Schiffe der Vorlage');
   };
   A.tplDel = d => { E.tplDelete(U.S, +d.id); U.save(); };
@@ -6562,7 +6569,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   'use strict';
   const U = window.SWUI;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-  const CHORDS = [[50, 57, 62, 64, 65], [46, 53, 58, 62, 69], [53, 60, 64, 65, 69], [48, 55, 60, 62, 64]];    // Dm add9, B-Dur maj7, F-Dur maj7, C add9
+  /* Weite Lagen ohne Halbtonreibung in derselben Oktave: Zwei Sinustöne im Halbtonabstand schweben rau, das wäre kein ruhiger Teppich. */
+  const CHORDS = [[50, 57, 65, 69, 76], [46, 53, 58, 62, 69], [53, 60, 64, 69, 72], [48, 55, 64, 67, 74]];    // Dm add9, B-Dur maj7, F-Dur maj7, C add9
   const PROGS = [[0, 1, 2, 3], [0, 2, 1, 3], [1, 2, 3, 0]];                                     // drei Folgen derselben vier Akkorde, je Durchgang wird neu gewählt
   const SCALE = [62, 65, 67, 69, 72, 74, 77, 79];                                               // d-Moll-Pentatonik über zwei Oktaven
   const BAR = 8, BEAT = 2, STEP = 0.2273;                                                       // STEP: Achtel bei 132 Schlägen
@@ -6600,9 +6608,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   }
   const pad = (t, chord) => {
     for (const m of chord) {
-      const low = m < 55;                               // die Bassnoten leiser, die Mittellage trägt
-      voice(t, hz(m), { bed: 1, v: low ? 0.036 : 0.05, a: 2.6, hold: 3.4, d: 4.6 });
-      voice(t, hz(m), { bed: 1, type: 'triangle', det: 6, v: low ? 0.016 : 0.03, a: 3.2, hold: 2.8, d: 4.6 });
+      const k = m < 55 ? 0.72 : m >= 72 ? 0.65 : m >= 67 ? 0.82 : 1;      // Bass und Spitze leiser, die Mittellage trägt; hohe Sinustöne stechen sonst heraus
+      voice(t, hz(m), { bed: 1, v: 0.05 * k, a: 2.6, hold: 3.4, d: 4.6 });
+      voice(t, hz(m), { bed: 1, type: 'triangle', det: 6, v: (m < 55 ? 0.022 : 0.03) * k, a: 3.2, hold: 2.8, d: 4.6 });
     }
   };
   const bell = t => { const m = SCALE[Math.floor(Math.random() * SCALE.length)]; voice(t, hz(m), { v: 0.11, a: 0.012, d: 1.9 }); voice(t, hz(m + 12), { v: 0.03, a: 0.012, d: 0.9 }); };
@@ -6615,7 +6623,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   };
   /* Kampf: Achtelfigur über den oberen vier Akkordtönen, jede zweite Gruppe eine Oktave höher, dazu ein Schlag auf jedem Viertel */
   const figure = (t, i, chord) => {
-    voice(t, hz(chord[1 + i % 4] + (Math.floor(i / 4) % 2 ? 12 : 0)), { type: 'triangle', v: 0.13, a: 0.008, hold: 0.07, d: 0.15 });
+    const m = chord[1 + i % 4], up = Math.floor(i / 4) % 2 && m + 12 <= 81 ? 12 : 0;                 // nicht höher als das zweigestrichene A, sonst wird es spitz
+    voice(t, hz(m + up), { type: 'triangle', v: 0.13, a: 0.008, hold: 0.07, d: 0.15 });
     if (i % 2 === 0) { voice(t, 96, { f2: 42, v: 0.09, a: 0.004, d: 0.2 }); voice(t, 147, { f2: 73, type: 'sawtooth', lp: 700, v: 0.18, a: 0.003, hold: 0.02, d: 0.12 }); }
   };
   function startDrone(t) {
@@ -6678,6 +6687,21 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     out.gain.setValueAtTime(1, from); bar = 0; tBar = from; tBeat = from + 1; tPulse = 0; tArp = 0; nPulse = 0;
     if (!drone && !solo) startDrone(0);
     plan(from, from + len, m, solo, urg);
+  };
+  /* Für Hörprobe und Pegelprüfung (tools): spielt einen Ablauf [[Sekunde, Stimmung, Dringlichkeit], …] so ein, wie es der Taktgeber im Spiel täte */
+  U.musicDemo = function (c, steps, total) {
+    if (c !== ctx) { ctx = c; out = null; drone = null; }
+    if (!out) build();
+    out.gain.setValueAtTime(0.0001, 0); out.gain.linearRampToValueAtTime(1, 2.5);
+    bar = 0; tBar = 0.1; tBeat = 3.1; tPulse = 0; tArp = 0; nPulse = 0;
+    startDrone(0.1);
+    for (let t = 0; t < total - 1; t += 0.25) {
+      let st = steps[0];
+      for (const s of steps) if (s[0] <= t) st = s;
+      bed.gain.setTargetAtTime(BED[st[1]], t, st[1] === 'ruhe' ? 0.8 : 0.2);
+      plan(t, t + 0.7, st[1], false, st[2] || 0);
+    }
+    out.gain.setValueAtTime(1, total - 2.5); out.gain.linearRampToValueAtTime(0.0001, total - 0.2);
   };
 })();
 

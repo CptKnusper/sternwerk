@@ -2,7 +2,7 @@
    Online wird immer die neueste Fassung geladen (Updates kommen ohne Zutun an),
    ohne Netz oder bei lahmer Verbindung kommt die zuletzt gespeicherte Fassung aus dem Cache.
    Der Spielstand liegt im localStorage und wird von Updates nicht angefasst. */
-const CACHE = 'sternwerk-fd22154707';
+const CACHE = 'sternwerk-e0771cb904';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', event => {

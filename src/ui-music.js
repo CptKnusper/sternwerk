@@ -8,7 +8,8 @@
   'use strict';
   const U = window.SWUI;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-  const CHORDS = [[50, 57, 62, 64, 65], [46, 53, 58, 62, 69], [53, 60, 64, 65, 69], [48, 55, 60, 62, 64]];    // Dm add9, B-Dur maj7, F-Dur maj7, C add9
+  /* Weite Lagen ohne Halbtonreibung in derselben Oktave: Zwei Sinustöne im Halbtonabstand schweben rau, das wäre kein ruhiger Teppich. */
+  const CHORDS = [[50, 57, 65, 69, 76], [46, 53, 58, 62, 69], [53, 60, 64, 69, 72], [48, 55, 64, 67, 74]];    // Dm add9, B-Dur maj7, F-Dur maj7, C add9
   const PROGS = [[0, 1, 2, 3], [0, 2, 1, 3], [1, 2, 3, 0]];                                     // drei Folgen derselben vier Akkorde, je Durchgang wird neu gewählt
   const SCALE = [62, 65, 67, 69, 72, 74, 77, 79];                                               // d-Moll-Pentatonik über zwei Oktaven
   const BAR = 8, BEAT = 2, STEP = 0.2273;                                                       // STEP: Achtel bei 132 Schlägen
@@ -46,9 +47,9 @@
   }
   const pad = (t, chord) => {
     for (const m of chord) {
-      const low = m < 55;                               // die Bassnoten leiser, die Mittellage trägt
-      voice(t, hz(m), { bed: 1, v: low ? 0.036 : 0.05, a: 2.6, hold: 3.4, d: 4.6 });
-      voice(t, hz(m), { bed: 1, type: 'triangle', det: 6, v: low ? 0.016 : 0.03, a: 3.2, hold: 2.8, d: 4.6 });
+      const k = m < 55 ? 0.72 : m >= 72 ? 0.65 : m >= 67 ? 0.82 : 1;      // Bass und Spitze leiser, die Mittellage trägt; hohe Sinustöne stechen sonst heraus
+      voice(t, hz(m), { bed: 1, v: 0.05 * k, a: 2.6, hold: 3.4, d: 4.6 });
+      voice(t, hz(m), { bed: 1, type: 'triangle', det: 6, v: (m < 55 ? 0.022 : 0.03) * k, a: 3.2, hold: 2.8, d: 4.6 });
     }
   };
   const bell = t => { const m = SCALE[Math.floor(Math.random() * SCALE.length)]; voice(t, hz(m), { v: 0.11, a: 0.012, d: 1.9 }); voice(t, hz(m + 12), { v: 0.03, a: 0.012, d: 0.9 }); };
@@ -61,7 +62,8 @@
   };
   /* Kampf: Achtelfigur über den oberen vier Akkordtönen, jede zweite Gruppe eine Oktave höher, dazu ein Schlag auf jedem Viertel */
   const figure = (t, i, chord) => {
-    voice(t, hz(chord[1 + i % 4] + (Math.floor(i / 4) % 2 ? 12 : 0)), { type: 'triangle', v: 0.13, a: 0.008, hold: 0.07, d: 0.15 });
+    const m = chord[1 + i % 4], up = Math.floor(i / 4) % 2 && m + 12 <= 81 ? 12 : 0;                 // nicht höher als das zweigestrichene A, sonst wird es spitz
+    voice(t, hz(m + up), { type: 'triangle', v: 0.13, a: 0.008, hold: 0.07, d: 0.15 });
     if (i % 2 === 0) { voice(t, 96, { f2: 42, v: 0.09, a: 0.004, d: 0.2 }); voice(t, 147, { f2: 73, type: 'sawtooth', lp: 700, v: 0.18, a: 0.003, hold: 0.02, d: 0.12 }); }
   };
   function startDrone(t) {
@@ -124,5 +126,20 @@
     out.gain.setValueAtTime(1, from); bar = 0; tBar = from; tBeat = from + 1; tPulse = 0; tArp = 0; nPulse = 0;
     if (!drone && !solo) startDrone(0);
     plan(from, from + len, m, solo, urg);
+  };
+  /* Für Hörprobe und Pegelprüfung (tools): spielt einen Ablauf [[Sekunde, Stimmung, Dringlichkeit], …] so ein, wie es der Taktgeber im Spiel täte */
+  U.musicDemo = function (c, steps, total) {
+    if (c !== ctx) { ctx = c; out = null; drone = null; }
+    if (!out) build();
+    out.gain.setValueAtTime(0.0001, 0); out.gain.linearRampToValueAtTime(1, 2.5);
+    bar = 0; tBar = 0.1; tBeat = 3.1; tPulse = 0; tArp = 0; nPulse = 0;
+    startDrone(0.1);
+    for (let t = 0; t < total - 1; t += 0.25) {
+      let st = steps[0];
+      for (const s of steps) if (s[0] <= t) st = s;
+      bed.gain.setTargetAtTime(BED[st[1]], t, st[1] === 'ruhe' ? 0.8 : 0.2);
+      plan(t, t + 0.7, st[1], false, st[2] || 0);
+    }
+    out.gain.setValueAtTime(1, total - 2.5); out.gain.linearRampToValueAtTime(0.0001, total - 0.2);
   };
 })();
