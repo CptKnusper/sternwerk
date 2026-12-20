@@ -259,6 +259,39 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .lg .f2 { background: var(--ivory); box-shadow: 0 0 7px var(--ivory); }
 .lg .f3 { background: var(--alarm); box-shadow: 0 0 7px var(--alarm); }
 
+/* Modelle der Schiffe und Abwehranlagen (Zeichnungen in models.js). Umrisse bleiben in jeder Größe eine Haarlinie. */
+.mdl { display: block; width: 100%; height: auto; overflow: visible; }
+.m-h1, .m-h2, .m-h3, .m-en, .m-gl, .m-c1, .m-c2, .m-c3, .m-sh { stroke: rgba(240, 233, 216, .72); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.m-h1 { fill: #23566A; } .m-h2 { fill: #1A4050; } .m-h3 { fill: #0F2C38; } .m-en { fill: #07171D; }
+.m-gl { fill: rgba(155, 216, 238, .62); } .m-c1 { fill: #9A6444; } .m-c2 { fill: #5B93A6; } .m-c3 { fill: #8473B8; }
+.m-ln { fill: none; stroke: rgba(240, 233, 216, .34); stroke-width: .7; stroke-linecap: round; }
+.m-gn { fill: none; stroke: rgba(240, 233, 216, .9); stroke-width: 1.5; stroke-linecap: round; }
+.m-ar { fill: none; stroke: rgba(240, 233, 216, .85); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.m-li { fill: var(--ivory); } .m-ac { fill: rgba(240, 233, 216, .82); } .m-ex { fill: rgba(155, 216, 238, .8); } .m-gr { fill: rgba(134, 214, 176, .8); } .m-bl { fill: var(--alarm); }
+.m-sh { fill: rgba(155, 216, 238, .1); stroke: rgba(155, 216, 238, .8); }
+/* kleines Bild in Listen */
+.mtile { flex: none; display: grid; place-items: center; width: 104px; height: 46px; padding: 0 5px; background: var(--hull); border: 1px solid var(--hair); border-radius: var(--r); }
+.mtile .mdl { max-height: 38px; }
+.mtile.sm { width: 70px; height: 34px; padding: 0 4px; } .mtile.sm .mdl { max-height: 27px; }
+.row.unit { flex-wrap: wrap; row-gap: 7px; align-items: center; }
+.unit-b { flex: 0 0 100%; min-width: 0; }
+/* große Ansicht im Blatt: Triebwerke laufen, Positionslichter blinken */
+.mstage { margin: 0 0 14px; padding: 16px 10px 34px; border-radius: var(--r); background:
+  radial-gradient(1.2px 1.2px at 8% 18%, rgba(240, 233, 216, .55) 50%, transparent 52%), radial-gradient(1px 1px at 23% 78%, rgba(240, 233, 216, .4) 50%, transparent 52%),
+  radial-gradient(1px 1px at 41% 9%, rgba(240, 233, 216, .35) 50%, transparent 52%), radial-gradient(1.3px 1.3px at 67% 86%, rgba(240, 233, 216, .5) 50%, transparent 52%),
+  radial-gradient(1px 1px at 79% 14%, rgba(240, 233, 216, .45) 50%, transparent 52%), radial-gradient(1px 1px at 93% 58%, rgba(240, 233, 216, .35) 50%, transparent 52%), var(--hull); }
+.mstage.gnd { padding-bottom: 12px; background: linear-gradient(transparent 0, transparent calc(100% - 13px), rgba(43, 85, 101, .55) calc(100% - 13px), rgba(43, 85, 101, .55) calc(100% - 12px), #0B1C23 calc(100% - 12px)), var(--hull); }
+.mfit { margin: 0 auto; }
+.mstage .mdl { animation: mbob 5s ease-in-out infinite alternate; }
+.mstage.gnd .mdl { animation: none; }
+.mstage .m-ex { transform-box: fill-box; transform-origin: 100% 50%; animation: mflame .42s ease-in-out infinite alternate; }
+.mstage .m-bl { animation: mblink 1.7s linear infinite; }
+.mdim { position: relative; height: 8px; margin-top: 9px; border: 1px solid rgba(156, 180, 186, .75); border-top: 0; }
+.mdim span { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); white-space: nowrap; font-size: 13.5px; color: var(--mute); font-variant-numeric: tabular-nums; }
+@keyframes mbob { from { transform: translateY(-1.5px); } to { transform: translateY(1.5px); } }
+@keyframes mflame { from { transform: scaleX(.7); opacity: .6; } to { transform: scaleX(1.08); opacity: 1; } }
+@keyframes mblink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .12; } }
+
 /* Kampfverlauf im Bericht */
 .kampf { display: grid; gap: 8px; justify-items: start; margin-bottom: 14px; }
 .kampf canvas { display: block; width: 100%; height: 196px; }

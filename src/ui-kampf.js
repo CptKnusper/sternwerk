@@ -6,8 +6,7 @@
   'use strict';
   const U = window.SWUI, E = U.E, D = U.D, TAU = Math.PI * 2;
   const HH = 196, TOP = 40, T_IN = 0.9, T_END = 1.3;
-  const SIZE = { sonde: 4, kurier: 7, wespe: 6, falke: 8, berger: 10, frachter: 11, siedler: 12, korvette: 11, kreuzer: 15, belagerer: 16, dread: 21, titan: 30,
-    flak: 5, pulslaser: 5, railgun: 7, ionen: 6, plasma: 10, kuppel: 0 };
+  const SIZE = U.MSIZE;                                 // Größenverhältnis der Figuren (ui-models.js)
   const MINE = '240,233,216', FOE = '243,118,90', AMBER = '242,177,58', GO = '134,214,176';
   const PAL = { glut: '#B8431F', wueste: '#B07E45', fels: '#7C7773', garten: '#2F7D7E', tundra: '#5D8587', eis: '#6C9EBD' };
   const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -41,7 +40,7 @@
       }
     };
     const bySize = D.SHIP_ORDER.slice().sort((a, b) => SIZE[b] - SIZE[a]);
-    add('a', r.att.before, bySize, D.SHIP, 7); add('s', r.def.ships.before, bySize, D.SHIP, 7); add('d', r.def.def.before, D.DEF_ORDER, D.DEF, 3);
+    add('a', r.att.before, bySize, D.SHIP, 5); add('s', r.def.ships.before, bySize, D.SHIP, 5); add('d', r.def.def.before, D.DEF_ORDER, D.DEF, 2);
     const shots = [], power = { l: [1], r: [1] }, tot = { l: 0, r: 0 }, units = { l: [0], r: [0] };
     for (const gr of groups) { const sd = gr.side === 'a' ? 'l' : 'r'; tot[sd] += gr.n0 * gr.w; units[sd][0] += gr.n0; }
     const alive = new Array(fig.length).fill(true);
@@ -90,47 +89,28 @@
     const place = (list, left) => {
       if (!list.length) return;
       list = list.slice().reverse();                                       // vorn beginnen
-      const fit = z => list.reduce((a, o) => a + SIZE[o.gr.id] * z + 9, 0);
-      let z = 1.9; while (z > 0.7 && fit(z) > room) z -= 0.1;
-      const squeeze = Math.min(1, room / fit(z));                            // sehr viele Typen: Spalten rücken zusammen
+      /* Nachbarspalten stehen um eine halbe Reihe versetzt und greifen ineinander. So bleibt Platz für größere Schiffe. */
+      const fit = z => list.reduce((a, o) => a + SIZE[o.gr.id] * z * 0.66 + 4, 0) + SIZE[list[list.length - 1].gr.id] * z * 0.34;
+      let z = 2.6; while (z > 0.9 && fit(z) > room) z -= 0.1;
+      const squeeze = Math.min(1, room / fit(z));                            // sehr viele Typen: Spalten rücken weiter zusammen
       let x = left ? mid - gap : mid + gap;
-      for (const o of list) {
-        const len = SIZE[o.gr.id] * z, cw = (len + 9) * squeeze, cx = left ? x - cw / 2 : x + cw / 2, g0 = o.gr.g0, sp = Math.min(len * 0.8 + 9, fieldH / g0);
+      list.forEach((o, ci) => {
+        const len = SIZE[o.gr.id] * z, cx = left ? x - len / 2 : x + len / 2, g0 = o.gr.g0;
+        const sp = Math.min(len * 0.42 + 12, fieldH / (g0 + 0.5)), shift = (ci % 2 ? 0.25 : -0.25) * sp;
         for (let k = 0; k < g0; k++) {
           const off = k - (g0 - 1) / 2;
-          pos[o.gr.first + k] = { x: cx - (left ? 1 : -1) * Math.abs(off) * 2.6, y: midY + off * sp, s: len / 2, dir: left ? 1 : -1 };
+          pos[o.gr.first + k] = { x: cx - (left ? 1 : -1) * Math.abs(off) * 2.6, y: midY + off * sp + shift, s: len / 2, dir: left ? 1 : -1 };
         }
-        x += left ? -cw : cw;
-      }
+        x += (left ? -1 : 1) * (len * 0.66 + 4) * squeeze;
+      });
     };
     place(cols('a'), true); place(cols('s'), false);
     guns.forEach((j, i) => {
       const dome = s.fig[j].id === 'kuppel', span = 0.4, th = Math.PI + (guns.length === 1 || dome ? 0 : (i / (guns.length - 1) - 0.5) * 2 * span);
-      pos[j] = planet ? { x: P.cx + Math.cos(th) * (P.R + 4), y: P.cy + Math.sin(th) * (P.R + 4), s: SIZE[s.fig[j].id] * 0.7, dir: -1, th: th, dome: dome }
+      pos[j] = planet ? { x: P.cx + Math.cos(th) * (P.R + 0.5), y: P.cy + Math.sin(th) * (P.R + 0.5), s: SIZE[s.fig[j].id] * 0.7, dir: -1, th: th, dome: dome }
         : { x: w - 14, y: TOP + 14 + i * (fieldH - 28) / Math.max(1, guns.length - 1), s: SIZE[s.fig[j].id] * 0.7, dir: -1, th: Math.PI, dome: dome };
     });
     return { pos: pos, P: P };
-  }
-
-  function hull(g, id, s) {                             // Umriss mit der Nase nach rechts, halbe Länge s
-    const p = (pts) => { g.beginPath(); g.moveTo(pts[0] * s, pts[1] * s); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i] * s, pts[i + 1] * s); g.closePath(); g.fill(); };
-    switch (id) {
-      case 'sonde': p([1, 0, 0, -0.7, -1, 0, 0, 0.7]); break;
-      case 'wespe': p([1, 0, -0.8, -0.75, -0.35, 0, -0.8, 0.75]); break;
-      case 'falke': p([1, 0, -0.2, -0.35, -1, -0.9, -0.6, 0, -1, 0.9, -0.2, 0.35]); break;
-      case 'korvette': p([1, 0, -0.2, -0.3, -1, -0.52, -0.75, 0, -1, 0.52, -0.2, 0.3]); break;
-      case 'kreuzer': p([1, 0, 0.45, -0.3, -0.7, -0.36, -1, -0.2, -1, 0.2, -0.7, 0.36, 0.45, 0.3]); break;
-      case 'belagerer': p([0.55, -0.38, -1, -0.38, -1, 0.38, 0.55, 0.38]); g.fillRect(0.5 * s, -0.07 * s, 0.7 * s, 0.14 * s); break;
-      case 'dread': p([1, 0, 0.3, -0.4, -0.8, -0.5, -1, -0.25, -1, 0.25, -0.8, 0.5, 0.3, 0.4]); break;
-      case 'titan': p([1, 0, 0.6, -0.22, 0.1, -0.3, -0.5, -0.5, -1, -0.42, -1, 0.42, -0.5, 0.5, 0.1, 0.3, 0.6, 0.22]); break;
-      default: p([1, 0, 0.5, -0.42, -1, -0.42, -1, 0.42, 0.5, 0.42]);      // Frachter, Kurier, Bergungs- und Siedlerschiff
-    }
-  }
-  function gun(g, id, s) {                              // Geschütz, Rohr zeigt nach rechts (wird gedreht)
-    g.fillRect(-s * 0.7, -s * 0.7, s * 1.4, s * 1.4);
-    const len = id === 'railgun' ? 2.6 : id === 'plasma' ? 1.9 : id === 'ionen' ? 1.2 : 2, th = id === 'plasma' ? 0.5 : 0.22;
-    g.fillRect(0, -s * th, s * len, s * th * 2);
-    if (id === 'flak') g.fillRect(0, s * 0.35, s * len, s * 0.3);
   }
 
   function draw(cv, k, t) {
@@ -175,15 +155,12 @@
         g.fillStyle = 'rgba(155,216,238,.08)'; g.beginPath(); g.arc(P.cx, P.cy, P.R + 13, Math.PI - 0.5, Math.PI + 0.5); g.arc(P.cx, P.cy, P.R, Math.PI + 0.5, Math.PI - 0.5, true); g.fill();
         return;
       }
-      g.save(); g.translate(q[0], q[1]); g.fillStyle = 'rgb(' + c + ')';
-      if (f.side === 'd') { g.rotate(p.th); gun(g, f.id, p.s); }
-      else {
-        if (p.dir < 0) g.scale(-1, 1);
-        hull(g, f.id, p.s);
-        const fl = 2 + p.s * 0.25 + Math.abs(Math.sin(t * 9 + f.ph)) * (1.5 + p.s * 0.12);                              // Triebwerk
-        g.fillStyle = 'rgba(' + c + ',.45)'; g.fillRect(-p.s - 1.5 - fl, -Math.max(0.6, p.s * 0.09), fl, Math.max(1.2, p.s * 0.18));
+      if (f.side === 'd') { U.mdraw(g, f.id, q[0], q[1], 11 + SIZE[f.id] * 1.3, 'rgb(' + c + ')', false, p.th + Math.PI / 2); return; }      // Geschütz steht auf dem Planetenrand
+      U.mdraw(g, f.id, q[0], q[1], p.s * 2, 'rgb(' + c + ')', p.dir < 0);
+      if (f.id !== 'sonde') {                                                // Triebwerksstrahl
+        const fl = 2 + p.s * 0.3 + Math.abs(Math.sin(t * 9 + f.ph)) * (1.5 + p.s * 0.14), fh = Math.max(1.2, p.s * 0.16);
+        g.fillStyle = 'rgba(155,216,238,.6)'; g.fillRect(p.dir > 0 ? q[0] - p.s - fl + 1 : q[0] + p.s - 1, q[1] - fh / 2, fl, fh);
       }
-      g.restore();
     });
 
     /* Schüsse und Einschläge */

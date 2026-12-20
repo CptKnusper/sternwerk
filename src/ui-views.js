@@ -27,7 +27,7 @@
     if (kinds.indexOf('tech') >= 0) S.rq.forEach((q, i) => { h += line(q.id, D.TECH[q.id].name, 'Stufe ' + q.lvl, i, q, i === 0, 'cancelResearch', 'tech'); });
     if (kinds.indexOf('unit') >= 0) p.sq.forEach((q, i) => {
       const def = E.unitDef(q.k, q.id);
-      h += '<div class="row"><span class="ico sm">' + ic(q.id) + '</span><div class="grow"><div class="ttl">' + q.n + '× ' + def.name + ' <span class="lv">' + q.done + ' fertig</span></div>' +
+      h += '<div class="row"><span class="mtile sm">' + U.mthumb(q.id) + '</span><div class="grow"><div class="ttl">' + q.n + '× ' + def.name + ' <span class="lv">' + q.done + ' fertig</span></div>' +
         (i === 0 ? '<div class="sub">nächste Einheit in <span class="num" data-cd="' + q.next + '"></span>, alle in <span class="num" data-cd="' + (q.next + (q.n - q.done - 1) * q.unit) + '"></span></div><div class="pb"><b data-pb="' + q.next + '" data-s="' + (q.next - q.unit) + '"></b></div>'
           : '<div class="sub">wartet in der Schleife</div>') +
         '</div><button class="icon-btn" data-a="cancelUnit" data-i="' + i + '" aria-label="' + def.name + ' abbrechen">' + ic('close') + '</button></div>';
@@ -197,7 +197,7 @@
   function unitRow(p, kind, id) {
     const S = U.S, def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), have = (kind === 's' ? p.ships[id] : p.def[id]) || 0, k = kind + ':' + id;
     const q = Math.max(0, Math.floor(Number(U.ui.qty[k]) || 0));
-    const title = '<div class="ttl">' + def.name + ' <span class="lv">' + (have ? num(have) + ' vorhanden' : 'keine vorhanden') + '</span></div>';
+    const title = '<div class="ttl">' + def.name + '</div><div class="sub">' + (have ? num(have) + ' vorhanden' : 'keine vorhanden') + '</div>';
     let body;
     if (i.locked) body = lockLine(i.miss);
     else {
@@ -208,7 +208,8 @@
         '<button class="chip" data-a="qty" data-k="' + k + '" data-d="max"' + (i.max < 1 ? ' disabled' : '') + '>max. ' + num(i.max) + '</button>' +
         '<button class="btn sm" data-a="produce" data-k="' + kind + '" data-id="' + id + '"' + (q < 1 || q > i.max ? ' disabled' : '') + '>Bauen</button></div>';
     }
-    return '<div class="row' + (i.locked ? ' locked' : '') + '" style="align-items:flex-start"><button class="ico" data-a="info" data-k="' + (kind === 's' ? 'ship' : 'def') + '" data-id="' + id + '" aria-label="Details zu ' + def.name + '">' + ic(id) + '</button><div class="grow">' + title + body + '</div></div>';
+    return '<div class="row unit' + (i.locked ? ' locked' : '') + '"><button class="mtile" data-a="info" data-k="' + (kind === 's' ? 'ship' : 'def') + '" data-id="' + id + '" aria-label="Details zu ' + def.name + '">' + U.mthumb(id) + '</button>' +
+      '<div class="grow">' + title + '</div><div class="unit-b">' + body + '</div></div>';
   }
   function units(p, kind) {
     if (!(p.bld.werft > 0)) return '<div class="card"><h3>Keine Raumwerft auf ' + esc(p.name) + '</h3><p>Schiffe und Verteidigungsanlagen entstehen in der Raumwerft. Sie braucht eine Montagehalle der Stufe 2.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
@@ -240,7 +241,7 @@
     const ids = D.SHIP_ORDER.filter(id => p.ships[id] >= 1);
     if (!ids.length) h += '<p class="empty">Hier stehen keine Schiffe. Gebaut werden sie unter Ausbau, Werft.</p>';
     else {
-      for (const id of ids) h += '<div class="row"><button class="ico sm" data-a="info" data-k="ship" data-id="' + id + '" aria-label="Details zu ' + D.SHIP[id].name + '">' + ic(id) + '</button><div class="grow"><div class="ttl">' + D.SHIP[id].name + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
+      for (const id of ids) h += '<div class="row"><button class="mtile sm" data-a="info" data-k="ship" data-id="' + id + '" aria-label="Details zu ' + D.SHIP[id].name + '">' + U.mthumb(id) + '</button><div class="grow"><div class="ttl">' + D.SHIP[id].name + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
       h += '<div class="sec"><button class="btn" data-a="jump" data-v="galaxie" data-g="system">Ziel in der Galaxie wählen</button><p class="note" style="margin-top:8px">Flotten startest du, indem du in der Galaxie ein Ziel antippst.</p></div>';
     }
     const defs = D.DEF_ORDER.filter(id => p.def[id] >= 1);
@@ -423,6 +424,7 @@
       sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist.') +
+      sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder in der Flottenliste auf das Bild, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
       sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
       sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück. Jeder Kampfbericht spielt die Schlacht Runde für Runde ab.') +
       sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +

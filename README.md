@@ -6,6 +6,8 @@ Rohstoffe fördern (Erz, Silikat, Helium-3), Gebäude ausbauen, forschen, Schiff
 
 Seit Version 1.1: Werksansicht (der Planet von der Oberfläche, alle Gebäude als Panorama), Galaxiekarte mit sichtbaren Flottenbewegungen, Zeitleisten für jede Flotte (Ankunft und Heimkehr) und Kampfberichte, die die Schlacht Runde für Runde abspielen.
 
+Seit Version 1.2: gezeichnete Modelle für alle zwölf Schiffe und sechs Abwehranlagen, zu sehen in Werft, Flottenliste und Schiffsblatt, im Kampf und über der Werksansicht.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.
@@ -26,6 +28,8 @@ Der Spielstand liegt nur auf dem Gerät (localStorage, Schlüssel `sternwerk:sav
 | `src/ui-werk.js` | Werksansicht: zeichnet Landschaft und Gebäude je nach Stufe, dazu alles, was sich bewegt. |
 | `src/ui-map.js` | Galaxiekarte: Sternenarm als Spirale, Flotten als bewegte Punkte. |
 | `src/ui-kampf.js` | Kampfanimation: berechnet aus einem Kampfbericht den Ablauf und spielt ihn ab. |
+| `src/models.js` | Modelle der Schiffe und Abwehranlagen als Vektorzeichnungen (eine Liste von Teilen je Modell). |
+| `src/ui-models.js` | Zeigt die Modelle: kleines Bild für Listen, große Ansicht im Blatt, Figuren für Kampf und Werksansicht. |
 | `src/style.css`, `src/icons.js` | Gestaltung und Symbole. |
 | `pwa/` | Vorlagen für Service Worker und Manifest, App-Icon als SVG. |
 | `tools/` | Bauen, Tests, Tempo-Simulation, Klickprüfungen im iPhone-Format (`shot*.js`, `monkey.js`, brauchen Playwright). |

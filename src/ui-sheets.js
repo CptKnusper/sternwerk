@@ -89,7 +89,7 @@
     if (ship) t += row('Laderaum', num(def.cargo * (1 + 0.08 * (T.hyper || 0)))) + row('Tempo', num(def.speed * (1 + 0.1 * (T.antrieb || 0)))) + row('He-3 je Flug (Grundwert)', num(def.fuel));
     let rf = '';
     if (def.rf) rf = '<h3>Salven</h3><p>' + Object.keys(def.rf).map(k => def.rf[k] + ' Schüsse gegen ' + (k === '_def' ? 'Verteidigungsanlagen' : (D.SHIP[k] || D.DEF[k]).name)).join(', ') + '. Gegen alles andere ein Schuss je Runde.</p>';
-    return { title: def.name, body: '<p>' + def.desc + '</p>' + reqLine(p, def.req) + '<h3>Werte mit deiner Forschung</h3><table class="tbl"><tbody>' + t + '</tbody></table>' + rf +
+    return { title: def.name, body: U.mstage(id, def.name) + '<p>' + def.desc + '</p>' + reqLine(p, def.req) + '<h3>Werte mit deiner Forschung</h3><table class="tbl"><tbody>' + t + '</tbody></table>' + rf +
       '<h3>Kosten je Stück</h3><div class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(E.unitTime(def, p)) + '</span></div>' };
   };
 
@@ -199,7 +199,7 @@
     const ids = D.SHIP_ORDER.filter(id => p.ships[id] >= 1 && (sh.m !== 'spionage' || id === 'sonde'));
     h += '<h3>Schiffe</h3>';
     if (!ids.length) h += '<p>Auf ' + esc(p.name) + ' steht kein passendes Schiff.</p>';
-    for (const id of ids) h += '<div class="row" style="min-height:0;padding:8px 0"><span class="ico sm">' + ic(id) + '</span><div class="grow"><div class="ttl" style="font-weight:500">' + D.SHIP[id].name + '</div><div class="sub">' + num(p.ships[id]) + ' vorhanden</div></div>' +
+    for (const id of ids) h += '<div class="row" style="min-height:0;padding:8px 0"><span class="mtile sm">' + U.mthumb(id) + '</span><div class="grow"><div class="ttl" style="font-weight:500">' + D.SHIP[id].name + '</div><div class="sub">' + num(p.ships[id]) + ' vorhanden</div></div>' +
       U.qtyCtl('f:' + id, p.ships[id]) + '</div>';
     if (ids.length > 1) h += '<div class="chips" style="margin-top:10px"><button class="chip" data-a="sendPick" data-v="alle">Alle</button><button class="chip" data-a="sendPick" data-v="kampf">Kampfschiffe und Frachter</button><button class="chip" data-a="sendPick" data-v="keine">Keine</button></div>';
     if (CARGO_OK[sh.m]) {

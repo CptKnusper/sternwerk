@@ -19,12 +19,14 @@ const fonts = [
   font('barlow-condensed', 'barlow-condensed-latin-700-normal.woff2', 'Barlow Condensed', 700)
 ].join('\n');
 
-const js = ['data.js', 'engine.js', 'world.js', 'ui-core.js', 'ui-map.js', 'ui-werk.js', 'ui-kampf.js', 'ui-views.js', 'ui-sheets.js'].map(f => '/* ===== ' + f + ' ===== */\n' + src(f)).join('\n');
+const js = ['data.js', 'engine.js', 'world.js', 'models.js', 'ui-core.js', 'ui-models.js', 'ui-map.js', 'ui-werk.js', 'ui-kampf.js', 'ui-views.js', 'ui-sheets.js'].map(f => '/* ===== ' + f + ' ===== */\n' + src(f)).join('\n');
 if (js.indexOf('</script') >= 0) throw new Error('Quelltext enthält </script');
 /* Symbole aus icons.js als festes SVG-Sprite am Seitenanfang (Safari löst <use> so am zuverlässigsten auf) */
 const iconBox = {}; new Function('self', src('icons.js'))(iconBox);
+const modelBox = {}; new Function('self', src('models.js'))(modelBox);      // Schiffs- und Abwehrmodelle als <symbol id="m-…">
 const sprite = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>\n' +
-  Object.keys(iconBox.SW_ICONS).map(k => '<symbol id="i-' + k + '" viewBox="0 0 24 24">' + iconBox.SW_ICONS[k] + '</symbol>').join('\n') + '\n</defs></svg>';
+  Object.keys(iconBox.SW_ICONS).map(k => '<symbol id="i-' + k + '" viewBox="0 0 24 24">' + iconBox.SW_ICONS[k] + '</symbol>').join('\n') + '\n' +
+  modelBox.SW_MODELS.symbols() + '\n</defs></svg>';
 const page = src('index.template.html').replace('<!--SPRITE-->', () => sprite).replace('/*FONTS*/', () => fonts).replace('/*CSS*/', () => src('style.css')).replace('/*JS*/', () => js);
 
 const pwaHead = [

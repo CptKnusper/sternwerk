@@ -277,17 +277,10 @@
     const p = c.p, d = p.def, ids = D.DEF_ORDER.filter(id => id !== 'kuppel' && d[id] >= 1), bx = x0 + 6, bw = w - 14, by = G - 8;
     poly([[bx, G], [bx + 7, by], [bx + bw - 7, by], [bx + bw, G]], B3);
     if (!ids.length && !(d.kuppel >= 1)) return null;
-    const SH = { flak: [4, 6, -1.0, 1], pulslaser: [4, 9, -0.75, 1], railgun: [5, 13, -0.35, 1.6], ionen: [5, 5, -1.2, 1], plasma: [8, 11, -0.6, 3] };
-    const guns = [];
-    for (const id of ids) for (let i = 0, n = Math.min(3, Math.ceil(Math.log2(d[id] + 1))); i < n; i++) guns.push(id);
-    const step = Math.min(15, (bw - 26) / Math.max(1, guns.length));
-    guns.forEach((id, i) => {
-      const s = SH[id], gx = bx + 16 + (bw - 32 - step * (guns.length - 1)) / 2 + i * step;
-      g.lineWidth = s[3]; line(gx, by - s[0], gx + Math.cos(s[2]) * s[1], by - s[0] + Math.sin(s[2]) * s[1]); g.lineWidth = 1;
-      if (id === 'flak') line(gx + 2, by - s[0], gx + 2 + Math.cos(s[2]) * s[1], by - s[0] + Math.sin(s[2]) * s[1]);
-      if (id === 'ionen') { g.beginPath(); g.arc(gx, by - s[0] - 3, 3.2, 0, TAU); g.stroke(); }
-      box(gx - s[0] / 2 - 1, by - s[0], s[0] + 2, s[0], id === 'plasma' ? B1 : B2);
-    });
+    const guns = [];                                    // je Typ eine Anlage, bei wenigen Typen zwei
+    for (const id of ids) for (let i = 0, n = ids.length <= 2 && d[id] >= 5 ? 2 : 1; i < n; i++) guns.push(id);
+    const step = Math.min(24, (bw - 30) / Math.max(1, guns.length));
+    guns.forEach((id, i) => U.mdraw(g, id, bx + bw / 2 + (i - (guns.length - 1) / 2) * step, by + 0.5, 14 + U.MSIZE[id] * 0.9, null, false));
     if (d.kuppel >= 1) {
       g.strokeStyle = 'rgba(' + RES.sil + ',.75)'; g.beginPath(); g.ellipse(bx + bw / 2, G, bw / 2 + 2, 44, 0, Math.PI, 0); g.stroke();
       g.fillStyle = 'rgba(' + RES.sil + ',.07)'; g.fill(); g.strokeStyle = INK;
@@ -374,8 +367,9 @@
       }
       x += w;
     }
-    const ships = Object.keys(p.ships).reduce((a, id) => a + p.ships[id], 0);
-    if (ships >= 1) c.fx.push({ t: 'orbit', n: clamp(Math.ceil(Math.log2(ships + 1)), 1, 9) });
+    const fleet = [];                                   // was hier stationiert ist, zieht als Umriss über das Werk
+    for (const id of D.SHIP_ORDER.slice().reverse()) { const n = p.ships[id] || 0; for (let i = 0, k = n ? Math.min(3, Math.ceil(Math.log2(n + 1) / 2)) : 0; i < k && fleet.length < 10; i++) fleet.push(id); }
+    if (fleet.length) c.fx.push({ t: 'orbit', ids: fleet });
     if ((p.bld.erzmine || 0) > 0 || (p.bld.silmine || 0) > 0) c.fx.push({ t: 'crawl', n: 3 });
     U._werkFx = c.fx;
     g = null;
@@ -441,10 +435,10 @@
         const k = (t * 0.25) % 1, an = Math.PI * (1 + k);
         dot(a.x + Math.cos(an) * a.rx, G + Math.sin(an) * a.ry, 2, RES.sil, 0.9);
       } else if (a.t === 'orbit') {
-        for (let i = 0; i < a.n; i++) {
-          const k = ((t * 0.012 * (1 + (i % 3) * 0.3) + i * 0.137) % 1), px = k * (W + 40) - 20, py = 12 + (i * 37 % 34);
-          x.fillStyle = 'rgba(' + LIGHT + ',.85)'; x.beginPath(); x.moveTo(px + 5, py); x.lineTo(px - 3, py - 2.2); x.lineTo(px - 1.5, py); x.lineTo(px - 3, py + 2.2); x.closePath(); x.fill();
-        }
+        a.ids.forEach((id, i) => {
+          const k = ((t * 0.01 * (1 + (i % 3) * 0.3) + i * 0.137) % 1), len = 8 + U.MSIZE[id] * 1.1;
+          U.mdraw(x, id, k * (W + 80) - 40, 13 + (i * 37 % 36), len, 'rgba(240,233,216,.8)', false);
+        });
       } else if (a.t === 'crawl') {
         for (let i = 0; i < a.n; i++) { const k = (t * 0.02 + i / a.n) % 1, px = i % 2 ? W - k * W : k * W; dot(px, G + 12.5, 1.5, LIGHT, 0.9); dot(px, G + 12.5, 4, LIGHT, 0.15); }
       }
