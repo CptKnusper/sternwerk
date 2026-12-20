@@ -33,7 +33,7 @@
     marketFee: 0.12,
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
-    systems: 60, positions: 8, deepPos: 9, homeSys: 6, homePos: 4,
+    systems: 60, positions: 8, deepPos: 9, bossPos: 10, homeSys: 6, homePos: 4,   // bossPos: Scheinplatz, an dem eine Bossflotte im System kreuzt
     msgMax: 80
   };
 
@@ -150,9 +150,26 @@
     titan:     { name: 'Titan', cost: [1800000, 1400000, 400000], a: 70000, s: 18000, h: 320000, cargo: 300000, speed: 2200, fuel: 12000,
       rf: { wespe: 40, falke: 25, korvette: 8, kreuzer: 4, flak: 40, pulslaser: 30 },
       req: { bld: { werft: 12, nani: 1 }, tech: { hyper: 8, waffen: 11, schild: 9 } },
-      desc: 'Mobile Festung. Ein einzelner Titan fegt ganze Jägerschwärme aus dem Orbit.' }
+      desc: 'Mobile Festung. Ein einzelner Titan fegt ganze Jägerschwärme aus dem Orbit.' },
+    /* unique: entsteht nicht in der Werftschleife, sondern über die Flaggschiff-Karte, und kommt bei Gegnern nicht vor.
+       Die Werte gelten für Stufe 1 und wachsen je Ausbaustufe (siehe D.FLAG). */
+    flagg:     { name: 'Flaggschiff', unique: true, cost: [60000, 45000, 15000], a: 3200, s: 900, h: 20000, cargo: 6000, speed: 7000, fuel: 700,
+      rf: { wespe: 10, falke: 6, korvette: 4, kreuzer: 2, flak: 10, pulslaser: 8 }, req: { bld: { werft: 5 }, tech: { antrieb: 4, waffen: 3 } },
+      desc: 'Das Führungsschiff deines Werks, und es gibt nur eines. Du rüstest es bis Stufe 10 auf, und alle Schiffe, die mit ihm fliegen, treffen härter.' }
   };
-  D.SHIP_ORDER = ['sonde', 'kurier', 'wespe', 'falke', 'berger', 'frachter', 'siedler', 'korvette', 'kreuzer', 'belagerer', 'dread', 'titan'];
+  D.SHIP_ORDER = ['sonde', 'kurier', 'wespe', 'falke', 'berger', 'frachter', 'siedler', 'korvette', 'kreuzer', 'belagerer', 'dread', 'titan', 'flagg'];
+
+  /* ---------- Flaggschiff ----------
+     stat: Angriff, Schild und Hülle wachsen je Stufe um diesen Faktor. lead: Angriffsbonus je Stufe für alle Schiffe derselben Flotte.
+     grow: jede Ausbaustufe kostet das 1,5-Fache der vorigen. repairMin: Bergung nach Verlust dauert [Grundzeit, je Stufe] Minuten. */
+  D.FLAG = { max: 10, stat: 1.25, lead: 0.03, grow: 1.5, repairMin: [15, 4],
+    names: ['Morgenröte', 'Eisenherz', 'Sternenpflug', 'Unbeirrt', 'Hochofen', 'Glutwind', 'Nordlicht', 'Werkstolz'] };
+
+  /* ---------- Bossflotten ----------
+     Starke Piratenverbände, die einzeln durch den Sternenarm ziehen. budget: Anteil am Wert deines Werks (Gebäude und Forschung).
+     Sie bleiben lifeH Stunden, ziehen alle moveMin Minuten ein System weiter, und gapH Stunden nach der letzten kommt die nächste. */
+  D.BOSS = { lifeH: 6, moveMin: [12, 20], gapH: [3, 6], firstMin: [30, 60], budget: [0.14, 0.22], minBudget: 40000, loot: 0.3,
+    names: ['Die Rostflut', 'Vexas Meute', 'Die Eiserne Armada', 'Der Aschenschwarm', 'Die Schwarze Tide', 'Korsar Dreyls Jagd', 'Die Sturmkrähe', 'Das Namenlose Geschwader'] };
 
   /* ---------- Verteidigung ---------- */
   D.DEF = {

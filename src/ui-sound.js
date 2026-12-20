@@ -10,13 +10,13 @@
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.2; master.connect(ctx.destination);
+        ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
       }
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state !== 'running') ctx.resume();          // auch nach einem Anruf oder dem Wechsel in eine andere App
     } catch (e) { ctx = null; }
   }
-  document.addEventListener('pointerdown', unlock, true);
-  document.addEventListener('keydown', unlock, true);
+  /* Safari am iPhone zählt erst das Loslassen als Berührung, andere Browser schon das Aufsetzen */
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlock, true);
 
   /* Bausteine: ein Ton mit Hüllkurve (f bis f2), ein gefiltertes Rauschen */
   function tone(t, o) {
@@ -42,9 +42,10 @@
     coin: (t, out) => chord(t, out, [1319, 1760], 0.07, 0.18, 0.3, 'sine'),                                     // Belohnung
     launch: (t, out) => { rush(t, { d: 0.7, f: 260, f2: 2400, q: 1.2, type: 'bandpass', v: 0.5, a: 0.15, out: out }); tone(t, { f: 70, f2: 140, d: 0.6, type: 'sawtooth', v: 0.12, a: 0.1, out: out }); },
     alarm: (t, out) => { for (let i = 0; i < 2; i++) { tone(t + i * 0.36, { f: 587, d: 0.16, type: 'square', v: 0.16, out: out }); tone(t + i * 0.36 + 0.17, { f: 440, d: 0.16, type: 'square', v: 0.16, out: out }); } },
+    sonar: (t, out) => { tone(t, { f: 932, d: 0.55, v: 0.3, out: out }); tone(t + 0.3, { f: 932, d: 0.6, v: 0.1, out: out }); },                                  // Bossflotte gesichtet: Echolot mit Nachhall
     report: (t, out) => { rush(t, { d: 0.3, f: 500, f2: 90, v: 0.4, out: out }); tone(t + 0.05, { f: 392, d: 0.2, type: 'triangle', v: 0.25, out: out }); },   // Kampfbericht eingetroffen
-    laser: (t, out) => tone(t, { f: 1500, f2: 260, d: 0.13, type: 'sawtooth', v: 0.09, out: out }),
-    beam: (t, out) => tone(t, { f: 420, f2: 170, d: 0.3, type: 'sawtooth', v: 0.1, out: out }),
+    laser: (t, out) => tone(t, { f: 1500, f2: 260, d: 0.13, type: 'sawtooth', v: 0.13, out: out }),
+    beam: (t, out) => tone(t, { f: 420, f2: 170, d: 0.3, type: 'sawtooth', v: 0.15, out: out }),
     boom: (t, out) => { rush(t, { d: 0.45, f: 900, f2: 70, v: 0.55, out: out }); tone(t, { f: 110, f2: 40, d: 0.35, v: 0.3, out: out }); },
     win: (t, out) => chord(t, out, [523, 659, 784, 1047], 0.11, 0.32, 0.4),
     lose: (t, out) => chord(t, out, [392, 330, 262], 0.16, 0.38, 0.35),

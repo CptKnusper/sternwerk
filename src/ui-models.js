@@ -4,7 +4,7 @@
   'use strict';
   const U = window.SWUI, M = window.SW_MODELS;
   /* Wie groß eine Einheit als Figur erscheint (Kampf, Umlaufbahn): keine Meter, nur das Größenverhältnis fürs Auge */
-  U.MSIZE = { sonde: 4, kurier: 7, wespe: 6, falke: 8, berger: 10, frachter: 11, siedler: 12, korvette: 11, kreuzer: 15, belagerer: 16, dread: 21, titan: 30,
+  U.MSIZE = { sonde: 4, kurier: 7, wespe: 6, falke: 8, berger: 10, frachter: 11, siedler: 12, korvette: 11, kreuzer: 15, belagerer: 16, dread: 21, titan: 30, flagg: 24,
     flak: 5, pulslaser: 5, railgun: 7, ionen: 6, plasma: 10, kuppel: 0 };
   const box = (id, min, pad) => {                       // Ausschnitt um das Modell: kleine Schiffe füllen ihr Bild trotzdem
     const m = M[id], w = Math.max(m.x[1] - m.x[0] + pad, min), cx = (m.x[0] + m.x[1]) / 2;

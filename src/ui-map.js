@@ -48,6 +48,7 @@
     const e = P(hi); g.lineTo(e[0], e[1]);
   }
 
+  let labels = [];                                      // Flächen der Gebietsnamen, damit andere Beschriftung ausweicht
   function drawBase(cv) {
     const S = U.S, c = prep(cv);
     if (!c) return;
@@ -88,6 +89,7 @@
     const out = (f, d) => { const q = P(f), dx = q[0] - core[0], dy = q[1] - core[1], l = Math.hypot(dx, dy) || 1; return [q[0] + dx / l * d, q[1] + dy / l * d]; };
     g.textBaseline = 'middle'; g.textAlign = 'center';
     g.font = '600 12px "Barlow Semi Condensed", sans-serif';
+    labels = [];
     for (const id in D.FACTION) {
       const F = D.FACTION[id], q = P(id === 'feste' ? F.from : (F.from + F.to) / 2), tw = g.measureText(F.name).width;
       let x = q[0], y = q[1] + (id !== 'feste' && q[1] < core[1] ? -17 : 18);
@@ -96,6 +98,7 @@
         const o = out((F.from + F.to) / 2, 19); x = o[0] + (dx > 0 ? tw / 2 : -tw / 2); y = o[1];
       }
       x = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, x));
+      labels.push([x - tw / 2 - 3, y - 8, tw + 6, 16]);
       g.fillStyle = 'rgba(14,34,43,.78)'; g.fillRect(x - tw / 2 - 3, y - 8, tw + 6, 16);
       g.fillStyle = 'rgb(' + C.red + ')'; g.fillText(F.name, x, y);
     }
@@ -105,6 +108,12 @@
     g.strokeStyle = 'rgb(' + C.ivory + ')'; g.lineWidth = 1.6; g.beginPath(); g.arc(s[0], s[1], 9.5, 0, TAU); g.stroke();
   }
 
+  const spike = (g, x, y, R, r) => {                    // vierzackiger Stern
+    g.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, d = i % 2 ? r : R; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * d, y + Math.sin(a) * d); }
+    g.closePath();
+  };
+  U.spike = spike;
   const pad = n => (n < 10 ? '0' : '') + n;
   const brief = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return s < 3600 ? Math.floor(s / 60) + ':' + pad(s % 60) : Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) + ' h'; };
   function drawFx(cv, now) {
@@ -132,6 +141,22 @@
       g.shadowBlur = 0;
       tags.push({ q: q, col: col, t: f.st === 'hin' ? f.t1 : f.st === 'halt' ? f.t2 : f.t3 });
     }
+    const boss = S.boss;
+    if (boss) {                                          // Bossflotte: roter Zackenstern mit Namen, innen am Arm
+      const q = P(boss.sys), k = still ? 0.35 : (now % 2200) / 2200;
+      g.strokeStyle = 'rgba(' + C.red + ',' + (0.75 * (1 - k)).toFixed(2) + ')'; g.lineWidth = 1.6;
+      g.beginPath(); g.arc(q[0], q[1], 8 + k * 13, 0, TAU); g.stroke();
+      spike(g, q[0], q[1], 11.5, 5); g.fillStyle = '#0E222B'; g.fill();
+      spike(g, q[0], q[1], 9, 3.3); g.fillStyle = 'rgb(' + C.red + ')'; g.fill();
+      g.fillStyle = '#0E222B'; g.beginPath(); g.arc(q[0], q[1], 1.5, 0, TAU); g.fill();
+      g.font = '600 11.5px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const dx = q[0] - core[0], dy = q[1] - core[1], l = Math.hypot(dx, dy) || 1, tw = g.measureText(boss.n).width + 8;
+      const x = Math.max(tw / 2 + 2, Math.min(c.w - tw / 2 - 2, q[0])), side = dy > 0 ? -24 : 24;                 // zur Mitte hin, die Flugzeiten stehen außen
+      const free = yy => yy > 9 && yy < c.h - 9 && !labels.some(r => x - tw / 2 < r[0] + r[2] && x + tw / 2 > r[0] && yy - 8 < r[1] + r[3] && yy + 8 > r[1]);
+      const y = free(q[1] + side) || !free(q[1] - side) ? Math.max(9, Math.min(c.h - 9, q[1] + side)) : q[1] - side;
+      g.fillStyle = 'rgba(14,34,43,.88)'; g.fillRect(x - tw / 2, y - 8, tw, 16);
+      g.fillStyle = 'rgb(' + C.red + ')'; g.fillText(boss.n, x, y + 0.5);
+    }
     /* Restzeit neben jeder Flotte, außen am Arm (bei vielen Flotten nur die nächsten sechs) */
     tags.sort((x, y) => x.t - y.t);
     g.font = '600 11px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -152,7 +177,7 @@
 
   /* Bewegung läuft nur, solange die Karte sichtbar ist und es etwas zu sehen gibt */
   let raf = 0, frame = 0;
-  const busy = () => U.S && (U.S.fleets.length > 0 || U.mapFlashes.length > 0);
+  const busy = () => U.S && (U.S.fleets.length > 0 || U.mapFlashes.length > 0 || !!U.S.boss);
   function loop() {
     raf = 0;
     const fx = U.$('#mapFx');

@@ -44,6 +44,8 @@
     belagerer: '<path d="M12 3l3 3h4l1 9-4 5H8l-4-5 1-9h4z"/><circle cx="9" cy="13" r="1.5"/><circle cx="15" cy="13" r="1.5"/>',
     dread: '<path d="M12 2l3 4v4l5 3v6l-5 2-3 1-3-1-5-2v-6l5-3V6z"/><path d="M12 9v9"/>',
     titan: '<path d="M12 2l8 5v10l-8 5-8-5V7z"/><circle cx="12" cy="12" r="4"/><path d="M12 2v6M12 16v6"/>',
+    flagg: '<path d="M6 21V3M6 4h12l-3.5 4 3.5 4H6"/>',
+    boss: '<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/><circle cx="12" cy="12" r="1.6"/>',
     siedler: '<path d="M9 21V9a3 3 0 016 0v12zM9 13h6M9 17h6M6 21h12"/>',
     berger: '<path d="M12 9v12M9 21h6M12 9L7 7 5 3M12 9l5-2 2-4M7 7l3-3M17 7l-3-3"/>',
     /* Verteidigung */

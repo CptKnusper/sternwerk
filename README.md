@@ -8,6 +8,15 @@ Seit Version 1.1: Werksansicht (der Planet von der Oberfläche, alle Gebäude al
 
 Seit Version 1.2: gezeichnete Modelle für alle zwölf Schiffe und sechs Abwehranlagen, zu sehen in Werft, Flottenliste und Schiffsblatt, im Kampf und über der Werksansicht.
 
+Seit Version 1.3:
+
+- Forschungsbaum mit drei Zweigen (Wirtschaft, Raumfahrt, Kampf) und sechs neuen Technologien.
+- Offiziere, die man mit Relikten anheuert und befördert.
+- Flaggschiff: ein einziges Führungsschiff, das bis Stufe 10 aufgerüstet wird und seine Flotte stärkt.
+- Bossflotten, die durch den Sternenarm ziehen und Relikte bringen.
+- Systemansicht mit Umlaufbahnen: Planeten kreisen um ihre Sonne, Antippen öffnet das Ziel.
+- Töne für Bau, Forschung, Alarm und Kampf (im Gerät erzeugt, abschaltbar).
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.
@@ -26,7 +35,9 @@ Der Spielstand liegt nur auf dem Gerät (localStorage, Schlüssel `sternwerk:sav
 | `src/world.js` | Galaxie, KI-Gegner, Flotten, Kampf, Expeditionen, Händler, Aufträge. |
 | `src/ui-core.js`, `src/ui-views.js`, `src/ui-sheets.js` | Oberfläche: Grundgerüst, Seiten, Blätter und Aktionen. |
 | `src/ui-werk.js` | Werksansicht: zeichnet Landschaft und Gebäude je nach Stufe, dazu alles, was sich bewegt. |
-| `src/ui-map.js` | Galaxiekarte: Sternenarm als Spirale, Flotten als bewegte Punkte. |
+| `src/ui-map.js` | Galaxiekarte: Sternenarm als Spirale, Flotten als bewegte Punkte, Bossflotte als roter Stern. |
+| `src/ui-orbit.js` | Systemansicht: Planeten auf Umlaufbahnen um ihre Sonne. |
+| `src/ui-sound.js` | Töne, im Browser erzeugt (keine Audiodateien). |
 | `src/ui-kampf.js` | Kampfanimation: berechnet aus einem Kampfbericht den Ablauf und spielt ihn ab. |
 | `src/models.js` | Modelle der Schiffe und Abwehranlagen als Vektorzeichnungen (eine Liste von Teilen je Modell). |
 | `src/ui-models.js` | Zeigt die Modelle: kleines Bild für Listen, große Ansicht im Blatt, Figuren für Kampf und Werksansicht. |

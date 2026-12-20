@@ -45,11 +45,11 @@
   const cd = t => '<span class="num" data-cd="' + t + '"></span>';
   function fleetRow(f) {
     const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), home = E.planet(S, f.pid), eta = E.fleetEta(f);
-    const name = f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
+    const boss = f.to[1] === K.bossPos, name = boss ? (t.kind === 'npc' ? t.npc.n : 'Bossflotte') : f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
     const cargo = f.cargo.erz + f.cargo.sil + f.cargo.he3;
     const left = f.st === 'hin' ? 'Ankunft in ' + cd(eta.arrive) : f.st === 'halt' ? 'Erkundet noch ' + cd(eta.leave) : 'Auf dem Rückweg';
     const right = eta.home ? 'zu Hause in ' + cd(eta.home) : 'bleibt dort';
-    return '<div class="fl"><div class="fl-h"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(name) + ' ' + f.to[0] + ':' + f.to[1] + '</span></div>' +
+    return '<div class="fl"><div class="fl-h"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(name) + ' ' + (boss ? 'in System ' + f.to[0] : f.to[0] + ':' + f.to[1]) + '</span></div>' +
       '<div class="sub">von ' + esc(home ? home.name : 'der Heimatwelt') + ' ' + f.from[0] + ':' + f.from[1] + '</div></div>' +
       (f.st !== 'rueck' ? '<button class="btn ghost sm" data-a="recall" data-id="' + f.id + '">Zurückrufen</button>' : '') + '</div>' +
       track(f, left, right, f.st) +
@@ -252,7 +252,7 @@
     if (!(p.bld.werft > 0)) return '<div class="card"><h3>Keine Raumwerft auf ' + esc(p.name) + '</h3><p>Schiffe und Verteidigungsanlagen entstehen in der Raumwerft. Sie braucht eine Montagehalle der Stufe 2.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
     let h = queueRows(p, ['unit']);
     if (kind === 'd') h += '<div class="sec"><p class="note">Abwehr bleibt am Boden und schützt nur diesen Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.</p></div>';
-    for (const id of (kind === 's' ? D.SHIP_ORDER : D.DEF_ORDER)) h += unitRow(p, kind, id);
+    for (const id of (kind === 's' ? D.SHIP_ORDER.filter(x => !D.SHIP[x].unique) : D.DEF_ORDER)) h += unitRow(p, kind, id);
     return h;
   }
   V.ausbau = function () {
@@ -266,10 +266,27 @@
   };
 
   /* ================= Flotte ================= */
+  /* Flaggschiff: vor der Indienststellung eine Karte mit Preis, danach eine Zeile mit Namen, Stufe und Standort */
+  function flagCard(p) {
+    const S = U.S, i = E.flagInfo(S, p);
+    if (i.state === 'none') {
+      if (i.locked && !((p.bld.werft || 0) >= 3)) return '';                 // ganz am Anfang noch kein Thema
+      return '<div class="card flagc"><div class="flag-h"><button class="mtile" data-a="flagOpen" aria-label="Flaggschiff ansehen">' + U.mthumb('flagg') + '</button><div class="grow"><h3>Flaggschiff</h3>' +
+        '<p>Ein einziges Führungsschiff, das du bis Stufe ' + D.FLAG.max + ' aufrüstest. Alle Schiffe, die mit ihm fliegen, treffen härter.</p></div></div>' +
+        (i.locked ? lockLine(i.miss) : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' + (i.err ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : '')) +
+        '<div class="foot"><button class="btn" data-a="flagBuild"' + (i.err ? ' disabled' : '') + '>In Dienst stellen</button><button class="btn ghost sm" data-a="flagOpen">Ansehen</button></div></div>';
+    }
+    const w = i.where;
+    const st = i.state === 'bau' ? 'Im Bau, fertig in ' + cd(i.until) : i.state === 'repair' ? 'Wird geborgen, einsatzbereit in ' + cd(i.until)
+      : w && w.planet ? 'Liegt auf ' + esc(w.planet.name) + (w.planet.id === p.id && i.cost && !i.err ? ', Ausbau möglich' : '') : w && w.fleet ? 'Unterwegs: ' + E.MISSION[w.fleet.m] : 'Unterwegs';
+    return '<div class="sec"><h2>Flaggschiff</h2></div><button class="row tap" data-a="flagOpen"><span class="mtile">' + U.mthumb('flagg') + '</span><span class="grow"><span class="ttl">' + esc(i.name) + ' <span class="lv">Stufe ' + i.lvl + '</span></span>' +
+      '<span class="sub" style="display:block">' + st + '</span></span>' + ic('chev', 'go') + '</button>';
+  }
   V.flotte = function () {
     const S = U.S, p = U.cur();
     let h = '';
     for (const f of U.hostile()) h += raidCard(f);
+    h += flagCard(p);
     h += '<div class="sec"><h2>Unterwegs</h2><p class="note">' + E.fleetsOut(S) + ' von ' + E.fleetSlots(S) + ' Flotten' + (E.expSlots(S) ? ', ' + E.expOut(S) + ' von ' + E.expSlots(S) + ' Expeditionen' : '') + '. Mehr Slots bringt der Leitrechner.</p></div>';
     const fl = S.fleets.filter(f => f.own === 'p');
     h += fl.length ? fl.map(fleetRow).join('') + '<div class="sec"><button class="btn ghost sm" data-a="jump" data-v="galaxie" data-g="karte">' + ic('t_galaxie') + 'Auf der Karte zeigen</button></div>'
@@ -278,7 +295,8 @@
     const ids = D.SHIP_ORDER.filter(id => p.ships[id] >= 1);
     if (!ids.length) h += '<p class="empty">Hier stehen keine Schiffe. Gebaut werden sie unter Ausbau, Werft.</p>';
     else {
-      for (const id of ids) h += '<div class="row"><button class="mtile sm" data-a="info" data-k="ship" data-id="' + id + '" aria-label="Details zu ' + D.SHIP[id].name + '">' + U.mthumb(id) + '</button><div class="grow"><div class="ttl">' + D.SHIP[id].name + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
+      for (const id of ids) h += '<div class="row"><button class="mtile sm" data-a="info" data-k="ship" data-id="' + id + '" aria-label="Details zu ' + D.SHIP[id].name + '">' + U.mthumb(id) + '</button><div class="grow"><div class="ttl">' + D.SHIP[id].name +
+        (id === 'flagg' && S.flag ? ' <span class="lv">' + esc(S.flag.name) + ', Stufe ' + S.flag.lvl + '</span>' : '') + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
       h += '<div class="sec"><button class="btn" data-a="jump" data-v="galaxie" data-g="system">Ziel in der Galaxie wählen</button><p class="note" style="margin-top:8px">Flotten startest du, indem du in der Galaxie ein Ziel antippst.</p></div>';
     }
     const defs = D.DEF_ORDER.filter(id => p.def[id] >= 1);
@@ -292,15 +310,23 @@
     const d = Math.abs(sys - K.homeSys);
     return d === 0 ? 'Heimatsystem' : 'Freier Raum';
   }
-  U.threat = function (kind, lvl) {
-    const S = U.S, p = U.cur(), budget = E.npcTemplate(kind, lvl).budget;
+  function threatBy(budget, tech) {                     // Kampfschiffe auf dem gewählten Planeten gegen den Wert des Gegners
+    const S = U.S, p = U.cur();
     let mine = 0;
     for (const id in p.ships) if (D.SHIP[id].a >= 40) mine += E.sum3(D.SHIP[id].cost) * p.ships[id];
     if (!mine) return 'none';
-    mine *= 1 + 0.12 * ((S.tech.waffen || 0) + (S.tech.schild || 0) + (S.tech.panzer || 0)) / 3 - 0.12 * Math.floor(lvl / 3);
+    mine *= 1 + 0.12 * ((S.tech.waffen || 0) + (S.tech.schild || 0) + (S.tech.panzer || 0)) / 3 - 0.12 * tech;
     return mine >= budget * 1.6 ? 'easy' : mine >= budget * 0.7 ? 'mid' : 'hard';
-  };
+  }
+  U.threat = (kind, lvl) => threatBy(E.npcTemplate(kind, lvl).budget, Math.floor(lvl / 3));
+  U.bossThreat = b => { let v = 0; for (const id in b.s) v += E.sum3(D.SHIP[id].cost) * b.s[id]; return threatBy(v, b.tech); };
+  function bossRow(b, onMap) {
+    return '<button class="row tap bossr" data-a="' + (onMap ? 'bossGo' : 'target') + '" data-s="' + b.sys + '" data-p="' + K.bossPos + '">' + (onMap ? '' : '<span class="pos"></span>') + '<span class="pd t-boss">' + ic('boss') + '</span>' +
+      '<span class="grow"><span class="ttl">' + esc(b.n) + '</span><span class="sub" style="display:block">Bossflotte' + (onMap ? ' in System ' + b.sys : '') + ', zieht in ' + cd(b.moveAt) + ' weiter</span></span>' +
+      '<span class="tags-col"><span class="tag ' + U.bossThreat(b) + '">Stufe ' + b.l + '</span>' + (b.spy ? '<span class="tag">' + ic('spio') + 'Bericht</span>' : '') + '</span></button>';
+  }
   function systemRow(t) {
+    if (t.boss) return bossRow(t.npc, false);
     const S = U.S, info = t.info;
     let disc, title, sub, tags = '';
     if (t.kind === 'tief') { disc = 't-tief'; title = 'Tiefraum'; sub = 'Ziel für Expeditionen'; }
@@ -336,11 +362,12 @@
     let h = '<button class="gmap" id="gmap" data-a="mapTap" aria-label="Karte des Sternenarms mit 60 Systemen. Gewählt ist System ' + sys + '. Antippen wählt ein System."><canvas id="mapCv"></canvas><canvas id="mapFx"></canvas></button>' +
       '<button class="row tap" data-a="gview" data-v="system"><span class="pos num">' + sys + '</span><span class="grow"><span class="ttl">System ' + sys + ' <span class="lv">' + zone(sys) + '</span></span>' +
       '<span class="sub" style="display:block">' + systemSummary(sys) + '</span></span>' + ic('chev', 'go') + '</button>';
+    if (S.boss) h += bossRow(S.boss, true);
     h += '<div class="sec"><h2>Unterwegs</h2></div>';
     for (const f of foes) h += raidCard(f);
     h += own.length ? own.map(fleetRow).join('') : (foes.length ? '' : '<p class="empty">Keine Flotte unterwegs. Tippe ein System an und wähle dort ein Ziel.</p>');
     h += '<div class="sec"><ul class="lg"><li><i class="d own"></i>deine Welten</li><li><i class="d pir"></i>Piraten</li><li><i class="d emp"></i>Imperium</li><li><i class="d cap"></i>Hauptwelt</li>' +
-      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li></ul></div>';
+      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d boss"></i>Bossflotte</li></ul></div>';
     return h;
   }
   V.galaxie = function () {
@@ -353,7 +380,8 @@
       '<button class="btn ghost sm" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>' +
       '<div class="arm" id="arm" role="slider" aria-label="System wählen" aria-valuemin="1" aria-valuemax="' + K.systems + '" aria-valuenow="' + sys + '"><canvas id="armCv"></canvas></div>';
     h += '<button class="orbit" id="orbit" data-a="orbitTap" aria-label="System ' + sys + ' von oben: Planeten kreisen um die Sonne. Antippen öffnet ein Ziel, dieselben Ziele stehen in der Liste darunter."><canvas id="orbitCv" style="height:' + U.ORBIT_H + 'px"></canvas></button>';
-    h += E.systemView(S, sys, S.t).map(systemRow).join('');
+    const rows = E.systemView(S, sys, S.t);
+    h += rows.filter(t => t.boss).concat(rows.filter(t => !t.boss)).map(systemRow).join('');
     h += '<div class="sec btn-row">' + (sys !== p.sys ? '<button class="btn ghost sm" data-a="gsys" data-v="' + p.sys + '">' + ic('heim') + 'Zu ' + esc(p.name) + '</button>' : '') +
       '<span class="note" style="align-self:center">Die Leiste zeigt den ganzen Sternenarm: Striche sind Gegner, gelbe Punkte deine Welten. Tippen springt.</span></div>';
     const here = S.fleets.filter(f => f.own === 'p' && (f.to[0] === sys || f.from[0] === sys));
@@ -479,6 +507,8 @@
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
       sec('Forschungsbaum', 'Die Forschung ist ein Baum mit drei Ästen: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet unter dem Baum um.') +
       sec('Offiziere', 'Unter Mehr, Offiziere heuerst du fünf Fachleute mit Relikten an und beförderst sie bis Rang 3. Ihre Boni gelten dauerhaft und für alle Planeten.') +
+      sec('Flaggschiff', 'Unter Flotte stellst du ab Raumwerft 5 ein einziges Flaggschiff in Dienst und rüstest es bis Stufe ' + D.FLAG.max + ' auf. Jede Stufe hebt Angriff, Schild und Hülle um ein Viertel, und alle Schiffe derselben Flotte schießen je Stufe 3 % stärker, solange es im Gefecht steht. Fällt es, wird es geborgen und steht nach kurzer Zeit wieder auf der Heimatwelt, die Stufe bleibt.') +
+      sec('Bossflotten', 'Ab und zu zieht ein starker Piratenverband durch den Sternenarm. Die Karte zeigt ihn als roten Stern. Er wandert alle paar Minuten ein System weiter und verschwindet nach etwa ' + D.BOSS.lifeH + ' Stunden. Schäden bleiben zwischen deinen Angriffen bestehen, du kannst ihn also in mehreren Wellen zermürben. Wer ihn zerschlägt, bekommt seine Ladung und Relikte.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist.') +
       sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder in der Flottenliste auf das Bild, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
       sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Dort kreisen sie um ihre Sonne, und ein Tipp auf einen Planeten öffnet ihn als Ziel. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +

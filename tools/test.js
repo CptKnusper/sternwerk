@@ -375,4 +375,119 @@ test('Offiziere: anheuern kostet Relikte, Wirkung je Rang, höchster Rang ist Sc
   const old = JSON.parse(E.serialize(s)); delete old.officers; assert.deepStrictEqual(E.deserialize(JSON.stringify(old)).officers, {});
 });
 
+test('Bossflotte: erscheint, zieht, wartet auf Angreifer, behält Schäden, bringt Relikte', () => {
+  const s = E.newGame(T0, 77), p = rich(s, 1e9);
+  E.advance(s, T0 + 3 * HOUR);
+  assert(!s.boss && !s.timers.boss, 'ohne Kampferfahrung keine Bossflotte');
+  s.stats.won = 3; E.advance(s, s.t + 1000);
+  s.tech.antrieb = 8; s.tech.computer = 6; s.tech.spio = 8; s.tech.waffen = 6; s.tech.schild = 6; s.tech.panzer = 6;
+  assert(s.timers.boss > s.t && s.timers.boss <= s.t + 60 * MIN, 'erste Bossflotte ist angesetzt');
+  E.advance(s, s.timers.boss + 1000);
+  const b = s.boss; assert(b, 'Bossflotte ist da');
+  assert(b.sys >= 1 && b.sys <= K.systems - 1 && D.BOSS.names.indexOf(b.n) >= 0);
+  assert(s.msgs.some(m => m.data && m.data.kind === 'boss' && m.data.sys === b.sys), 'Meldung mit System');
+  let t = E.target(s, b.sys, K.bossPos, s.t);
+  assert(t.boss && t.kind === 'npc' && t.npc === b);
+  assert.deepStrictEqual(E.missionsFor(s, p, t), ['angriff', 'spionage']);
+  assert(E.systemView(s, b.sys, s.t).some(x => x.boss), 'steht in der Systemliste');
+  assert.strictEqual(E.target(s, b.sys === 1 ? 2 : b.sys - 1, K.bossPos, s.t).kind, 'leer');
+  // zieht ein System weiter, solange niemand im Anflug ist
+  const sys0 = b.sys; E.advance(s, b.moveAt + 1000);
+  assert.strictEqual(Math.abs(s.boss.sys - sys0), 1, 'ein System weiter');
+  // Ausspähen
+  p.ships = { sonde: 6, wespe: 40, kreuzer: 4000, frachter: 400 };
+  assert(E.sendFleet(s, p, { to: [b.sys, K.bossPos], m: 'spionage', ships: { sonde: 6 } }).ok);
+  E.advance(s, s.fleets[0].t1 + 1000);
+  assert(b.spy && b.spy.ships && b.spy.boss, 'Spähbericht liegt vor');
+  assert(E.forecast(s, { kreuzer: 4000 }, b.spy).win === 1, 'Prognose rechnet mit dem Bericht');
+  E.advance(s, s.t + 20 * MIN);
+  // schwacher Angriff: Schaden bleibt, die Flotte wartet auf den Angreifer
+  const v0 = E.bossLeft(b); assert.strictEqual(v0, 1);
+  const weak = E.sendFleet(s, p, { to: [b.sys, K.bossPos], m: 'angriff', ships: { wespe: 40 } });
+  assert(weak.ok && weak.fleet.boss === b.id);
+  b.moveAt = weak.fleet.t1 - 5000; const sys1 = b.sys;
+  E.advance(s, weak.fleet.t1 + 1000);
+  assert.strictEqual(s.boss.sys, sys1, 'wartet auf die Angreifer');
+  let m = s.msgs.find(x => x.data && x.data.boss === b.id && x.data.kind === 'battle');
+  assert(m && /Niederlage|Unentschieden/.test(m.title), m && m.title);
+  const v1 = E.bossLeft(b); assert(v1 < 1, 'Schaden: ' + v1);
+  E.advance(s, s.t + 30 * MIN); assert.strictEqual(E.bossLeft(s.boss), v1, 'wächst nicht nach');
+  assert(!s.boss.spy, 'alter Bericht verworfen');
+  // starker Angriff: zerschlagen, Relikte, Beute, nächste Flotte ist angesetzt
+  const rel = s.relikte, need = E.bossRelics(b);
+  const big = E.sendFleet(s, p, { to: [s.boss.sys, K.bossPos], m: 'angriff', ships: { kreuzer: 4000, frachter: 400 } });
+  assert(big.ok); const at = s.boss.sys;
+  E.advance(s, big.fleet.t1 + 1000);
+  assert(!s.boss, 'zerschlagen'); assert.strictEqual(s.relikte, rel + need); assert.strictEqual(s.stats.bossKills, 1);
+  m = s.msgs.find(x => x.data && x.data.boss === b.id && x.data.loot);
+  assert(m && /^Sieg/.test(m.title) && m.data.loot.erz > 0 && m.data.exp);
+  assert(s.debris[m.data.dco[0] + ':' + m.data.dco[1]], 'Trümmerfeld an einem Planetenplatz');
+  assert(m.data.dco[0] === at && m.data.dco[1] >= 1 && m.data.dco[1] <= K.positions);
+  assert(s.timers.boss >= s.t + D.BOSS.gapH[0] * HOUR - 1000, 'Pause bis zur nächsten');
+  assert(!E.planFleet(s, p, { to: [at, K.bossPos], m: 'angriff', ships: { wespe: 1 } }, s.t).ok, 'kein Ziel mehr');
+  // unbehelligt verschwindet sie nach ihrer Zeit
+  E.advance(s, s.timers.boss + 1000); const c = s.boss; assert(c && c.id !== b.id);
+  E.advance(s, c.until + 1000); assert(!s.boss || s.boss.id !== c.id, 'ist weitergezogen');
+  // lange Abwesenheit: keine Flut alter Meldungen
+  const before = s.msgs.filter(x => x.data && x.data.kind === 'boss').length;
+  E.advance(s, s.t + 72 * HOUR);
+  assert(s.msgs.filter(x => x.data && x.data.kind === 'boss').length <= before + 1, 'höchstens eine neue Sichtung');
+  // speichern und laden, Uhr zurückstellen
+  const back = E.deserialize(E.serialize(s));
+  assert.deepStrictEqual(back.boss, s.boss);
+  if (s.boss) { const u = s.boss.until; E.advance(s, s.t - HOUR); assert.strictEqual(s.boss.until, u - HOUR); }
+});
+
+test('Flaggschiff: Indienststellung, Ausbau, Führung, Verlust und Bergung', () => {
+  const s = E.newGame(T0, 78), p = rich(s, 1e9);
+  let i = E.flagInfo(s, p);
+  assert.strictEqual(i.state, 'none'); assert(i.locked && !E.flagBuild(s, p).ok, 'braucht Werft und Forschung');
+  p.bld.werft = 5; s.tech.antrieb = 6; s.tech.waffen = 3; s.tech.computer = 4;
+  assert(!E.produce(s, p, 's', 'flagg', 1).ok, 'nicht über die Werftschleife');
+  const erz = p.res.erz; assert(E.flagBuild(s, p).ok); assert(!E.flagBuild(s, p).ok, 'nur eines');
+  assert.strictEqual(p.res.erz, erz - D.SHIP.flagg.cost[0]);
+  assert.strictEqual(s.flag.st, 'bau'); assert(!p.ships.flagg);
+  assert(!E.flagUpgrade(s, p).ok, 'im Bau nicht aufrüstbar');
+  E.advance(s, s.flag.until + 1000);
+  assert.strictEqual(s.flag.st, 'ok'); assert.strictEqual(p.ships.flagg, 1); assert.strictEqual(E.flagWhere(s).planet, p);
+  // Ausbau
+  const c2 = E.flagCost(2); assert.deepStrictEqual(E.flagInfo(s, p).cost, c2);
+  const e2 = p.res.erz; assert(E.flagUpgrade(s, p).ok); assert.strictEqual(s.flag.lvl, 2); assert.strictEqual(p.res.erz, e2 - c2[0]);
+  assert(Math.abs(E.flagStats(s, 2).a / E.flagStats(s, 1).a - D.FLAG.stat) < 1e-9);
+  delete p.ships.flagg; assert.strictEqual(E.flagInfo(s, p).err, 'Liegt nicht auf ' + p.name); assert(!E.flagUpgrade(s, p).ok, 'nur im Dock'); p.ships.flagg = 1;
+  while (s.flag.lvl < D.FLAG.max) assert(E.flagUpgrade(s, p).ok);
+  assert(!E.flagUpgrade(s, p).ok, 'Höchststufe'); assert.strictEqual(E.flagInfo(s, p).cost, null);
+  assert(E.spent(s).mil > E.sum3(D.SHIP.flagg.cost) * 50, 'Ausbau zählt für die Punkte');
+  assert(E.flagRename(s, '  Hammerschlag  ').ok); assert.strictEqual(s.flag.name, 'Hammerschlag'); assert(!E.flagRename(s, ' ').ok);
+  // Kampfwerte wachsen mit der Stufe, Führung stärkt die Begleiter
+  const foe = { ships: { kreuzer: 10 }, def: {}, tech: {} };
+  E.rand = seeded(5); const r1 = E.battle({ ships: { flagg: 1 }, tech: {}, flag: 1 }, foe);
+  E.rand = seeded(5); const r10 = E.battle({ ships: { flagg: 1 }, tech: {}, flag: 10 }, foe);
+  assert.strictEqual(r1.winner, 'def'); assert.strictEqual(r10.att.after.flagg, 1, 'Stufe 10 übersteht, was Stufe 1 zerreißt');
+  const wall = { ships: {}, def: { ionen: 4000 }, tech: {} };
+  E.rand = seeded(9); const a0 = E.battle({ ships: { kreuzer: 100, flagg: 1 }, tech: {}, flag: 0 }, wall).steps[0].d.ionen;
+  E.rand = seeded(9); const a1 = E.battle({ ships: { kreuzer: 100, flagg: 1 }, tech: {}, flag: 10 }, wall).steps[0].d.ionen;
+  assert(a1 < a0, 'mit Führung fällt in Runde 1 mehr: ' + a1 + ' statt ' + a0);
+  // fliegt mit, fällt, wird geborgen
+  E.rand = seeded(12345);
+  const k = Object.keys(s.npc).find(x => s.npc[x].k === 'reich' && s.npc[x].cap), to = k.split(':').map(Number);
+  const f = E.sendFleet(s, p, { to: to, m: 'angriff', ships: { flagg: 1 } });
+  assert(f.ok); assert(E.flagWhere(s).fleet === f.fleet);
+  E.advance(s, f.fleet.t1 + 1000);
+  if (E.countShips(s, 'flagg') === 0) {
+    assert.strictEqual(s.flag.st, 'repair'); assert.strictEqual(s.flag.lvl, D.FLAG.max);
+    assert(s.msgs.some(m => /Flaggschiff gefallen/.test(m.title)));
+    const mins = D.FLAG.repairMin[0] + D.FLAG.repairMin[1] * D.FLAG.max;
+    assert(Math.abs(s.flag.until - f.fleet.t1 - mins * MIN) < 2000, 'Bergung beginnt mit dem Verlust');
+    s.relikte = 0; assert(!E.flagSpeed(s).ok, 'ohne Relikte keine Sofortbergung');
+    s.relikte = 50; const c = E.speedCost(s.flag.until - s.t); assert(E.flagSpeed(s).ok); assert.strictEqual(s.relikte, 50 - c);
+  } else E.advance(s, s.t + HOUR);
+  assert.strictEqual(s.flag.st, 'ok'); assert.strictEqual(E.countShips(s, 'flagg'), 1); assert.strictEqual(s.planets[0].ships.flagg, 1);
+  // Gegner fliegen keine Flaggschiffe, alte Spielstände laufen weiter
+  for (const row of D.NPC_SHIPS) assert(!row[1].flagg);
+  const old = JSON.parse(E.serialize(s)); delete old.flag; delete old.boss; delete old.timers.boss;
+  const o = E.deserialize(JSON.stringify(old)); E.advance(o, o.t + 1000); assert(!o.flag); assert.strictEqual(E.flagLvl(o), 0);
+  const back = E.deserialize(E.serialize(s)); assert.deepStrictEqual(back.flag, s.flag);
+});
+
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

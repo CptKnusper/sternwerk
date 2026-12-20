@@ -162,11 +162,11 @@
     seed = seed || Math.floor(E.rand() * 2147483647) + 1;
     const s = {
       v: D.SAVE_VERSION, created: now, t: now, seed: seed, name: 'Kommandant',
-      relikte: 3, tech: {}, rq: [], planets: [], fleets: [], nextId: 1, officers: {},
+      relikte: 3, tech: {}, rq: [], planets: [], fleets: [], nextId: 1, officers: {}, flag: null, boss: null,
       npc: {}, debris: {}, boosts: [],
       hostility: {}, hostT: now,
       msgs: [], stats: {}, mission: 0, daily: null, trader: null,
-      timers: { event: now + rnd(12, 20) * MIN, raid: 0, protect: true },
+      timers: { event: now + rnd(12, 20) * MIN, raid: 0, boss: 0, protect: true },
       settings: { raids: 'normal' }, won: false, intro: true
     };
     for (const id of D.TECH_ORDER) s.tech[id] = 0;
@@ -292,6 +292,7 @@
   }
   E.produce = function (s, p, kind, id, n) {
     n = Math.floor(Number(n) || 0);
+    if (E.unitDef(kind, id).unique) return fail('Das Flaggschiff stellst du unter Flotte in Dienst');
     const i = E.unitInfo(s, p, kind, id);
     if (i.err) return fail(i.err);
     if (n < 1) return fail('Anzahl fehlt');
@@ -357,13 +358,14 @@
     cand(s.timers.event, T => E.hooks.timer(s, 'event', T));
     cand(s.timers.raid, T => E.hooks.timer(s, 'raid', T));
     if (s.trader) cand(s.trader.until, () => { s.trader = null; s._dirty = true; });
+    if (E.hooks.events) E.hooks.events(s, cand);            // Bossflotten und Flaggschiff (world.js)
     return run ? { t: t, run: run } : null;
   }
 
   /* Spielt alle Ereignisse bis now ab. Dieselbe Funktion deckt Sekundentakt und Tage der Abwesenheit ab. */
   E.advance = function (s, now) {
     if (now < s.t) { shiftTime(s, now - s.t); return; }   // Uhr wurde zurückgestellt: keine Zeit vergangen
-    s._catch = { raids: 0, limit: now - s.t > 30 * MIN ? 2 : Infinity };   // nach längerer Abwesenheit höchstens zwei Überfälle nachholen
+    s._catch = { raids: 0, limit: now - s.t > 30 * MIN ? 2 : Infinity, now: now };   // nach längerer Abwesenheit höchstens zwei Überfälle nachholen
     let guard = 0;
     for (;;) {
       const ev = nextEvent(s);
@@ -387,6 +389,8 @@
     for (const k in s.timers) if (typeof s.timers[k] === 'number' && s.timers[k]) s.timers[k] += d;
     if (s.trader) s.trader.until += d;
     for (const k in s.npc) { const n = s.npc[k]; n.t += d; if (n.spy) n.spy.t += d; }
+    if (s.boss) { for (const k of ['born', 'until', 'moveAt']) s.boss[k] += d; if (s.boss.spy) s.boss.spy.t += d; }
+    if (s.flag && s.flag.until) s.flag.until += d;
   }
 
   /* ---------- Punkte ---------- */
@@ -404,8 +408,11 @@
     s.relikte -= i.cost; (s.officers || (s.officers = {}))[id] = i.rank + 1; s._dirty = true;
     return ok({ rank: i.rank + 1 });
   };
+  /* Flaggschiff: Preis der Ausbaustufe lvl (Stufe 1 = Indienststellung) */
+  E.flagCost = lvl => D.SHIP.flagg.cost.map(c => Math.round(c * Math.pow(D.FLAG.grow, lvl - 1) / 100) * 100);
   E.spent = function (s) {
     let eco = 0, mil = 0;
+    if (s.flag) for (let l = 2; l <= s.flag.lvl; l++) mil += sum3(E.flagCost(l));
     for (const p of s.planets) {
       for (const id of D.BLD_ORDER) eco += levelSum(D.BLD[id], p.bld[id] || 0);
       for (const id in p.ships) mil += sum3(D.SHIP[id].cost) * p.ships[id];

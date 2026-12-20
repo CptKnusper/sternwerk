@@ -43,11 +43,15 @@ let a = SEED; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a 
       for (const id in pl.ships) if (!(pl.ships[id] >= 0) || pl.ships[id] % 1) bad.push(pl.name + ' Schiffe ' + id + '=' + pl.ships[id]);
       for (const id in pl.def) if (!(pl.def[id] >= 0) || pl.def[id] % 1) bad.push(pl.name + ' Abwehr ' + id + '=' + pl.def[id]); }
     if (!isFinite(S.relikte) || S.relikte < 0) bad.push('Relikte=' + S.relikte);
+    const flags = SW.countShips(S, 'flagg');                 // höchstens ein Flaggschiff, und genau eines, wenn es als einsatzbereit gilt
+    if (flags > 1 || (S.flag && S.flag.st === 'ok' && flags !== 1) || (!S.flag && flags)) bad.push('Flaggschiffe=' + flags + ' Zustand=' + (S.flag ? S.flag.st : 'keines'));
+    if (S.boss && !(S.boss.sys >= 1 && S.boss.sys < SW.D.K.systems)) bad.push('Bossflotte in System ' + S.boss.sys);
     for (const f of S.fleets) for (const k of ['erz', 'sil', 'he3']) if (f.cargo && (!isFinite(f.cargo[k]) || f.cargo[k] < 0)) bad.push('Fracht ' + k);
     JSON.parse(SW.serialize(S));
     return { bad, planets: S.planets.length, fleets: S.fleets.length, msgs: S.msgs.length, mission: S.mission, relikte: S.relikte, overflow: document.documentElement.scrollWidth > window.innerWidth };
   });
   console.log('Seed ' + SEED + ': ' + Object.keys(counts).length + ' verschiedene Aktionen, Zustand ' + JSON.stringify(state));
+  if (process.env.VERBOSE) console.log(Object.keys(counts).sort().map(k => k + ' ' + counts[k]).join(', '));
   if (errs.length || state.bad.length) { console.log('FEHLER: ' + errs.concat(state.bad).join(' | ')); process.exitCode = 1; }
   await b.close();
 })();

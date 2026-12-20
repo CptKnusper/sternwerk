@@ -48,6 +48,14 @@
       if (t.debris) { g.fillStyle = 'rgba(' + IVORY + ',.85)'; for (const o of [[10, -7], [13, 2], [8, 8]]) g.fillRect(x + o[0], y + o[1], 1.6, 1.6); }
       g.fillStyle = 'rgba(156,180,186,.9)'; g.fillText(String(t.pos), x, y + (t.kind === 'frei' ? 10 : 18));
     }
+    const boss = S.boss && S.boss.sys === sys ? S.boss : null;
+    if (boss) {                                           // Bossflotte: kreuzt links oben am Rand des Systems
+      const q = bossSpot(w), big = Object.keys(boss.s).sort((a, b) => U.MSIZE[b] - U.MSIZE[a])[0] || 'kreuzer', bob = calm() ? 0 : Math.sin(now / 900) * 1.5;
+      for (const o of [[-13, -9, 0.72], [-15, 9, 0.72], [4, 0, 1]]) U.mdraw(g, big, q.x + o[0], q.y + o[1] + bob * o[2], 30 * o[2], 'rgb(243,118,90)', false);
+      g.font = '600 11.5px "Barlow Semi Condensed", sans-serif'; g.fillStyle = 'rgb(243,118,90)'; g.textAlign = 'left';
+      g.fillText(boss.n, Math.max(4, q.x - 26), q.y + 24);
+      g.font = '500 10.5px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center';
+    }
     for (const f of S.fleets) {                           // Flotten, die dieses System ansteuern oder verlassen
       if (f.to[0] !== sys || f.to[1] > K.positions) continue;
       const q = spot(sys, f.to[1], now, w), k = E.fleetFrac(f, S.t), ex = f.from && f.from[0] === sys && f.from[1] <= K.positions ? spot(sys, f.from[1], now, w) : { x: q.x < cx ? 0 : w, y: q.y < cy ? 14 : H - 14 };
@@ -55,12 +63,13 @@
       g.beginPath(); g.arc(ex.x + (q.x - ex.x) * k, ex.y + (q.y - ex.y) * k, 3, 0, TAU); g.fill();
     }
   }
-  let raf = 0, frame = 0;
+  const bossSpot = w => ({ x: Math.min(64, w * 0.17), y: 30 });
+  let raf = 0, last = 0;
   function loop() {
     raf = 0;
-    const cv = U.$('#orbitCv');
+    const cv = U.$('#orbitCv'), now = Date.now();
     if (!cv || !U.S) return;
-    if (!document.hidden && ++frame % 2 === 0) draw(cv, Date.now());
+    if (!document.hidden && now - last >= 60) { last = now; draw(cv, now); }     // die Planeten ziehen langsam, 16 Bilder je Sekunde genügen
     raf = requestAnimationFrame(loop);
   }
   U.drawOrbit = function () {
@@ -73,6 +82,7 @@
   U.orbitTap = function (el, e) {
     if (!e || e.clientX == null) return null;
     const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = Date.now();
+    if (U.S.boss && U.S.boss.sys === U.ui.gsys) { const q = bossSpot(r.width); if (Math.abs(x - q.x) < 44 && Math.abs(y - q.y) < 30) return K.bossPos; }
     let best = 0, bd = 30 * 30;
     for (let pos = 1; pos <= K.positions; pos++) { const q = spot(U.ui.gsys, pos, now, r.width), d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (d < bd) { bd = d; best = pos; } }
     return best || null;

@@ -129,9 +129,10 @@
       if (l.co && l.type === 'kampf' && U.mapFlash) U.mapFlash(l.co[0], /Niederlage|Geplündert/.test(l.text));
       if (l.bld && U.werkDone) U.werkDone(l.pid, l.bld);
     }
-    for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', l.type === 'kampf' && !U.ui.sheet ? l.id : 0);
+    const sighted = l => { const m = l.id && l.type === 'ereignis' ? U.S.msgs.find(x => x.id === l.id) : null; return !!(m && m.data && m.data.kind === 'boss'); };
+    for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', (l.type === 'kampf' || sighted(l)) && !U.ui.sheet ? l.id : 0);
     const has = t => log.some(l => l.type === t);         // ein Ton je Takt, das Wichtigste zuerst
-    if (log.length && U.sfx) U.sfx(has('alarm') ? 'alarm' : has('kampf') ? 'report' : has('forschung') ? 'tech' : has('bau') ? 'done' : '');
+    if (log.length && U.sfx) U.sfx(has('alarm') ? 'alarm' : has('kampf') ? 'report' : log.some(sighted) ? 'sonar' : has('forschung') ? 'tech' : has('bau') ? 'done' : '');
     return log;
   }
 
@@ -162,7 +163,9 @@
   };
   U.renderTabs = function () {
     const S = U.S, ui = U.ui, m = E.missionState(S);
-    const pips = { basis: m && m.done ? 'ok' : '', flotte: U.hostile().length ? 'bad' : '', mehr: (S.trader || E.dailyState(S).some(x => x.done && !x.t.claimed)) ? 'ok' : '' };
+    if (S.boss && ui.view === 'galaxie') ui.bossSeen = S.boss.id;                  // neue Bossflotte: Punkt an der Galaxie, bis man hingesehen hat
+    const pips = { basis: m && m.done ? 'ok' : '', flotte: U.hostile().length ? 'bad' : '', galaxie: S.boss && ui.bossSeen !== S.boss.id ? 'ok' : '',
+      mehr: (S.trader || E.dailyState(S).some(x => x.done && !x.t.claimed)) ? 'ok' : '' };
     const html = [['basis', 'Basis'], ['ausbau', 'Ausbau'], ['flotte', 'Flotte'], ['galaxie', 'Galaxie'], ['mehr', 'Mehr']].map(t =>
       '<button data-a="tab" data-v="' + t[0] + '"' + (ui.view === t[0] ? ' aria-current="page"' : '') + '>' + ic('t_' + t[0]) + t[1] +
       (pips[t[0]] ? '<i class="pip' + (pips[t[0]] === 'bad' ? ' bad' : '') + '"></i>' : '') + '</button>').join('');
