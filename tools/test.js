@@ -642,31 +642,56 @@ test('Megaprojekte: Etappen, Kosten, Wirkung von Dyson-Schwarm, Werftring, Sprun
   assert.strictEqual(s.stats.megaStages, 1 + 2 + 5 + 3);
 });
 
-test('Daueraufträge: Flotten fliegen von selbst weiter, warten, enden bei Verlust', () => {
+test('Daueraufträge: Flotten fliegen von selbst weiter, warten, enden bei Verlust oder wenn sie sich nicht tragen', () => {
   const s = E.newGame(T0, 95), p = rich(s, 1e9); strong(s);
   const k = nestNear(s), to = k.split(':').map(Number);
+  E._w.touchNpc(s, s.npc[k], s.t);
+  const refill = () => { s.npc[k].r = [4e6, 4e6, 4e6]; };          // ein Ziel, das sich lohnt
   p.ships = { kreuzer: 400, frachter: 40, berger: 5, kurier: 30 };
   assert(!E.orderCreate(s, p, { to: [20, 9], m: 'expedition', ships: { kreuzer: 10 } }).ok, 'Expeditionen wiederholen sich nicht');
   let r = E.orderCreate(s, p, { to: to, m: 'angriff', ships: { kreuzer: 200, frachter: 20 }, pause: 0 });
-  assert(r.ok && r.fleet.order === r.order.id); const o = s.orders[0];
-  assert.strictEqual(p.ships.kreuzer, 200);
-  E.advance(s, s.t + 30 * MIN);
-  assert(o.runs >= 3, 'fliegt von selbst weiter: ' + o.runs); assert(s.stats.won >= 3);
+  assert(r.ok && r.fleet.order === r.order.id); let o = s.orders[0];
+  assert.strictEqual(p.ships.kreuzer, 200); assert(o.fuel > 0 && o.vRun > 0 && o.v0 === o.vRun, 'Treibstoff und Wert des Flugs sind vermerkt');
+  for (let i = 0; i < 30; i++) { refill(); E.advance(s, s.t + MIN); }
+  assert(o.runs >= 3, 'fliegt von selbst weiter: ' + o.runs); assert(s.stats.won >= 3); assert.strictEqual(o.dry, 0);
   assert(o.fid ? s.fleets.some(f => f.id === o.fid && f.order === o.id) : o.next > 0);
   assert(!s.msgs.some(m => /Dauerauftrag beendet/.test(m.title)));
   assert(E.orderCancel(s, o.id).ok); E.advance(s, s.t + 30 * MIN);
   assert.strictEqual(s.fleets.length, 0, 'nach dem Beenden kehrt die Flotte heim und bleibt'); assert.strictEqual(p.ships.kreuzer, 400);
+  // ein leergeräumtes Ziel: drei magere Flüge, dann ist Schluss, und der Tank bleibt voll
+  s.npc[k].r = [0, 0, 0]; const he0 = p.res.he3;
+  r = E.orderCreate(s, p, { to: to, m: 'angriff', ships: { kreuzer: 200, frachter: 20 }, pause: 0 }); o = r.order;
+  E.advance(s, s.t + 6 * HOUR);
+  assert.strictEqual(s.orders.length, 0, 'endet von selbst'); assert.strictEqual(o.runs, D.ORDER.dry); assert.strictEqual(p.ships.kreuzer, 400);
+  assert(s.msgs.some(m => /Dauerauftrag beendet/.test(m.title) && /weniger eingebracht/.test(m.body)));
+  assert(he0 - p.res.he3 <= o.fuel * D.ORDER.dry + 1, 'mehr als drei Flüge Treibstoff sind nicht weg');
+  s.msgs.length = 0;
+  // ein zurückgerufener Flug zählt nicht als mager
+  refill();
+  r = E.orderCreate(s, p, { to: to, m: 'angriff', ships: { kreuzer: 200, frachter: 20 }, pause: 30 }); o = r.order;
+  E.advance(s, s.t + 5000); assert(E.recall(s, r.fleet.id).ok); E.advance(s, s.t + 10 * MIN);
+  assert.strictEqual(o.runs, 1); assert.strictEqual(o.dry, 0); assert(s.orders.indexOf(o) >= 0);
   // mit Pause
-  r = E.orderCreate(s, p, { to: to, m: 'angriff', ships: { kreuzer: 200, frachter: 20 }, pause: 30 });
-  const f1 = r.fleet; E.advance(s, f1.t1 + f1.dur + 2000);
-  assert.strictEqual(s.fleets.length, 0); assert(Math.abs(r.order.next - (f1.t1 + f1.dur + 30 * MIN)) < 2000, 'nächster Start nach der Pause');
-  E.advance(s, r.order.next + 1000); assert.strictEqual(s.fleets.length, 1); assert.strictEqual(r.order.runs, 1);
-  E.orderCancel(s, r.order.id); E.advance(s, s.t + HOUR);
+  E.advance(s, o.next + 1000); assert.strictEqual(s.fleets.length, 1); const f1 = s.fleets[0];
+  E.advance(s, f1.t1 + f1.dur + 2000);
+  assert.strictEqual(s.fleets.length, 0); assert(Math.abs(o.next - (f1.t1 + f1.dur + 30 * MIN)) < 2000, 'nächster Start nach der Pause'); assert.strictEqual(o.runs, 2);
+  // Verluste: kostet der Auftrag Schiffe im Wert der halben Flotte, endet er
+  o.lost = o.v0 * 0.45; o.fid = 777;
+  const back = { id: 777, own: 'p', m: 'angriff', order: o.id, pid: p.id, ships: { kreuzer: 180, frachter: 20 }, cargo: { erz: 5e5, sil: 0, he3: 0 } };
+  E.hooks.fleetHome(s, back, s.t, p);
+  assert.strictEqual(s.orders.indexOf(o), -1, 'zu teuer: beendet'); assert(s.msgs.some(m => /Wert der halben Flotte/.test(m.body)));
+  E.advance(s, s.t + HOUR); s.msgs.length = 0;
   // Transportroute zwischen zwei Welten
   const q = E._.makePlanet(s, 'Zwei', K.homeSys, 7, s.t); s.planets.push(q);
   r = E.orderCreate(s, p, { to: [K.homeSys, 7], m: 'transport', ships: { kurier: 30 }, cargo: { erz: 20000, sil: 5000 }, pause: 0 }); assert(r.ok, r.err);
   E.advance(s, s.t + 20 * MIN);
   assert(r.order.runs >= 2); assert(q.res.erz >= 2 * 20000 && q.res.erz % 20000 < K.baseProd.erz, 'jede Fahrt bringt dieselbe Fracht: ' + q.res.erz);
+  // liegt weniger als die halbe Fracht im Lager, wartet der Transport, statt fast leer zu fliegen
+  E.advance(s, s.t + 5 * MIN); const got = q.res.erz, runsT = r.order.runs + (r.order.fid ? 1 : 0);
+  p.res.erz = 3000; p.res.sil = 100;
+  E.advance(s, s.t + 30 * MIN);
+  assert(r.order.runs <= runsT && !r.order.fid && r.order.next > s.t, 'wartet auf Fracht'); assert(q.res.erz - got <= 20000 + K.baseProd.erz);
+  p.res.erz = 1e9; p.res.sil = 1e9; E.advance(s, s.t + 15 * MIN); assert(r.order.runs > runsT, 'fährt wieder, sobald Fracht da ist');
   E.orderCancel(s, r.order.id); E.advance(s, s.t + HOUR);
   // Bergung wartet auf das nächste Trümmerfeld
   s.debris[K.homeSys + ':2'] = { erz: 30000, sil: 10000 };
@@ -676,13 +701,14 @@ test('Daueraufträge: Flotten fliegen von selbst weiter, warten, enden bei Verlu
   s.debris[K.homeSys + ':2'] = { erz: 5000, sil: 0 }; const runs = r.order.runs;
   E.advance(s, s.t + 30 * MIN); assert(r.order.runs > runs, 'fliegt wieder, sobald etwas da ist');
   E.orderCancel(s, r.order.id); E.advance(s, s.t + HOUR);
-  // Grenze und Verlust
+  // Grenze und Verlust: fällt die Flotte, endet der Auftrag sofort, und die Reserve bleibt im Hangar
   assert.strictEqual(E.orderSlots(s), 1 + 4);
   const hard = Object.keys(s.npc).find(x => s.npc[x].cap && s.npc[x].f === 'feste').split(':').map(Number);
-  p.ships = { wespe: 20 };
+  p.ships = { wespe: 60 }; s.msgs.length = 0;
   r = E.orderCreate(s, p, { to: hard, m: 'angriff', ships: { wespe: 20 }, pause: 0 }); assert(r.ok);
   E.advance(s, r.fleet.t1 + 3 * HOUR);
-  assert.strictEqual(s.orders.length, 0, 'ohne Schiffe endet der Auftrag'); assert(s.msgs.some(m => /Dauerauftrag beendet/.test(m.title)));
+  assert.strictEqual(s.orders.length, 0, 'nach dem Verlust endet der Auftrag'); assert(s.msgs.some(m => /Dauerauftrag beendet/.test(m.title) && /gefallen/.test(m.body)));
+  assert.strictEqual(p.ships.wespe, 40, 'es fliegt niemand hinterher'); assert.strictEqual(s.fleets.filter(f => f.own === 'p').length, 0);
 });
 
 test('Flottenvorlagen, Module und Veteranen', () => {

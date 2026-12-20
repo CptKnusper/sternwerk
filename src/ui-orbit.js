@@ -39,9 +39,9 @@
         const pal = PAL[t.info.type] || PAL.fels, r = t.kind === 'own' ? 7.5 : 6.5, gr = g.createRadialGradient(x - r * 0.4, y - r * 0.4, 1, x, y, r);
         gr.addColorStop(0, pal[0]); gr.addColorStop(1, pal[1]);
         g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-        const n = t.npc, col = t.kind === 'own' ? '#F2B13A' : n.k === 'wrack' ? 'rgba(156,180,186,.8)' : n.k === 'pirat' ? '#C9684F' : '#F3765A';
+        const n = t.npc, col = t.kind === 'own' || n.v ? '#F2B13A' : n.k === 'wrack' ? 'rgba(156,180,186,.8)' : n.k === 'pirat' ? '#C9684F' : '#F3765A';
         g.strokeStyle = col; g.lineWidth = 1.8;
-        if (n && n.k === 'wrack') g.setLineDash([2, 3]);
+        if (n && (n.k === 'wrack' || n.v)) g.setLineDash([2, 3]);
         g.beginPath(); g.arc(x, y, r + 3, 0, TAU); g.stroke(); g.setLineDash([]);
         if (n && n.cap) { g.beginPath(); g.arc(x, y, r + 6.5, 0, TAU); g.stroke(); }
       }
@@ -56,6 +56,14 @@
       g.fillText(boss.n, Math.max(4, q.x - 26), q.y + 24);
       g.font = '500 10.5px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center';
     }
+    const swarm = S.inv ? S.inv.nodes.find(n => n.sys === sys) : null;
+    if (swarm) {                                          // Schwarm der Stillen: rechts oben, violett
+      const q = invSpot(w), big = Object.keys(swarm.s).sort((a, b) => U.MSIZE[b] - U.MSIZE[a])[0] || 'kreuzer', bob = calm() ? 0 : Math.sin(now / 1100 + 2) * 1.5;
+      for (const o of [[13, -9, 0.72], [15, 9, 0.72], [-4, 0, 1]]) U.mdraw(g, big, q.x + o[0], q.y + o[1] + bob * o[2], 30 * o[2], 'rgb(200,182,246)', true);
+      g.font = '600 11.5px "Barlow Semi Condensed", sans-serif'; g.fillStyle = 'rgb(200,182,246)'; g.textAlign = 'right';
+      g.fillText(swarm.n, Math.min(w - 4, q.x + 26), q.y + 24);
+      g.font = '500 10.5px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center';
+    }
     for (const f of S.fleets) {                           // Flotten, die dieses System ansteuern oder verlassen
       if (f.to[0] !== sys || f.to[1] > K.positions) continue;
       const q = spot(sys, f.to[1], now, w), k = E.fleetFrac(f, S.t), ex = f.from && f.from[0] === sys && f.from[1] <= K.positions ? spot(sys, f.from[1], now, w) : { x: q.x < cx ? 0 : w, y: q.y < cy ? 14 : H - 14 };
@@ -64,6 +72,7 @@
     }
   }
   const bossSpot = w => ({ x: Math.min(64, w * 0.17), y: 30 });
+  const invSpot = w => ({ x: w - Math.min(64, w * 0.17), y: 30 });
   let raf = 0, last = 0;
   function loop() {
     raf = 0;
@@ -83,6 +92,7 @@
     if (!e || e.clientX == null) return null;
     const r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, now = Date.now();
     if (U.S.boss && U.S.boss.sys === U.ui.gsys) { const q = bossSpot(r.width); if (Math.abs(x - q.x) < 44 && Math.abs(y - q.y) < 30) return K.bossPos; }
+    if (U.S.inv && U.S.inv.nodes.some(n => n.sys === U.ui.gsys)) { const q = invSpot(r.width); if (Math.abs(x - q.x) < 44 && Math.abs(y - q.y) < 30) return K.invPos; }
     let best = 0, bd = 30 * 30;
     for (let pos = 1; pos <= K.positions; pos++) { const q = spot(U.ui.gsys, pos, now, r.width), d = (q.x - x) * (q.x - x) + (q.y - y) * (q.y - y); if (d < bd) { bd = d; best = pos; } }
     return best || null;

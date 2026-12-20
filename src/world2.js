@@ -415,13 +415,21 @@
     ensure(s);
     if (['transport', 'bergung', 'angriff'].indexOf(o.m) < 0 || o.to[1] >= K.bossPos) return fail('Dieser Auftrag lässt sich nicht wiederholen');
     if (s.orders.length >= E.orderSlots(s)) return fail('Alle Daueraufträge sind belegt. Der Leitrechner bringt weitere.');
-    const ord = { id: s.nextId++, pid: p.id, to: [o.to[0], o.to[1]], m: o.m, ships: {}, cargo: { erz: 0, sil: 0, he3: 0 }, pause: Math.max(0, Number(o.pause) || 0) * MIN, next: 0, fid: 0, runs: 0, tries: 0, v0: 0 };
-    const r = E.sendFleet(s, p, { to: o.to, m: o.m, ships: o.ships, cargo: o.cargo, order: ord.id });
+    const ord = { id: s.nextId++, pid: p.id, to: [o.to[0], o.to[1]], m: o.m, ships: {}, cargo: { erz: 0, sil: 0, he3: 0 }, pause: Math.max(0, Number(o.pause) || 0) * MIN, next: 0, fid: 0, runs: 0, tries: 0, v0: 0,
+      fuel: 0, vRun: 0, dry: 0, lost: 0 };                // Treibstoff und Wert des laufenden Flugs, magere Flüge in Folge, bisher verlorener Schiffswert
+    const r = launch(s, p, ord, o.ships, o.cargo);
     if (!r.ok) return r;
-    ord.ships = copy(r.fleet.ships); ord.cargo = copy(r.fleet.cargo); ord.fid = r.fleet.id; ord.v0 = E.fleetStats(s, ord.ships).value;
+    ord.ships = copy(r.fleet.ships); ord.cargo = copy(r.fleet.cargo); ord.v0 = ord.vRun;
     s.orders.push(ord); stat(s, 'orders');
     return ok({ fleet: r.fleet, order: ord });
   };
+  function launch(s, p, o, ships, cargo) {               // ein Flug des Auftrags: merkt sich, was er kostet und was er wert ist
+    const plan = E.planFleet(s, p, { to: o.to, m: o.m, ships: ships, cargo: cargo }, s.t);
+    const r = E.sendFleet(s, p, { to: o.to, m: o.m, ships: ships, cargo: cargo, order: o.id });
+    if (r.ok) { o.fid = r.fleet.id; o.fuel = plan.fuel || 0; o.vRun = E.fleetStats(s, r.fleet.ships).value; }
+    return r;
+  }
+  const orderDrop = (s, o, why) => { s.orders = s.orders.filter(x => x !== o); s._dirty = true; msg(s, 'flotte', 'Dauerauftrag beendet: ' + E.MISSION[o.m] + ' ' + coord(o.to), why); };
   E.orderCancel = function (s, id) {
     const n = ensure(s).orders.length;
     s.orders = s.orders.filter(o => o.id !== id); s._dirty = true;
@@ -429,12 +437,26 @@
   };
   E.hooks.fleetHome = function (s, f, T) {
     const o = f.order && s.orders ? s.orders.find(x => x.id === f.order) : null;
-    if (o) { o.fid = 0; o.runs++; o.tries = 0; o.next = T + o.pause; s._dirty = true; }
+    if (!o) return;
+    o.fid = 0; o.runs++; o.tries = 0; o.next = T + o.pause; s._dirty = true;
+    if (o.m === 'transport' || f.recalled) return;
+    /* Plünderzüge und Bergungen müssen sich tragen, sonst leeren sie unbemerkt den Tank oder die Hangars */
+    o.lost = (o.lost || 0) + Math.max(0, (o.vRun || 0) - E.fleetStats(s, f.ships).value);
+    o.dry = W.cargoSum(f) < (o.fuel || 0) ? (o.dry || 0) + 1 : 0;
+    if (o.m === 'angriff' && o.lost >= o.v0 * D.ORDER.lossShare)
+      return orderDrop(s, o, 'Der Auftrag hat nach ' + o.runs + ' Flügen Schiffe im Wert der halben Flotte gekostet. Das Ziel wehrt sich zu gut. Späh es aus, bevor du ihn neu einrichtest.');
+    if (o.dry >= D.ORDER.dry)
+      return orderDrop(s, o, D.ORDER.dry + ' Flüge hintereinander haben weniger eingebracht, als sie an Helium-3 gekostet haben. ' +
+        (o.m === 'angriff' ? 'Das Ziel ist leergeräumt. Mit einer längeren Pause füllen sich seine Lager wieder.' : 'Am Ziel treibt zu wenig. Mit einer längeren Pause sammelt sich wieder etwas an.'));
   };
   function orderRun(s, o, T) {
     const p = E.planet(s, o.pid);
-    const drop = why => { s.orders = s.orders.filter(x => x !== o); s._dirty = true; msg(s, 'flotte', 'Dauerauftrag beendet: ' + E.MISSION[o.m] + ' ' + coord(o.to), why); };
+    const drop = why => orderDrop(s, o, why);
     const wait = () => { o.next = T + D.ORDER.retryMin * MIN; s._dirty = true; };
+    if (o.gone) {                                        // der letzte Flug kam nicht zurück
+      o.gone = 0;
+      if (o.m === 'angriff') return drop('Die Flotte ist im Kampf gefallen. Der Auftrag endet, damit keine weiteren Schiffe hinterherfliegen.');
+    }
     const retry = why => { if (++o.tries > D.ORDER.tries) return drop(why); wait(); };
     if (!p) return drop('Der Startplanet gehört dir nicht mehr.');
     const t = E.target(s, o.to[0], o.to[1], T);
@@ -451,13 +473,13 @@
     if (o.m === 'transport') {
       const plan = E.planFleet(s, p, { to: o.to, m: o.m, ships: ships }, T);
       cargo = { erz: Math.min(o.cargo.erz, Math.floor(p.res.erz)), sil: Math.min(o.cargo.sil, Math.floor(p.res.sil)), he3: Math.min(o.cargo.he3, Math.max(0, Math.floor(p.res.he3) - (plan.fuel || 0))) };
-      const tot = cargo.erz + cargo.sil + cargo.he3;
-      if (tot < 1) return wait();                        // nichts zu holen: später wieder
+      const tot = cargo.erz + cargo.sil + cargo.he3, want = o.cargo.erz + o.cargo.sil + o.cargo.he3;
+      if (tot < Math.max(1, want * D.ORDER.minCargo)) return wait();                            // zu wenig im Lager: später wieder, statt fast leer zu fliegen
       if (tot > plan.cap) { const k = plan.cap / tot; for (const r of D.RES) cargo[r] = Math.floor(cargo[r] * k); }
     }
-    const r = E.sendFleet(s, p, { to: o.to, m: o.m, ships: ships, cargo: cargo, order: o.id });
+    const r = launch(s, p, o, ships, cargo);
     if (!r.ok) return retry('Die Flotte konnte mehrmals nicht starten: ' + r.err + '.');
-    o.fid = r.fleet.id; o.next = 0; o.tries = 0; s._dirty = true;
+    o.next = 0; o.tries = 0; s._dirty = true;
   }
 
   /* ================= Flottenvorlagen ================= */
@@ -607,7 +629,7 @@
     if (!s.dip) ensure(s);
     for (const id of D.MEGA.order) { const m = s.mega[id]; if (m.end) cand(m.end, () => megaDone(s, id)); }
     for (const o of s.orders) {
-      if (o.fid && !s.fleets.some(f => f.id === o.fid)) { o.fid = 0; o.next = s.t + Math.max(o.pause, MIN); s._dirty = true; }      // die Flotte ging verloren
+      if (o.fid && !s.fleets.some(f => f.id === o.fid)) { o.fid = 0; o.gone = 1; o.next = s.t + (o.m === 'angriff' ? 0 : Math.max(o.pause, MIN)); s._dirty = true; }      // die Flotte ging verloren
       if (o.next) cand(o.next, T => orderRun(s, o, T));
     }
     if (s.timers.dipRaid) cand(s.timers.dipRaid, T => dipRaid(s, T));

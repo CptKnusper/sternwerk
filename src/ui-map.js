@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const U = window.SWUI, E = U.E, D = U.D, K = D.K, N = K.systems, TAU = Math.PI * 2;
-  const C = { ivory: '240,233,216', amber: '242,177,58', red: '243,118,90', mute: '156,180,186' };
+  const C = { ivory: '240,233,216', amber: '242,177,58', red: '243,118,90', mute: '156,180,186', violet: '200,182,246' };
   const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   U.mapFlashes = [];                                    // {sys, t, bad}: kurzes Aufblitzen, wenn irgendwo gekämpft wurde
 
@@ -97,11 +97,13 @@
       if (id !== 'feste' && Math.abs(dx) > Math.abs(dy) * 0.6 && Math.hypot(dx, dy) > w * 0.3) {      // seitlich am äußeren Arm: Text läuft vom Arm weg
         const o = out((F.from + F.to) / 2, 19); x = o[0] + (dx > 0 ? tw / 2 : -tw / 2); y = o[1];
       }
+      if (id === 'feste' && P(N - 1)[1] > q[1]) y = q[1] - 18;      // der Arm läuft von unten in den Kern: der Name steht darüber
       x = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, x));
       labels.push([x - tw / 2 - 3, y - 8, tw + 6, 16]);
       g.fillStyle = 'rgba(14,34,43,.78)'; g.fillRect(x - tw / 2 - 3, y - 8, tw + 6, 16);
       g.fillStyle = 'rgb(' + C.red + ')'; g.fillText(F.name, x, y);
     }
+    labels.push([core[0] - 10, core[1] - 10, 20, 20]);  // auch der Kern selbst bleibt frei von fremder Beschriftung
     g.font = '500 10.5px "Barlow Semi Condensed", sans-serif'; g.fillStyle = 'rgba(' + C.mute + ',.85)';
     for (const i of [1, 10, 20, 30, 40, 50]) { const q = out(i, -13); g.fillText(String(i), q[0], q[1]); }
     const s = P(U.ui.gsys);                             // gewähltes System
@@ -124,7 +126,7 @@
     const tags = [];
     for (const f of S.fleets) {
       const hostile = f.own === 'n', b = f.to[0], a = f.from ? f.from[0] : Math.min(N, b + 3);
-      const col = hostile ? C.red : f.st === 'rueck' ? C.ivory : C.amber;
+      const col = hostile ? (f.src === 'inv' ? C.violet : C.red) : f.st === 'rueck' ? C.ivory : C.amber;
       const pos = a + (b - a) * E.fleetFrac(f, now), q = P(pos);
       if (a !== b) {                                    // Bahn: die Striche laufen in Flugrichtung
         const dir = (f.st === 'rueck' ? a - b : b - a) > 0 ? -1 : 1;
@@ -141,21 +143,34 @@
       g.shadowBlur = 0;
       tags.push({ q: q, col: col, t: f.st === 'hin' ? f.t1 : f.st === 'halt' ? f.t2 : f.t3 });
     }
-    const boss = S.boss;
-    if (boss) {                                          // Bossflotte: roter Zackenstern mit Namen, innen am Arm
-      const q = P(boss.sys), k = still ? 0.35 : (now % 2200) / 2200;
-      g.strokeStyle = 'rgba(' + C.red + ',' + (0.75 * (1 - k)).toFixed(2) + ')'; g.lineWidth = 1.6;
+    /* Verbände ohne Heimatwelt: Bossflotte als roter, Schwärme der Stillen als violette Zackensterne mit Namen, innen am Arm */
+    const foes = (S.boss ? [[S.boss, C.red, S.boss.n]] : []).concat(S.inv ? S.inv.nodes.map(n => [n, C.violet, n.n.replace('Schwarm ', '')]) : []);
+    const many = {}, nth = {}, used = [], marks = [];
+    for (const fo of foes) many[fo[0].sys] = (many[fo[0].sys] || 0) + 1;
+    for (const fo of foes) {                            // erst alle Zeichen, dann alle Namen, damit kein Zeichen einen Namen verdeckt
+      const sy = fo[0].sys, fc = fo[1], i = nth[sy] = (nth[sy] || 0) + 1;
+      const q = P(Math.max(1, Math.min(N, sy + (i - (many[sy] + 1) / 2) * 0.85)));              // mehrere Verbände im selben System stehen nebeneinander am Arm
+      const k = still ? 0.35 : ((now + fo[0].id * 370) % 2200) / 2200;
+      g.strokeStyle = 'rgba(' + fc + ',' + (0.75 * (1 - k)).toFixed(2) + ')'; g.lineWidth = 1.6;
       g.beginPath(); g.arc(q[0], q[1], 8 + k * 13, 0, TAU); g.stroke();
       spike(g, q[0], q[1], 11.5, 5); g.fillStyle = '#0E222B'; g.fill();
-      spike(g, q[0], q[1], 9, 3.3); g.fillStyle = 'rgb(' + C.red + ')'; g.fill();
+      spike(g, q[0], q[1], 9, 3.3); g.fillStyle = 'rgb(' + fc + ')'; g.fill();
       g.fillStyle = '#0E222B'; g.beginPath(); g.arc(q[0], q[1], 1.5, 0, TAU); g.fill();
-      g.font = '600 11.5px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const dx = q[0] - core[0], dy = q[1] - core[1], l = Math.hypot(dx, dy) || 1, tw = g.measureText(boss.n).width + 8;
-      const x = Math.max(tw / 2 + 2, Math.min(c.w - tw / 2 - 2, q[0])), side = dy > 0 ? -24 : 24;                 // zur Mitte hin, die Flugzeiten stehen außen
-      const free = yy => yy > 9 && yy < c.h - 9 && !labels.some(r => x - tw / 2 < r[0] + r[2] && x + tw / 2 > r[0] && yy - 8 < r[1] + r[3] && yy + 8 > r[1]);
-      const y = free(q[1] + side) || !free(q[1] - side) ? Math.max(9, Math.min(c.h - 9, q[1] + side)) : q[1] - side;
+      marks.push({ q: q, fc: fc, n: fo[2] }); used.push([q[0] - 11, q[1] - 11, 22, 22]);
+    }
+    g.font = '600 11.5px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (const mk of marks) {
+      const q = mk.q, tw = g.measureText(mk.n).width + 8, hw = tw / 2;
+      const cx = Math.max(hw + 2, Math.min(c.w - hw - 2, q[0])), side = q[1] > core[1] ? -24 : 24, beside = (q[0] > core[0] ? -1 : 1) * (hw + 15);
+      const free = at => at[0] >= hw + 2 && at[0] <= c.w - hw - 2 && at[1] > 9 && at[1] < c.h - 9 &&
+        !labels.concat(used).some(r => at[0] - hw < r[0] + r[2] && at[0] + hw > r[0] && at[1] - 8 < r[1] + r[3] && at[1] + 8 > r[1]);
+      // zuerst zur Mitte hin (die Flugzeiten stehen außen), dann gegenüber, dann daneben, dann weiter weg
+      const at = [[cx, q[1] + side], [cx, q[1] - side], [q[0] + beside, q[1]], [q[0] - beside, q[1]], [cx, q[1] + side * 1.8], [cx, q[1] - side * 1.8]].find(free) ||
+        [cx, Math.max(9, Math.min(c.h - 9, q[1] + side))];
+      const x = at[0], y = at[1];
+      used.push([x - hw, y - 8, tw, 16]);
       g.fillStyle = 'rgba(14,34,43,.88)'; g.fillRect(x - tw / 2, y - 8, tw, 16);
-      g.fillStyle = 'rgb(' + C.red + ')'; g.fillText(boss.n, x, y + 0.5);
+      g.fillStyle = 'rgb(' + mk.fc + ')'; g.fillText(mk.n, x, y + 0.5);
     }
     /* Restzeit neben jeder Flotte, außen am Arm (bei vielen Flotten nur die nächsten sechs) */
     tags.sort((x, y) => x.t - y.t);
@@ -177,7 +192,7 @@
 
   /* Bewegung läuft nur, solange die Karte sichtbar ist und es etwas zu sehen gibt */
   let raf = 0, frame = 0;
-  const busy = () => U.S && (U.S.fleets.length > 0 || U.mapFlashes.length > 0 || !!U.S.boss);
+  const busy = () => U.S && (U.S.fleets.length > 0 || U.mapFlashes.length > 0 || !!U.S.boss || !!(U.S.inv && U.S.inv.nodes.length));
   function loop() {
     raf = 0;
     const fx = U.$('#mapFx');

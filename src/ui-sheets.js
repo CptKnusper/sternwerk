@@ -97,23 +97,25 @@
     if (ship) t += row('Laderaum', num(def.cargo * (1 + 0.08 * (T.hyper || 0)))) + row('Tempo', num(def.speed * (1 + 0.1 * (T.antrieb || 0)))) + row('He-3 je Flug (Grundwert)', num(def.fuel));
     let rf = '';
     if (def.rf) rf = '<h3>Salven</h3><p>' + Object.keys(def.rf).map(k => def.rf[k] + ' Schüsse gegen ' + (k === '_def' ? 'Verteidigungsanlagen' : (D.SHIP[k] || D.DEF[k]).name)).join(', ') + '. Gegen alles andere ein Schuss je Runde.</p>';
-    return { title: def.name, body: U.mstage(id, def.name) + '<p>' + def.desc + '</p>' + reqLine(p, def.req) + '<h3>Werte mit deiner Forschung</h3><table class="tbl"><tbody>' + t + '</tbody></table>' + rf +
+    return { title: def.name, body: U.mstage(id, def.name) + '<p>' + def.desc + '</p>' + reqLine(p, def.req) + '<h3>Werte mit deiner Forschung</h3><table class="tbl"><tbody>' + t + '</tbody></table>' + rf + (ship ? U.x.vetBlock(id) : '') +
       '<h3>Kosten je Stück</h3><div class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(E.unitTime(def, p, S)) + '</span></div>' };
   };
 
   /* ---------- Flaggschiff ---------- */
   SH.flag = function () {
     const S = U.S, p = U.cur(), i = E.flagInfo(S, p), def = D.SHIP.flagg, none = i.state === 'none';
-    const lvl = none ? 1 : i.lvl, cur = E.flagStats(S, lvl), nx = !none && lvl < D.FLAG.max ? E.flagStats(S, lvl + 1) : null;
+    const lvl = none ? 1 : i.lvl, fm = U.x.flagMult(), withMods = o => o && { a: o.a * fm.a, s: o.s * fm.d, h: o.h * fm.d, lead: o.lead };
+    const cur = withMods(E.flagStats(S, lvl)), nx = !none && lvl < D.FLAG.max ? withMods(E.flagStats(S, lvl + 1)) : null;
     const row = (a, b, c) => '<tr><td>' + a + '</td><td>' + b + '</td>' + (nx ? '<td class="okay">' + c + '</td>' : '') + '</tr>';
     const w = i.where, cd = x => '<span class="num" data-cd="' + x + '"></span>';
     const st = none ? '' : i.state === 'bau' ? 'Im Bau, fertig in ' + cd(i.until) + '.' : i.state === 'repair' ? 'Das Wrack wird geborgen. Einsatzbereit in ' + cd(i.until) + '.'
       : w && w.planet ? 'Liegt auf ' + esc(w.planet.name) + '.' : w && w.fleet ? 'Unterwegs: ' + E.MISSION[w.fleet.m] + '.' : 'Unterwegs.';
     let body = U.mstage('flagg', none ? def.name : i.name) + '<p>' + def.desc + '</p>' + (st ? '<p>Stufe ' + lvl + ' von ' + D.FLAG.max + '. ' + st + '</p>' : reqLine(p, def.req)) +
-      '<h3>Werte ' + (none ? 'auf Stufe 1' : 'mit deiner Forschung') + '</h3><table class="tbl">' + (nx ? '<thead><tr><th></th><th>Stufe ' + lvl + '</th><th>Stufe ' + (lvl + 1) + '</th></tr></thead>' : '') + '<tbody>' +
+      '<h3>Werte ' + (none ? 'auf Stufe 1' : fm.a > 1 || fm.d > 1 ? 'mit Forschung und Modulen' : 'mit deiner Forschung') + '</h3><table class="tbl">' + (nx ? '<thead><tr><th></th><th>Stufe ' + lvl + '</th><th>Stufe ' + (lvl + 1) + '</th></tr></thead>' : '') + '<tbody>' +
       row('Angriff', num(cur.a), nx && num(nx.a)) + row('Schild', num(cur.s), nx && num(nx.s)) + row('Hülle', num(cur.h), nx && num(nx.h)) +
       row('Führung: Angriff der Flotte', '+' + cur.lead + ' %', nx && '+' + nx.lead + ' %') + '</tbody></table>' +
       '<p style="margin-top:8px">Die Führung gilt für alle Schiffe, die mit dem Flaggschiff fliegen oder neben ihm verteidigen, solange es im Gefecht steht. Fällt es, wird es geborgen und steht nach kurzer Zeit wieder auf der Heimatwelt. Die Stufe bleibt.</p>' +
+      (none && !(S.mods && S.mods.length) ? '' : U.x.flagMods()) +
       '<h3>Salven</h3><p>' + Object.keys(def.rf).map(k => def.rf[k] + ' Schüsse gegen ' + (D.SHIP[k] || D.DEF[k]).name).join(', ') + '. Gegen alles andere ein Schuss je Runde.</p>';
     let foot = '';
     if (none) foot = (i.locked ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' + (i.err ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : '')) +
@@ -160,21 +162,24 @@
       if (t.planet.id !== p.id) foot = btn('transport', 'Rohstoffe hinbringen', noShips) + btn('stationieren', 'Schiffe verlegen', noShips, 'ghost') + '<button class="btn ghost wide" data-a="planet" data-id="' + t.planet.id + '">Zu diesem Planeten wechseln</button>';
       else body += '<p>Du steuerst gerade diesen Planeten.</p>';
     } else if (t.kind === 'leer') {
-      title = 'Bossflotte';
-      body = '<p>Hier ist niemand mehr. Die Bossflotte ist weitergezogen oder zerschlagen.</p>';
-      if (S.boss) foot = '<button class="btn wide" data-a="bossGo">' + esc(S.boss.n) + ' in System ' + S.boss.sys + ' zeigen</button>';
+      title = sh.pos === K.bossPos ? 'Bossflotte' : 'Schwarm der Stillen';
+      body = '<p>Hier ist niemand mehr. Der Verband ist weitergezogen oder zerschlagen.</p>';
+      if (S.boss && sh.pos === K.bossPos) foot = '<button class="btn wide" data-a="bossGo">' + esc(S.boss.n) + ' in System ' + S.boss.sys + ' zeigen</button>';
     } else if (t.boss) {
       const b = t.npc, th = U.bossThreat(b), cd = x => '<span class="num" data-cd="' + x + '"></span>', probes = p.ships.sonde || 0;
       title = esc(b.n);
-      body = '<p>Bossflotte in System ' + sh.sys + ', Stufe ' + t.lvl + '. ' +
+      body = '<p>' + (t.inv ? 'Schwarm der Stillen' : 'Bossflotte') + ' in System ' + sh.sys + ', Stufe ' + t.lvl + '. ' +
         (th === 'none' ? 'Auf ' + esc(p.name) + ' stehen gerade keine Kampfschiffe.' : th === 'easy' ? 'Für die Kampfschiffe auf ' + esc(p.name) + ' zu schaffen.' : th === 'mid' ? 'Etwa so stark wie die Kampfschiffe auf ' + esc(p.name) + '.' : 'Deutlich stärker als die Kampfschiffe auf ' + esc(p.name) + '.') + '</p>' +
-        '<table class="tbl"><tbody><tr><td>Zieht weiter in</td><td>' + cd(b.moveAt) + '</td></tr><tr><td>Verlässt den Sternenarm in</td><td>' + cd(b.until) + '</td></tr>' +
-        '<tr><td>Noch kampffähig</td><td>' + Math.round(E.bossLeft(b) * 100) + ' %</td></tr><tr><td>Belohnung</td><td>Ladung und ' + E.bossRelics(b) + ' Relikte</td></tr></tbody></table>' +
-        '<p style="margin-top:10px">Schäden bleiben zwischen deinen Angriffen bestehen. Solange eine Flotte von dir im Anflug ist, wartet der Verband auf sie.</p>' +
+        '<table class="tbl"><tbody>' + (t.inv ? '' : '<tr><td>Zieht weiter in</td><td>' + cd(b.moveAt) + '</td></tr><tr><td>Verlässt den Sternenarm in</td><td>' + cd(b.until) + '</td></tr>') +
+        '<tr><td>Noch kampffähig</td><td>' + Math.round(E.bossLeft(b) * 100) + ' %</td></tr><tr><td>Belohnung</td><td>Ladung, ein Modul, ' + (t.inv ? b.rel : E.bossRelics(b)) + ' Relikte</td></tr></tbody></table>' +
+        '<p style="margin-top:10px">Schäden bleiben zwischen deinen Angriffen bestehen. ' + (t.inv ? 'Der Schwarm bleibt, wo er ist, und schickt Verbände gegen deine Welten, bis du ihn zerschlägst.' : 'Solange eine Flotte von dir im Anflug ist, wartet der Verband auf sie.') + '</p>' +
         (b.spy ? spyBlock(b.spy) : '<p>Noch kein Spähbericht. Ohne ihn fliegst du blind.</p>');
       foot = btn('angriff', 'Angreifen', noShips) +
         '<button class="btn ghost wide" data-a="spyNow" data-n="1"' + (probes < 1 ? ' disabled' : '') + '>' + (probes < 1 ? 'Ausspähen (keine Spähsonde auf ' + esc(p.name) + ')' : 'Ausspähen mit 1 Sonde, ' + flight(D.SHIP.sonde.speed)) + '</button>' +
         (probes >= 3 ? '<button class="btn ghost wide" data-a="spyNow" data-n="3">Ausspähen mit 3 Sonden (genauer)</button>' : '');
+    } else if (t.kind === 'npc' && t.npc.v) {
+      const x = U.x.vassal(t);
+      title = esc(t.npc.n) + ' ' + co; body = x.body; foot = x.foot;
     } else if (t.kind === 'npc') {
       const n = t.npc, th = U.threat(n.k, t.lvl);
       title = esc(n.n) + ' ' + co;
@@ -182,12 +187,13 @@
       else {
         body = '<p>' + (n.k === 'pirat' ? 'Piratennest' : n.cap ? 'Hauptwelt, ' + D.FACTION[n.f].name : D.FACTION[n.f].name + '. ' + D.FACTION[n.f].text) + ', Stufe ' + t.lvl + '. ' +
           (th === 'none' ? 'Auf ' + esc(p.name) + ' stehen gerade keine Kampfschiffe.' : th === 'easy' ? 'Für die Kampfschiffe auf ' + esc(p.name) + ' ein leichtes Ziel.' : th === 'mid' ? 'Etwa so stark wie die Kampfschiffe auf ' + esc(p.name) + '.' : 'Deutlich stärker als die Kampfschiffe auf ' + esc(p.name) + '.') + '</p>' +
-          (n.f && S.settings.raids !== 'aus' ? '<p>Imperien schlagen nach einem Angriff gern zurück.</p>' : '') +
+          (n.f && S.settings.raids !== 'aus' ? '<p>Imperien schlagen nach einem Angriff gern zurück.</p>' : '') + U.x.repNote(n.f) +
           (n.spy ? spyBlock(n.spy) : '<p>Noch kein Spähbericht. Ohne ihn fliegst du blind.</p>');
         const probes = p.ships.sonde || 0;
         foot = btn('angriff', 'Angreifen', noShips) +
           '<button class="btn ghost wide" data-a="spyNow" data-n="1"' + (probes < 1 ? ' disabled' : '') + '>' + (probes < 1 ? 'Ausspähen (keine Spähsonde auf ' + esc(p.name) + ')' : 'Ausspähen mit 1 Sonde, ' + flight(D.SHIP.sonde.speed)) + '</button>' +
-          (probes >= 3 ? '<button class="btn ghost wide" data-a="spyNow" data-n="3">Ausspähen mit 3 Sonden (genauer)</button>' : '');
+          (probes >= 3 ? '<button class="btn ghost wide" data-a="spyNow" data-n="3">Ausspähen mit 3 Sonden (genauer)</button>' : '') +
+          (ms.indexOf('eroberung') >= 0 ? btn('eroberung', 'Erobern', noShips || (!(p.ships.siedler >= 1) ? 'kein Siedlerschiff auf ' + esc(p.name) : ''), 'ghost') : '');
       }
     } else {
       title = 'Freier Platz ' + co;
@@ -210,7 +216,7 @@
     const S = U.S, p = U.cur(), ships = {}, cargo = {};
     for (const id of D.SHIP_ORDER) { const n = Math.min(p.ships[id] || 0, int(U.ui.qty['f:' + id])); if (n > 0) ships[id] = n; }
     for (const k of D.RES) cargo[k] = int(U.ui.qty['c:' + k]);
-    return E.planFleet(S, p, { to: sh.to, m: sh.m, ships: ships, cargo: CARGO_OK[sh.m] ? cargo : null }, S.t);
+    return E.planFleet(S, p, { to: sh.to, m: sh.m, ships: ships, cargo: CARGO_OK[sh.m] ? cargo : null, mode: sh.mode || 'tribut' }, S.t);
   }
   function sendSum(sh, plan) {
     const S = U.S, t = plan.target;
@@ -254,6 +260,8 @@
     for (const id of ids) h += '<div class="row" style="min-height:0;padding:8px 0"><span class="mtile sm">' + U.mthumb(id) + '</span><div class="grow"><div class="ttl" style="font-weight:500">' + D.SHIP[id].name + '</div><div class="sub">' + num(p.ships[id]) + ' vorhanden</div></div>' +
       U.qtyCtl('f:' + id, p.ships[id]) + '</div>';
     if (ids.length > 1) h += '<div class="chips" style="margin-top:10px"><button class="chip" data-a="sendPick" data-v="alle">Alle</button><button class="chip" data-a="sendPick" data-v="kampf">Kampfschiffe und Frachter</button><button class="chip" data-a="sendPick" data-v="keine">Keine</button></div>';
+    if (ids.length > 1 && sh.m !== 'spionage') h += U.x.sendTpl();
+    h += U.x.sendExtra(sh, t);
     if (CARGO_OK[sh.m]) {
       h += '<h3>Fracht</h3><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' + D.RES.map(k =>
         '<div class="field"><label for="q-c-' + k + '"><span class="c c-' + k + '">' + ic(k) + D.RES_SHORT[k] + '</span></label><input id="q-c-' + k + '" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="c:' + k + '" value="' + esc(U.ui.qty['c:' + k] || '') + '" placeholder="0"></div>').join('') +
@@ -261,7 +269,7 @@
     }
     const plan = sendPlan(sh);
     h += '<div id="sendSum">' + sendSum(sh, plan) + '</div>';
-    return { title: E.MISSION[sh.m], body: h, foot: '<button id="sendBtn" class="btn wide" data-a="sendGo"' + (plan.ok ? '' : ' disabled') + '>Flotte starten</button>' };
+    return { title: E.MISSION[sh.m], body: h, foot: '<button id="sendBtn" class="btn wide" data-a="sendGo"' + (plan.ok ? '' : ' disabled') + '>' + (sh.rep && U.x.canRepeat(sh) ? 'Dauerauftrag starten' : 'Flotte starten') + '</button>' };
   };
   function presetFleet(m, to) {
     const S = U.S, p = U.cur(), q = U.ui.qty;
@@ -270,6 +278,7 @@
     const combat = () => { for (const id of D.SHIP_ORDER) if (D.SHIP[id].a >= 40 && id !== 'siedler') set(id, 1e9); };
     const haul = () => { set('kurier', 1e9); set('frachter', 1e9); };
     if (m === 'angriff') { combat(); haul(); }
+    else if (m === 'eroberung') { combat(); haul(); set('siedler', 1); }
     else if (m === 'spionage') set('sonde', 1);
     else if (m === 'kolonie') set('siedler', 1);
     else if (m === 'bergung') { const d = S.debris[to[0] + ':' + to[1]], one = D.SHIP.berger.cargo * (1 + 0.08 * (S.tech.hyper || 0)); set('berger', d ? Math.ceil((d.erz + d.sil) / one) : 1); }
@@ -305,8 +314,8 @@
     const d = m.data || {}, p = U.cur();
     let body = (m.body ? '<p>' + esc(m.body) + '</p>' : '') + '<p class="num">' + U.clock(m.t) + '</p>', foot = '';
     if (d.kind === 'battle') {
-      body = U.kampfHtml(m) + body + battleBlock(d);
-      if (!d.exp && !d.defend && S.npc[d.co[0] + ':' + d.co[1]]) foot += '<button class="btn wide" data-a="sendTo" data-s="' + d.co[0] + '" data-p="' + d.co[1] + '" data-m="angriff">Erneut angreifen</button>';
+      body = U.kampfHtml(m) + body + battleBlock(d) + U.x.msgBody(d);
+      if (!d.exp && !d.defend && S.npc[d.co[0] + ':' + d.co[1]] && !S.npc[d.co[0] + ':' + d.co[1]].v) foot += '<button class="btn wide" data-a="sendTo" data-s="' + d.co[0] + '" data-p="' + d.co[1] + '" data-m="angriff">Erneut angreifen</button>';
       const bossHere = d.boss && S.boss && S.boss.id === d.boss, dc = d.dco || (d.exp ? null : d.co);
       if (bossHere) foot += '<button class="btn wide" data-a="sendTo" data-s="' + S.boss.sys + '" data-p="' + K.bossPos + '" data-m="angriff">Erneut angreifen</button>';
       if (dc && S.debris[dc[0] + ':' + dc[1]]) foot += '<button class="btn ghost wide" data-a="sendTo" data-s="' + dc[0] + '" data-p="' + dc[1] + '" data-m="bergung"' + (p.ships.berger >= 1 ? '' : ' disabled') + '>Trümmer bergen' + (p.ships.berger >= 1 ? '' : ' (kein Bergungsschiff)') + '</button>';
@@ -321,6 +330,7 @@
       if (d.lost && Object.keys(d.lost).length) body += '<h3>Verluste</h3><p class="err">' + U.unitList(d.lost, D.SHIP) + '</p>';
       if (d.relikte) body += '<div class="meta"><span class="c c-relikte">' + ic('relikte') + d.relikte + (d.relikte === 1 ? ' Relikt' : ' Relikte') + '</span></div>';
     }
+    foot += U.x.msgFoot(d);
     foot += '<button class="btn ghost wide" data-a="delMsg" data-id="' + m.id + '">Nachricht löschen</button>';
     return { title: esc(m.title), body: '<div class="textblock">' + body + '</div>', foot: foot };
   };
@@ -350,6 +360,8 @@
   A.flagSpeed = () => { if (say(E.flagSpeed(U.S))) { U.sfx('coin'); U.save(); } };
   A.flagName = () => { U.ui.sheet = { type: 'text', title: 'Flaggschiff umbenennen', label: 'Name des Flaggschiffs', value: U.S.flag.name, what: 'flag' }; };
   /* Bossflotte: zeigt sie auf der Karte und öffnet sie als Ziel */
+  A.foeGo = d => { U.ui.view = 'galaxie'; U.ui.more = null; U.ui.gsys = +d.s; U.ui.sheet = { type: 'target', sys: +d.s, pos: +d.p }; };
+  A.music = d => { U.S.settings.music = d.v === 'an'; U.save(); if (U.musicSync) U.musicSync(); };
   A.bossGo = () => { const b = U.S.boss; if (!b) { U.ui.sheet = null; return; } U.ui.view = 'galaxie'; U.ui.more = null; U.ui.gsys = b.sys; U.ui.sheet = { type: 'target', sys: b.sys, pos: K.bossPos }; };
 
   A.build = d => { if (say(E.build(U.S, U.cur(), d.id))) U.sfx('tap'); };
@@ -402,8 +414,9 @@
   A.sendGo = () => {
     const sh = U.ui.sheet, plan = sendPlan(sh);
     if (!plan.ok) { U.toast(plan.err, true); return; }
-    const r = E.sendFleet(U.S, U.cur(), { to: sh.to, m: sh.m, ships: plan.ships, cargo: plan.cargo });
-    if (say(r)) { U.toast(E.MISSION[sh.m] + ': Flotte gestartet, Ankunft in ' + U.dur(plan.dur)); U.ui.sheet = null; U.sfx('launch'); }
+    const rep = sh.rep && U.x.canRepeat(sh), o = { to: sh.to, m: sh.m, ships: plan.ships, cargo: plan.cargo, mode: sh.mode || 'tribut', pause: sh.pause || 0 };
+    const r = rep ? E.orderCreate(U.S, U.cur(), o) : E.sendFleet(U.S, U.cur(), o);
+    if (say(r)) { U.toast(E.MISSION[sh.m] + ': ' + (rep ? 'Dauerauftrag läuft' : 'Flotte gestartet') + ', Ankunft in ' + U.dur(plan.dur)); U.ui.sheet = null; U.sfx('launch'); U.save(); }
   };
   A.spyNow = d => {
     const sh = U.ui.sheet, r = E.sendFleet(U.S, U.cur(), { to: [sh.sys, sh.pos], m: 'spionage', ships: { sonde: +d.n } });

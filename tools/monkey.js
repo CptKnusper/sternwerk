@@ -46,6 +46,12 @@ let a = SEED; const rnd = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a 
     const flags = SW.countShips(S, 'flagg');                 // höchstens ein Flaggschiff, und genau eines, wenn es als einsatzbereit gilt
     if (flags > 1 || (S.flag && S.flag.st === 'ok' && flags !== 1) || (!S.flag && flags)) bad.push('Flaggschiffe=' + flags + ' Zustand=' + (S.flag ? S.flag.st : 'keines'));
     if (S.boss && !(S.boss.sys >= 1 && S.boss.sys < SW.D.K.systems)) bad.push('Bossflotte in System ' + S.boss.sys);
+    for (const f of SW.D.DIP.order) if (!(S.dip[f].rep >= -100 && S.dip[f].rep <= 100)) bad.push('Ansehen ' + f + '=' + S.dip[f].rep);
+    if (S.mods.length > SW.D.MOD.max) bad.push('Module=' + S.mods.length);
+    if (S.orders.length > SW.orderSlots(S)) bad.push('Daueraufträge=' + S.orders.length);
+    if (S.planets.length > SW.maxPlanets(S) + 1) bad.push('Planeten=' + S.planets.length);
+    for (const id of SW.D.MEGA.order) if (!(S.mega[id].lvl >= 0 && S.mega[id].lvl <= SW.D.MEGA.max)) bad.push('Megaprojekt ' + id + '=' + S.mega[id].lvl);
+    for (const pl of S.planets) if (pl.ships.flagg > 1) bad.push('zwei Flaggschiffe');
     for (const f of S.fleets) for (const k of ['erz', 'sil', 'he3']) if (f.cargo && (!isFinite(f.cargo[k]) || f.cargo[k] < 0)) bad.push('Fracht ' + k);
     JSON.parse(SW.serialize(S));
     return { bad, planets: S.planets.length, fleets: S.fleets.length, msgs: S.msgs.length, mission: S.mission, relikte: S.relikte, overflow: document.documentElement.scrollWidth > window.innerWidth };

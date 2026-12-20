@@ -13,8 +13,10 @@
         ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
       }
       if (ctx.state !== 'running') ctx.resume();          // auch nach einem Anruf oder dem Wechsel in eine andere App
+      if (U.musicSync) setTimeout(U.musicSync, 80);       // die Musik hängt am selben Tonkontext
     } catch (e) { ctx = null; }
   }
+  U.audioCtx = () => ctx;
   /* Safari am iPhone zählt erst das Loslassen als Berührung, andere Browser schon das Aufsetzen */
   for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(ev, unlock, true);
 

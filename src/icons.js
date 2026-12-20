@@ -45,6 +45,13 @@
     dread: '<path d="M12 2l3 4v4l5 3v6l-5 2-3 1-3-1-5-2v-6l5-3V6z"/><path d="M12 9v9"/>',
     titan: '<path d="M12 2l8 5v10l-8 5-8-5V7z"/><circle cx="12" cy="12" r="4"/><path d="M12 2v6M12 16v6"/>',
     flagg: '<path d="M6 21V3M6 4h12l-3.5 4 3.5 4H6"/>',
+    /* Version 1.4 */
+    diplomatie: '<path d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a2.8 2.8 0 005 0zM19 8l-2.5 6a2.8 2.8 0 005 0z"/>',
+    mega: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>',
+    erfolg: '<circle cx="12" cy="14.5" r="5.5"/><path d="M8.5 9.5L6 3h4l2 4 2-4h4l-2.5 6.5M12 12.5v4"/>',
+    modul: '<path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9z"/><path d="M12 8.5l3.5 2v4l-3.5 2-3.5-2v-4z"/>',
+    dauer: '<path d="M4 12a8 8 0 0113.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 01-13.7 5.6L4 15M4 20v-5h5"/>',
+    vorlage: '<path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/>',
     boss: '<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/><circle cx="12" cy="12" r="1.6"/>',
     siedler: '<path d="M9 21V9a3 3 0 016 0v12zM9 13h6M9 17h6M6 21h12"/>',
     berger: '<path d="M12 9v12M9 21h6M12 9L7 7 5 3M12 9l5-2 2-4M7 7l3-3M17 7l-3-3"/>',

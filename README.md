@@ -17,6 +17,16 @@ Seit Version 1.3:
 - Systemansicht mit Umlaufbahnen: Planeten kreisen um ihre Sonne, Antippen öffnet das Ziel.
 - Töne für Bau, Forschung, Alarm und Kampf (im Gerät erzeugt, abschaltbar).
 
+Seit Version 1.4:
+
+- Diplomatie: Ansehen bei den drei Imperien, Aufträge, Geschenke, Handelsverträge, Waffenruhe.
+- Eroberung: Welten mit einem Siedlerschiff als Tributwelt oder Kolonie übernehmen.
+- Invasion aus dem Tiefraum: fünf Wellen der Stillen, nachdem die Schwarze Werft gefallen ist.
+- Megaprojekte in fünf Etappen: Sprungtor, Dyson-Schwarm, Werftring, Tiefraumohr.
+- Daueraufträge (Flotten wiederholen Transport, Bergung oder Angriff von selbst) und Flottenvorlagen.
+- Module in drei Steckplätzen des Flaggschiffs, Kampferfahrung und Ränge je Schiffstyp.
+- Ereignisse mit Entscheidung, Erfolge mit Relikten als Belohnung, erzeugte Hintergrundmusik.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.
@@ -33,11 +43,14 @@ Der Spielstand liegt nur auf dem Gerät (localStorage, Schlüssel `sternwerk:sav
 | `src/data.js` | Alle Spieldaten und Stellschrauben: Kosten, Werte, Tempo, Aufträge, Fraktionen. |
 | `src/engine.js` | Spielkern: Formeln, Bauschleifen, Zeitrechnung (auch Offline-Fortschritt), Speichern. |
 | `src/world.js` | Galaxie, KI-Gegner, Flotten, Kampf, Expeditionen, Händler, Aufträge. |
+| `src/world2.js` | Erweiterungen seit 1.4: Diplomatie, Eroberung, Invasion, Megaprojekte, Daueraufträge, Module, Veteranen, Ereignisse, Erfolge. Hängt sich über `E.hooks` ein. |
 | `src/ui-core.js`, `src/ui-views.js`, `src/ui-sheets.js` | Oberfläche: Grundgerüst, Seiten, Blätter und Aktionen. |
 | `src/ui-werk.js` | Werksansicht: zeichnet Landschaft und Gebäude je nach Stufe, dazu alles, was sich bewegt. |
 | `src/ui-map.js` | Galaxiekarte: Sternenarm als Spirale, Flotten als bewegte Punkte, Bossflotte als roter Stern. |
 | `src/ui-orbit.js` | Systemansicht: Planeten auf Umlaufbahnen um ihre Sonne. |
 | `src/ui-sound.js` | Töne, im Browser erzeugt (keine Audiodateien). |
+| `src/ui-music.js` | Hintergrundmusik, ebenfalls im Browser erzeugt: Akkorde, Glockentöne, Grundton, bei Alarm und Kampf dichter. |
+| `src/ui-more.js` | Oberfläche der Erweiterungen seit 1.4: Seiten für Diplomatie, Megaprojekte und Erfolge, Blätter für Entscheidungen und Module. |
 | `src/ui-kampf.js` | Kampfanimation: berechnet aus einem Kampfbericht den Ablauf und spielt ihn ab. |
 | `src/models.js` | Modelle der Schiffe und Abwehranlagen als Vektorzeichnungen (eine Liste von Teilen je Modell). |
 | `src/ui-models.js` | Zeigt die Modelle: kleines Bild für Listen, große Ansicht im Blatt, Figuren für Kampf und Werksansicht. |

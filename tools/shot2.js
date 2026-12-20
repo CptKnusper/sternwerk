@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path'), fs = require('fs');
 const { chromium } = require('/opt/npm-tools/node_modules/playwright');
-const E = require('../src/world.js');
+const E = require('../src/world2.js');
 const url = process.env.PAGE_URL || 'file://' + path.join(__dirname, '..', 'dist', 'preview', 'index.html');
 const outDir = '/tmp/shots';
 fs.mkdirSync(outDir, { recursive: true });

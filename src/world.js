@@ -24,7 +24,7 @@
     return parts.length ? parts.join(', ') : 'nichts';
   }
   E.lootText = lootText;
-  E.MISSION = { angriff: 'Angreifen', spionage: 'Ausspähen', transport: 'Transport', stationieren: 'Stationieren', kolonie: 'Kolonisieren', bergung: 'Bergen', expedition: 'Expedition', raid: 'Überfall' };
+  E.MISSION = { angriff: 'Angreifen', spionage: 'Ausspähen', transport: 'Transport', stationieren: 'Stationieren', kolonie: 'Kolonisieren', bergung: 'Bergen', expedition: 'Expedition', raid: 'Überfall', eroberung: 'Erobern' };
 
   /* ================= Galaxie ================= */
   function levelFor(sys, R) {

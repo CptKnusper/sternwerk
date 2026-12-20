@@ -5,7 +5,7 @@
   'use strict';
   const U = window.SWUI, E = U.E, D = U.D, K = D.K, ic = U.ic, esc = U.esc, num = U.num;
   const V = U.views = {};
-  const MICON = { angriff: 'waffen', spionage: 'spio', transport: 'frachter', stationieren: 'frachter', kolonie: 'siedler', bergung: 'berger', expedition: 'tief', raid: 'alarm' };
+  const MICON = { angriff: 'waffen', spionage: 'spio', transport: 'frachter', stationieren: 'frachter', kolonie: 'siedler', bergung: 'berger', expedition: 'tief', raid: 'alarm', eroberung: 'flagg' };
   const TECH_SHORT = { energie: '+3 % Energie je Stufe', bergbau: '+3 % Förderung je Stufe', antrieb: '+10 % Fluggeschwindigkeit je Stufe', computer: '+1 Flottenslot je Stufe', panzer: '+10 % Hülle je Stufe',
     waffen: '+10 % Angriff je Stufe', schild: '+10 % Schilde je Stufe', spio: 'Genauere Spähberichte', astro: 'Kolonien und Expeditionen', hyper: '+8 % Laderaum je Stufe',
     logistik: '+8 % Lagerraum je Stufe', recycling: '+2 Prozentpunkte Trümmer je Stufe', treibstoff: '−4 % He-3-Verbrauch je Stufe', radar: '+2 Minuten Vorwarnzeit je Stufe',
@@ -45,12 +45,12 @@
   const cd = t => '<span class="num" data-cd="' + t + '"></span>';
   function fleetRow(f) {
     const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), home = E.planet(S, f.pid), eta = E.fleetEta(f);
-    const boss = f.to[1] === K.bossPos, name = boss ? (t.kind === 'npc' ? t.npc.n : 'Bossflotte') : f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
+    const boss = f.to[1] >= K.bossPos, name = boss ? (t.kind === 'npc' ? t.npc.n : f.to[1] === K.bossPos ? 'Bossflotte' : 'Schwarm der Stillen') : f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
     const cargo = f.cargo.erz + f.cargo.sil + f.cargo.he3;
     const left = f.st === 'hin' ? 'Ankunft in ' + cd(eta.arrive) : f.st === 'halt' ? 'Erkundet noch ' + cd(eta.leave) : 'Auf dem Rückweg';
     const right = eta.home ? 'zu Hause in ' + cd(eta.home) : 'bleibt dort';
     return '<div class="fl"><div class="fl-h"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(name) + ' ' + (boss ? 'in System ' + f.to[0] : f.to[0] + ':' + f.to[1]) + '</span></div>' +
-      '<div class="sub">von ' + esc(home ? home.name : 'der Heimatwelt') + ' ' + f.from[0] + ':' + f.from[1] + '</div></div>' +
+      '<div class="sub">von ' + esc(home ? home.name : 'der Heimatwelt') + ' ' + f.from[0] + ':' + f.from[1] + (f.order ? ', Dauerauftrag' : '') + '</div></div>' +
       (f.st !== 'rueck' ? '<button class="btn ghost sm" data-a="recall" data-id="' + f.id + '">Zurückrufen</button>' : '') + '</div>' +
       track(f, left, right, f.st) +
       '<div class="sub">' + U.unitList(f.ships, D.SHIP) + (cargo >= 1 ? ', Fracht ' + num(cargo) : '') + '</div></div>';
@@ -58,7 +58,7 @@
   U.fleetRow = fleetRow;
   function raidCard(f) {
     const S = U.S, tp = E.planet(S, f.tpid), n = Object.keys(f.ships).reduce((a, id) => a + f.ships[id], 0);
-    const who = D.FACTION[f.src] ? D.FACTION[f.src].name : 'Piraten';
+    const who = D.FACTION[f.src] ? D.FACTION[f.src].name : f.src === 'inv' ? D.INV.name : 'Piraten';
     return '<div class="card warn"><h3>Angriff auf ' + esc(tp ? tp.name : '?') + ' in <span class="num" data-cd="' + f.t1 + '"></span></h3>' +
       track(f, f.from ? 'aus System ' + f.from[0] : 'im Anflug', esc(tp ? tp.name : '?') + ' ' + f.to[0] + ':' + f.to[1], 'foe') + '<p>' + who + ' mit ' +
       ((S.tech.spio || 0) >= 2 ? U.unitList(f.ships, D.SHIP) : num(n) + (n === 1 ? ' Schiff' : ' Schiffen') + ' (Sensortechnik 2 zeigt die Typen)') +
@@ -108,6 +108,7 @@
       '<p>' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut' + (p.trait && p.trait !== 'weit' ? ', ' + D.TRAIT[p.trait].text : '') + '</p></div></section>';
     h += werk(p);
     for (const f of U.hostile()) h += raidCard(f);
+    h += U.x.basis();
     h += missionCard();
     if (S.trader) h += '<div class="card act"><h3>Wanderhändler angedockt</h3><p>Er bleibt noch <span class="num" data-cd="' + S.trader.until + '"></span>.</p><div class="foot"><button class="btn ghost sm" data-a="go" data-v="haendler">Angebote ansehen</button></div></div>';
     const q = queueRows(p, ['bld', 'tech', 'unit']);
@@ -117,10 +118,11 @@
     h += '<div class="sec"><h2>Förderung</h2><table class="tbl"><thead><tr><th></th><th>je Stunde</th><th>Lager</th><th>voll in</th></tr></thead><tbody>';
     for (const k of D.RES) h += '<tr><td><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span></td><td>' + (r.prod[k] >= 0 ? '+' : '−') + num(Math.abs(r.prod[k])) + '</td><td>' + num(r.cap[k]) + '</td><td data-full="' + k + '"></td></tr>';
     h += '<tr><td><span class="c c-en">' + ic('en') + 'Energie</span></td><td colspan="3">' + num(r.enProd) + ' erzeugt, ' + num(r.enUse) + ' gebraucht</td></tr></tbody></table>';
+    if (r.extra) h += '<p class="note" style="margin-top:8px">Darin steckt der Tribut von ' + (r.extra.n === 1 ? 'einer Tributwelt' : r.extra.n + ' Tributwelten') + ': ' + E.lootText(r.extra) + ' je Stunde.</p>';
     if (r.factor < 1) h += '<p class="err" style="margin-top:8px">Zu wenig Energie: Die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' %. Bau das Solarfeld aus.</p>';
     h += '</div>';
-    const boosts = S.boosts.filter(b => b.until > S.t && (b.pid == null || b.pid === p.id));
-    if (boosts.length) h += '<div class="sec"><h2>Ereignisse</h2></div>' + boosts.map(b => '<div class="row"><span class="ico sm">' + ic(b.key === 'solar' ? 'en' : b.key) + '</span><div class="grow"><div class="ttl">' + b.t + '</div><div class="sub">+' + Math.round((b.mult - 1) * 100) + ' % ' + (b.key === 'solar' ? 'Solarenergie' : D.RES_NAME[b.key]) + ', noch <span class="num" data-cd="' + b.until + '"></span></div></div></div>').join('');
+    const boosts = S.boosts.filter(b => b.until > S.t && (b.pid == null || b.pid === p.id)), BOOST = { solar: 'Solarenergie', research: 'Forschungstempo', unit: 'Werfttempo' }, BICON = { solar: 'en', research: 'labor', unit: 'werft' };
+    if (boosts.length) h += '<div class="sec"><h2>Ereignisse</h2></div>' + boosts.map(b => '<div class="row"><span class="ico sm">' + ic(BICON[b.key] || b.key) + '</span><div class="grow"><div class="ttl">' + b.t + '</div><div class="sub">' + (b.mult >= 1 ? '+' : '−') + Math.round(Math.abs(b.mult - 1) * 100) + ' % ' + (BOOST[b.key] || D.RES_NAME[b.key]) + ', noch <span class="num" data-cd="' + b.until + '"></span></div></div></div>').join('');
     return h;
   };
 
@@ -291,12 +293,13 @@
     const fl = S.fleets.filter(f => f.own === 'p');
     h += fl.length ? fl.map(fleetRow).join('') + '<div class="sec"><button class="btn ghost sm" data-a="jump" data-v="galaxie" data-g="karte">' + ic('t_galaxie') + 'Auf der Karte zeigen</button></div>'
       : '<p class="empty">Keine Flotte unterwegs.</p>';
+    h += U.x.fleet();
     h += '<div class="sec"><h2>Auf ' + esc(p.name) + '</h2></div>';
     const ids = D.SHIP_ORDER.filter(id => p.ships[id] >= 1);
     if (!ids.length) h += '<p class="empty">Hier stehen keine Schiffe. Gebaut werden sie unter Ausbau, Werft.</p>';
     else {
       for (const id of ids) h += '<div class="row"><button class="mtile sm" data-a="info" data-k="ship" data-id="' + id + '" aria-label="Details zu ' + D.SHIP[id].name + '">' + U.mthumb(id) + '</button><div class="grow"><div class="ttl">' + D.SHIP[id].name +
-        (id === 'flagg' && S.flag ? ' <span class="lv">' + esc(S.flag.name) + ', Stufe ' + S.flag.lvl + '</span>' : '') + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
+        (id === 'flagg' && S.flag ? ' <span class="lv">' + esc(S.flag.name) + ', Stufe ' + S.flag.lvl + '</span>' : U.x.vetTag(id)) + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
       h += '<div class="sec"><button class="btn" data-a="jump" data-v="galaxie" data-g="system">Ziel in der Galaxie wählen</button><p class="note" style="margin-top:8px">Flotten startest du, indem du in der Galaxie ein Ziel antippst.</p></div>';
     }
     const defs = D.DEF_ORDER.filter(id => p.def[id] >= 1);
@@ -320,9 +323,11 @@
   }
   U.threat = (kind, lvl) => threatBy(E.npcTemplate(kind, lvl).budget, Math.floor(lvl / 3));
   U.bossThreat = b => { let v = 0; for (const id in b.s) v += E.sum3(D.SHIP[id].cost) * b.s[id]; return threatBy(v, b.tech); };
-  function bossRow(b, onMap) {
-    return '<button class="row tap bossr" data-a="' + (onMap ? 'bossGo' : 'target') + '" data-s="' + b.sys + '" data-p="' + K.bossPos + '">' + (onMap ? '' : '<span class="pos"></span>') + '<span class="pd t-boss">' + ic('boss') + '</span>' +
-      '<span class="grow"><span class="ttl">' + esc(b.n) + '</span><span class="sub" style="display:block">Bossflotte' + (onMap ? ' in System ' + b.sys : '') + ', zieht in ' + cd(b.moveAt) + ' weiter</span></span>' +
+  function bossRow(b, onMap) {                          // Bossflotte oder Schwarm der Stillen
+    const inv = b.k === 'inv';
+    return '<button class="row tap bossr" data-a="' + (onMap ? 'foeGo' : 'target') + '" data-s="' + b.sys + '" data-p="' + (inv ? K.invPos : K.bossPos) + '">' + (onMap ? '' : '<span class="pos"></span>') + '<span class="pd t-boss' + (inv ? ' inv' : '') + '">' + ic('boss') + '</span>' +
+      '<span class="grow"><span class="ttl">' + esc(b.n) + '</span><span class="sub" style="display:block">' + (inv ? 'Schwarm der Stillen' + (onMap ? ' in System ' + b.sys : '') + ', noch ' + Math.round(E.bossLeft(b) * 100) + ' % kampffähig'
+        : 'Bossflotte' + (onMap ? ' in System ' + b.sys : '') + ', zieht in ' + cd(b.moveAt) + ' weiter') + '</span></span>' +
       '<span class="tags-col"><span class="tag ' + U.bossThreat(b) + '">Stufe ' + b.l + '</span>' + (b.spy ? '<span class="tag">' + ic('spio') + 'Bericht</span>' : '') + '</span></button>';
   }
   function systemRow(t) {
@@ -333,10 +338,11 @@
     else if (t.kind === 'own') { disc = 't-' + info.type + ' o-own'; title = esc(t.planet.name); sub = info.typeName + ', deine Welt'; }
     else if (t.kind === 'npc') {
       const n = t.npc;
-      disc = 't-' + info.type + (n.k === 'wrack' ? '' : ' o-' + n.k);
+      disc = 't-' + info.type + (n.v ? ' o-vas' : n.k === 'wrack' ? '' : ' o-' + n.k);
       title = esc(n.n);
-      sub = n.k === 'pirat' ? 'Piratennest' : n.k === 'wrack' ? 'Niemand zu Hause, Lager voll' : n.cap ? 'Hauptwelt, ' + D.FACTION[n.f].name : D.FACTION[n.f].name;
-      if (n.k !== 'wrack') tags += '<span class="tag ' + U.threat(n.k, t.lvl) + '">Stufe ' + t.lvl + '</span>';
+      sub = n.v ? 'Tributwelt, zahlt an deine Heimatwelt' : n.k === 'pirat' ? 'Piratennest' : n.k === 'wrack' ? 'Niemand zu Hause, Lager voll' : n.cap ? 'Hauptwelt, ' + D.FACTION[n.f].name : D.FACTION[n.f].name;
+      if (n.v) tags += '<span class="tag mid">Tribut</span>';
+      else if (n.k !== 'wrack') tags += '<span class="tag ' + U.threat(n.k, t.lvl) + '">Stufe ' + t.lvl + '</span>';
       if (n.spy) tags += '<span class="tag">' + ic('spio') + 'Bericht</span>';
     } else { disc = 't-leer'; title = 'Freier Platz'; sub = info.typeName + ', ' + info.fields + ' Felder' + (info.trait ? ', ' + (info.trait === 'weit' ? 'weitläufig' : D.TRAIT[info.trait].text) : ''); }
     if (t.debris) tags += '<span class="tag">' + ic('truemmer') + U.short(t.debris.erz + t.debris.sil) + '</span>';
@@ -363,11 +369,12 @@
       '<button class="row tap" data-a="gview" data-v="system"><span class="pos num">' + sys + '</span><span class="grow"><span class="ttl">System ' + sys + ' <span class="lv">' + zone(sys) + '</span></span>' +
       '<span class="sub" style="display:block">' + systemSummary(sys) + '</span></span>' + ic('chev', 'go') + '</button>';
     if (S.boss) h += bossRow(S.boss, true);
+    if (S.inv) for (const n of S.inv.nodes) h += bossRow(n, true);
     h += '<div class="sec"><h2>Unterwegs</h2></div>';
     for (const f of foes) h += raidCard(f);
     h += own.length ? own.map(fleetRow).join('') : (foes.length ? '' : '<p class="empty">Keine Flotte unterwegs. Tippe ein System an und wähle dort ein Ziel.</p>');
     h += '<div class="sec"><ul class="lg"><li><i class="d own"></i>deine Welten</li><li><i class="d pir"></i>Piraten</li><li><i class="d emp"></i>Imperium</li><li><i class="d cap"></i>Hauptwelt</li>' +
-      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d boss"></i>Bossflotte</li></ul></div>';
+      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d boss"></i>Bossflotte</li>' + (S.inv && S.inv.nodes.length ? '<li><i class="d boss inv"></i>Schwarm der Stillen</li>' : '') + '</ul></div>';
     return h;
   }
   V.galaxie = function () {
@@ -495,6 +502,8 @@
       '<div class="chips" style="margin-top:8px">' + [['aus', 'Aus'], ['normal', 'Normal'], ['hart', 'Hart']].map(c => '<button class="chip" data-a="raids" data-v="' + c[0] + '" aria-pressed="' + (S.settings.raids === c[0]) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Töne</div><div class="sub">Kurze Töne für fertige Bauten, Forschung, Alarm und Kämpfe. Am iPhone bleiben sie stumm, solange der Stummschalter an ist.</div>' +
       '<div class="chips" style="margin-top:8px">' + [['an', 'An'], ['aus', 'Aus']].map(c => '<button class="chip" data-a="sound" data-v="' + c[0] + '" aria-pressed="' + ((S.settings.sound !== false) === (c[0] === 'an')) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
+      '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Musik</div><div class="sub">Ruhiger Klangteppich, im Gerät erzeugt. Naht ein Angreifer, kommt ein Puls dazu, der mit der Nähe schneller wird. Im Kampfbericht treibt eine schnelle Figur.</div>' +
+      '<div class="chips" style="margin-top:8px">' + [['an', 'An'], ['aus', 'Aus']].map(c => '<button class="chip" data-a="music" data-v="' + c[0] + '" aria-pressed="' + ((S.settings.music !== false) === (c[0] === 'an')) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Spielstand sichern</div><div class="sub">Der Spielstand liegt nur auf diesem Gerät' + (U.saveOk === false ? ' und kann hier gerade nicht dauerhaft gespeichert werden' : '') + '. Mit einer Sicherung als Text kannst du ihn aufbewahren oder auf ein anderes Gerät mitnehmen.</div>' +
       '<div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="backup">Sicherung anzeigen</button><button class="btn ghost sm" data-a="restore">Sicherung einspielen</button></div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Neu anfangen</div><div class="sub">Löscht das Werk und startet in einem neu gewürfelten Sternenarm.</div><div class="btn-row" style="margin-top:8px"><button class="btn danger sm" data-a="askReset">Spielstand löschen</button></div></div></div>' +
@@ -530,6 +539,9 @@
       item('auftraege', 'auftrag', 'Aufträge', 'Auftragskette und drei Tagesaufträge', cl ? cl + ' abholbereit' : '') +
       item('haendler', 'haendler', 'Händler und Börse', 'Rohstoffe tauschen, Angebote des Wanderhändlers', S.trader ? 'Händler da' : '') +
       item('offiziere', 'offizier', 'Offiziere', 'Für Relikte anheuern: dauerhafte Boni', D.OFFICER_ORDER.some(id => E.officerInfo(S, id).can) ? 'möglich' : '') +
+      item('diplomatie', 'diplomatie', 'Diplomatie', 'Ansehen, Aufträge und Verträge mit den drei Imperien', D.DIP.order.some(f => S.dip && S.dip[f] && S.dip[f].job) ? 'Auftrag' : '') +
+      item('mega', 'mega', 'Megaprojekte', 'Sprungtor, Dyson-Schwarm, Werftring, Tiefraumohr', '') +
+      item('erfolge', 'erfolg', 'Erfolge', 'Ziele mit Relikten als Belohnung', E.achOpen(S) ? E.achOpen(S) + ' abholbereit' : '') +
       item('imperium', 'imperium', 'Imperium', 'Alle Planeten, Förderung und Forschung im Überblick', '') +
       item('rangliste', 'rang', 'Rangliste', 'Dein Platz unter den Kommandanten des Sternenarms', '') +
       item('hilfe', 'hilfe', 'Spielhilfe', 'Energie, Kampf, Kolonien und Expeditionen kurz erklärt', '') +

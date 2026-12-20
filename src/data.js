@@ -8,7 +8,7 @@
   'use strict';
   const D = {};
 
-  D.VERSION = '1.3.0';
+  D.VERSION = '1.4.0';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -381,7 +381,10 @@
   };
 
   /* ---------- Daueraufträge und Flottenvorlagen ---------- */
-  D.ORDER = { pauses: [[0, 'ohne Pause'], [30, '30 Minuten'], [120, '2 Stunden']], retryMin: 10, tries: 12, minForce: 0.5, tpl: 6 };
+  D.ORDER = { pauses: [[0, 'ohne Pause'], [30, '30 Minuten'], [120, '2 Stunden']], retryMin: 10, tries: 12, minForce: 0.5, tpl: 6,
+    dry: 3,                                                   // so viele Flüge hintereinander dürfen weniger einbringen, als sie an Helium-3 kosten
+    lossShare: 0.5,                                           // ein Angriffsauftrag endet, wenn er Schiffe im Wert dieses Anteils der Flotte gekostet hat
+    minCargo: 0.5 };                                          // Transporte warten, bis dieser Anteil der Fracht im Lager liegt
 
   /* ---------- Module für das Flaggschiff: Wirkung je Güte ---------- */
   D.MOD = {

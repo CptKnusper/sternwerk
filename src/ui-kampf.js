@@ -7,7 +7,7 @@
   const U = window.SWUI, E = U.E, D = U.D, TAU = Math.PI * 2;
   const HH = 196, TOP = 40, T_IN = 0.9, T_END = 1.3;
   const SIZE = U.MSIZE;                                 // Größenverhältnis der Figuren (ui-models.js)
-  const MINE = '240,233,216', FOE = '243,118,90', AMBER = '242,177,58', GO = '134,214,176';
+  const MINE = '240,233,216', FOE = '243,118,90', AMBER = '242,177,58', GO = '134,214,176', STILL = '200,182,246';      // STILL: die Stillen kämpfen in Violett
   const PAL = { glut: '#B8431F', wueste: '#B07E45', fels: '#7C7773', garten: '#2F7D7E', tundra: '#5D8587', eis: '#6C9EBD' };
   const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ease = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
@@ -73,7 +73,7 @@
     const mine = d.defend ? 'r' : 'l';
     const word = r.winner === 'draw' ? 'Unentschieden' : d.defend ? (r.winner === 'def' ? 'Abgewehrt' : 'Überrannt') : (r.winner === 'att' ? 'Sieg' : 'Niederlage');
     const good = r.winner !== 'draw' && ((r.winner === 'att') === !d.defend);
-    return { groups: groups, fig: fig, shots: shots, power: power, units: units, N: N, RD: RD, total: T_IN + N * RD + T_END, end: T_IN + N * RD, good: good, mine: mine, win: r.winner === 'att' ? 'a' : r.winner === 'def' ? 'd' : '',
+    return { groups: groups, fig: fig, shots: shots, power: power, units: units, N: N, RD: RD, total: T_IN + N * RD + T_END, end: T_IN + N * RD, good: good, mine: mine, foe: d.inv ? STILL : FOE, win: r.winner === 'att' ? 'a' : r.winner === 'def' ? 'd' : '',
       names: { l: d.defend ? d.name : 'Deine Flotte', r: d.defend ? 'Deine Verteidigung' : d.name }, word: word, tone: r.winner === 'draw' ? MINE : good ? GO : FOE,
       planet: d.exp ? null : (D.POS[d.co[1]] || {}).type || 'fels', seed: seed };
   }
@@ -121,7 +121,7 @@
     if (!k.lay || k.layW !== w) { k.lay = layout(s, w); k.layW = w; }
     const g = cv.getContext('2d'), pos = k.lay.pos, P = k.lay.P;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, HH);
-    const col = side => (side === 'a') === (s.mine === 'l') ? MINE : FOE;
+    const col = side => (side === 'a') === (s.mine === 'l') ? MINE : s.foe || FOE;
     const end = T_IN + s.N * s.RD, over = t >= end, round = Math.max(0, Math.min(s.N - 1, Math.floor((t - T_IN) / s.RD)));
 
     let shake = 0;                                      // große Explosionen lassen das Bild kurz zittern
@@ -208,7 +208,7 @@
     g.textBaseline = 'alphabetic'; g.font = '600 13.5px "Barlow Semi Condensed", sans-serif';
     const clip = (txt, max) => { if (g.measureText(txt).width <= max) return txt; while (txt.length > 3 && g.measureText(txt + '…').width > max) txt = txt.slice(0, -1); return txt + '…'; };
     for (const side of ['l', 'r']) {
-      const c = side === s.mine ? MINE : FOE, x0 = side === 'l' ? 0 : w - bw, v = pw(side);
+      const c = side === s.mine ? MINE : s.foe || FOE, x0 = side === 'l' ? 0 : w - bw, v = pw(side);
       g.fillStyle = 'rgb(' + c + ')'; g.textAlign = side === 'l' ? 'left' : 'right';
       g.fillText(clip(s.names[side], bw), side === 'l' ? 0 : w, 13);
       g.fillStyle = 'rgba(' + MINE + ',.14)'; g.fillRect(x0, 20, bw, 4);
@@ -234,7 +234,7 @@
   function loop() {
     raf = 0;
     const k = U.kampf, cv = U.$('#kampfCv');
-    if (!k || !cv) { U.sfxStop(); return; }
+    if (!k || !cv) { if (k) { k.t0 = 0; k.done = true; } U.sfxStop(); return; }                // Bericht mitten im Kampf geschlossen
     const t = (performance.now() - k.t0) / 1000;
     if (!k.t0 || t >= k.s.total) { k.t0 = 0; k.done = true; draw(cv, k, 1e6); U.renderSheet(); return; }
     draw(cv, k, t);
