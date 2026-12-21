@@ -5,7 +5,7 @@
   'use strict';
   const U = window.SWUI, E = U.E, D = U.D, K = D.K, TAU = Math.PI * 2;
   const PAL = { glut: ['#F2A45C', '#8E2F16'], wueste: ['#EBCF98', '#8A6032'], fels: ['#D2CEC8', '#5A5653'], garten: ['#A8DDB5', '#1F5F66'], tundra: ['#DCEAE6', '#3F6466'], eis: ['#F4FBFF', '#4A7A99'] };
-  const IVORY = '240,233,216', TILT = 0.42, H = 232;
+  const IVORY = '240,233,216', TILT = 0.37, H = 178;
   const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const base = {};
   function spot(sys, pos, now, w) {                     // Ort eines Platzes zur Zeit now
@@ -46,7 +46,7 @@
         if (n && n.cap) { g.beginPath(); g.arc(x, y, r + 6.5, 0, TAU); g.stroke(); }
       }
       if (t.debris) { g.fillStyle = 'rgba(' + IVORY + ',.85)'; for (const o of [[10, -7], [13, 2], [8, 8]]) g.fillRect(x + o[0], y + o[1], 1.6, 1.6); }
-      g.fillStyle = 'rgba(156,180,186,.9)'; g.fillText(String(t.pos), x, y + (t.kind === 'frei' ? 10 : 18));
+      g.fillStyle = 'rgba(156,180,186,.9)'; g.fillText(String(t.pos), x, y + (t.kind === 'frei' ? 10 : 17));
     }
     const boss = S.boss && S.boss.sys === sys ? S.boss : null;
     if (boss) {                                           // Bossflotte: kreuzt links oben am Rand des Systems
@@ -71,8 +71,8 @@
       g.beginPath(); g.arc(ex.x + (q.x - ex.x) * k, ex.y + (q.y - ex.y) * k, 3, 0, TAU); g.fill();
     }
   }
-  const bossSpot = w => ({ x: Math.min(64, w * 0.17), y: 30 });
-  const invSpot = w => ({ x: w - Math.min(64, w * 0.17), y: 30 });
+  const bossSpot = w => ({ x: Math.min(58, w * 0.16), y: 22 });
+  const invSpot = w => ({ x: w - Math.min(58, w * 0.16), y: 22 });
   let raf = 0, last = 0;
   function loop() {
     raf = 0;

@@ -33,6 +33,16 @@ Seit Version 1.4.1:
 - Belohnungen: Ist das Lager des gewählten Planeten zu voll, fragt das Spiel vor dem Abholen, wohin damit.
 - Sendeblatt: jeden Rohstoff einzeln bis zur Grenze von Lager und Laderaum laden.
 
+Seit Version 1.5 (neuer Aufbau, deutlich weniger Scrollen):
+
+- Kopfzeile in zwei Zeilen statt drei: Planet, laufende Arbeiten (Bau, Labor, Werft) und Nachrichten oben, darunter Erz, Silikat, Helium-3, Energie und Relikte mit der Förderung je Stunde. Ein Tipp auf einen Vorrat zeigt Förderung, Lagergröße und „voll in“.
+- Meldungen erscheinen unten über der Tableiste und lassen Tipps durch. Sie verdecken weder den Planetenwechsel noch Schaltflächen.
+- Galaxie: Umschalter und Pfeile zum Systemwechsel stehen in einer Leiste, die beim Scrollen oben bleibt; Wischen wechselt das System. Besetzte Plätze als Zeilen, freie als Felder, der Tiefraum als Knopf.
+- Ausbau: zweizeilige Zeilen mit Stufe, Kosten und Dauer. Schiffe und Abwehr öffnen ein Blatt mit Modell, Werten und Stückzahl.
+- Basis: schmaler Planetenkopf über der Werksansicht, Entscheidung, Invasion und Händler als Hinweiszeilen, Flotten in Kurzform.
+- Flotte: Schiffe auf dem Planeten als Raster, Daueraufträge und Vorlagen je eine Zeile mit Blatt dahinter.
+- Mehr: Übersicht als Schalttafel in zwei Spalten, Unterseiten mit fester Titelleiste und Zurück. Diplomatie und Erfolge mit Reitern, Spielhilfe zum Aufklappen.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.

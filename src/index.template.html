@@ -18,26 +18,23 @@
 <div id="app">
   <header id="top">
     <div class="top-row">
-      <button class="planet-btn grow" data-a="planets" aria-label="Planet wechseln">
+      <button class="planet-btn" data-a="planets" aria-label="Planet wechseln">
         <span id="plDisc" class="pd sm t-fels"></span>
         <span class="nm" id="plName">Sternwerk</span>
-        <span class="co" id="plCo"></span>
         <svg class="ic" aria-hidden="true"><use href="#i-chevd"/></svg>
       </button>
-      <button class="top-btn rel" data-a="go" data-v="haendler" aria-label="Relikte, zum Händler">
-        <svg class="ic" aria-hidden="true"><use href="#i-relikte"/></svg><span id="relN">0</span>
-      </button>
+      <div class="jobs" id="jobs" role="group" aria-label="Laufende Arbeiten auf dem gewählten Planeten"></div>
       <button class="top-btn" data-a="go" data-v="nachrichten" aria-label="Nachrichten">
         <svg class="ic" aria-hidden="true"><use href="#i-funk"/></svg><span class="dot" id="funkN" hidden>0</span>
       </button>
     </div>
     <div class="gauges">
-      <div class="gauge g-erz" id="g-erz"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-erz"/></svg>Erz</span><span class="v">0</span><span class="rt"></span><i class="bar"><b></b></i></div>
-      <div class="gauge g-sil" id="g-sil"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-sil"/></svg>Silikat</span><span class="v">0</span><span class="rt"></span><i class="bar"><b></b></i></div>
-      <div class="gauge g-he3" id="g-he3"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-he3"/></svg>He-3</span><span class="v">0</span><span class="rt"></span><i class="bar"><b></b></i></div>
-      <div class="gauge g-en" id="g-en"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-en"/></svg>Energie</span><span class="v">0</span><span class="rt"></span><i class="bar"><b></b></i></div>
+      <button class="gauge g-erz" id="g-erz" data-a="prodOpen"><span class="vh">Erz </span><span class="v">0</span><span class="rl"><svg class="ic" aria-hidden="true"><use href="#i-erz"/></svg><span class="rt"></span></span><i class="bar"><b></b></i></button>
+      <button class="gauge g-sil" id="g-sil" data-a="prodOpen"><span class="vh">Silikat </span><span class="v">0</span><span class="rl"><svg class="ic" aria-hidden="true"><use href="#i-sil"/></svg><span class="rt"></span></span><i class="bar"><b></b></i></button>
+      <button class="gauge g-he3" id="g-he3" data-a="prodOpen"><span class="vh">Helium-3 </span><span class="v">0</span><span class="rl"><svg class="ic" aria-hidden="true"><use href="#i-he3"/></svg><span class="rt"></span></span><i class="bar"><b></b></i></button>
+      <button class="gauge g-en" id="g-en" data-a="prodOpen"><span class="v">0</span><span class="rl"><svg class="ic" aria-hidden="true"><use href="#i-en"/></svg><span class="rt">Energie</span></span><i class="bar"><b></b></i></button>
+      <button class="gauge g-rel" id="g-rel" data-a="go" data-v="haendler"><span class="v" id="relN">0</span><span class="rl"><svg class="ic" aria-hidden="true"><use href="#i-relikte"/></svg><span class="rt">Relikte</span></span></button>
     </div>
-    <div class="jobs" id="jobs" aria-label="Laufende Arbeiten auf dem gewählten Planeten"></div>
     <button class="alarm-bar" id="alarmBar" data-a="jump" data-v="galaxie" data-g="karte" hidden><svg class="ic" aria-hidden="true"><use href="#i-alarm"/></svg><span id="alarmTxt"></span></button>
   </header>
   <main id="main"><p class="empty">Sternwerk lädt …</p></main>

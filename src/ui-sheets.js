@@ -97,8 +97,31 @@
     if (ship) t += row('Laderaum', num(def.cargo * (1 + 0.08 * (T.hyper || 0)))) + row('Tempo', num(def.speed * (1 + 0.1 * (T.antrieb || 0)))) + row('He-3 je Flug (Grundwert)', num(def.fuel));
     let rf = '';
     if (def.rf) rf = '<h3>Salven</h3><p>' + Object.keys(def.rf).map(k => def.rf[k] + ' Schüsse gegen ' + (k === '_def' ? 'Verteidigungsanlagen' : (D.SHIP[k] || D.DEF[k]).name)).join(', ') + '. Gegen alles andere ein Schuss je Runde.</p>';
-    return { title: def.name, body: U.mstage(id, def.name) + '<p>' + def.desc + '</p>' + reqLine(p, def.req) + '<h3>Werte mit deiner Forschung</h3><table class="tbl"><tbody>' + t + '</tbody></table>' + rf + (ship ? U.x.vetBlock(id) : '') +
-      '<h3>Kosten je Stück</h3><div class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(E.unitTime(def, p, S)) + '</span></div>' };
+    /* Fußzeile: Stückzahl wählen und bauen. Die Summe darunter rechnet beim Tippen mit (patchUnit). */
+    const kind = ship ? 's' : 'd', k = kind + ':' + id, ui = E.unitInfo(S, p, kind, id), have = (ship ? p.ships[id] : p.def[id]) || 0, q = int(U.ui.qty[k]);
+    let foot = '';
+    if (!(p.bld.werft > 0)) foot = '<div class="eta">Auf ' + esc(p.name) + ' steht keine Raumwerft.</div>';
+    else if (!ui.locked) foot = (ui.err && ui.err !== 'Rohstoffe fehlen' ? '<div class="eta">' + ui.err + '</div>' : '<div class="unit-ctl">' + U.qtyCtl(k, ui.max) +
+        '<button class="chip" data-a="qty" data-k="' + k + '" data-d="10"' + (ui.max < 1 ? ' disabled' : '') + '>+10</button>' +
+        '<button class="chip" data-a="qty" data-k="' + k + '" data-d="max"' + (ui.max < 1 ? ' disabled' : '') + '>max. ' + num(ui.max) + '</button></div>' +
+        '<div class="meta" id="unitSum">' + U.cost(def.cost, p, Math.max(1, q)) + '<span class="t">' + ic('uhr') + U.dur(ui.time * Math.max(1, q)) + '</span></div>' +
+        (ui.max < 1 ? '<div class="eta" data-eta="' + def.cost.join(',') + '"></div>' : '')) +
+      '<button class="btn wide" id="unitBtn" data-a="produce" data-k="' + kind + '" data-id="' + id + '"' + (ui.err || q < 1 || q > ui.max ? ' disabled' : '') + '>' + (q > 1 ? num(q) + ' Stück bauen' : 'Bauen') + '</button>';
+    return { title: def.name, body: U.mstage(id, def.name) + '<p>' + def.desc + '</p><p>' + (have ? 'Auf ' + esc(p.name) + ': ' + num(have) + ' Stück.' : 'Auf ' + esc(p.name) + ' ist keines vorhanden.') + '</p>' + reqLine(p, def.req) +
+      '<h3>Werte mit deiner Forschung</h3><table class="tbl"><tbody>' + t + '</tbody></table>' + rf + (ship ? U.x.vetBlock(id) : '') +
+      '<h3>Kosten je Stück</h3><div class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(E.unitTime(def, p, S)) + '</span></div>', foot: foot };
+  };
+  /* Förderung des gewählten Planeten: öffnet sich bei einem Tipp auf die Vorräte in der Kopfzeile */
+  SH.prod = function () {
+    const S = U.S, p = U.cur(), r = E.rates(S, p, S.t);
+    let h = '<table class="tbl"><thead><tr><th></th><th>je Stunde</th><th>Lager fasst</th><th>voll in</th></tr></thead><tbody>';
+    for (const k of D.RES) h += '<tr><td><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span></td><td>' + (r.prod[k] >= 0 ? '+' : '−') + num(Math.abs(r.prod[k])) + '</td><td>' + num(r.cap[k]) + '</td><td data-full="' + k + '"></td></tr>';
+    h += '<tr><td><span class="c c-en">' + ic('en') + 'Energie</span></td><td colspan="3">' + num(r.enProd) + ' erzeugt, ' + num(r.enUse) + ' gebraucht</td></tr></tbody></table>';
+    if (r.extra) h += '<p style="margin-top:10px">Darin steckt der Tribut von ' + (r.extra.n === 1 ? 'einer Tributwelt' : r.extra.n + ' Tributwelten') + ': ' + E.lootText(r.extra) + ' je Stunde.</p>';
+    if (r.factor < 1) h += '<p class="err" style="margin-top:10px">Zu wenig Energie: Die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' %. Bau das Solarfeld aus.</p>';
+    const full = D.RES.filter(k => p.res[k] >= r.cap[k]);
+    if (full.length) h += '<p class="err" style="margin-top:10px">' + full.map(k => D.RES_NAME[k]).join(' und ') + ': Das Lager ist voll, die Förderung steht. Gib Rohstoffe aus oder bau das Lager aus.</p>';
+    return { title: 'Förderung auf ' + esc(p.name), body: h, foot: '<button class="btn ghost wide" data-a="jump" data-v="ausbau" data-s="gebaeude">Zu Minen und Lagern</button>' };
   };
 
   /* ---------- Flaggschiff ---------- */
@@ -338,9 +361,12 @@
 
   /* ================= Aktionen ================= */
   const go = (view, more) => { U.ui.view = view; if (more !== undefined) U.ui.more = more; };
-  A.tab = d => { if (U.ui.view === d.v && d.v === 'mehr') U.ui.more = null; U.ui.view = d.v; U.ui.sheet = null; };
+  A.tab = d => {
+    if (U.ui.view === d.v) { if (d.v === 'mehr') U.ui.more = null; U._view = ''; }       // noch einmal auf denselben Reiter: zurück nach oben
+    U.ui.view = d.v; U.ui.sheet = null;
+  };
   A.sub = d => { U.ui.sub = d.v; };
-  A.more = d => { U.ui.more = d.v || null; };
+  A.more = d => { U.ui.more = d.v || null; U.ui.msgAll = false; };
   A.go = d => { go('mehr', d.v); U.ui.sheet = null; };
   A.close = () => { if (U.ui.sheet && U.ui.sheet.type === 'welcome') U.S.intro = false; U.ui.sheet = null; };
   A.closeBack = A.close;
@@ -381,8 +407,11 @@
   };
   A.produce = d => {
     const k = d.k + ':' + d.id, n = int(U.ui.qty[k]);
-    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.sfx('tap'); }
+    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.ui.sheet = null; U.toast(num(n) + '× ' + E.unitDef(d.k, d.id).name + ' in Auftrag'); U.sfx('tap'); }
   };
+  A.prodOpen = () => { U.ui.sheet = { type: 'prod' }; };
+  A.legend = () => { U.ui.legend = !U.ui.legend; };
+  A.msgAll = () => { U.ui.msgAll = true; };
   /* Belohnung abholen: Sie geht ins Lager des gewählten Planeten. Passt sie dort nicht hinein, fragt ein Blatt, wohin damit. */
   const rewardOf = sh => {
     if (sh.what === 'daily') { const d = E.dailyState(U.S)[sh.i]; return d && d.done && !d.t.claimed ? d.r : null; }
@@ -417,7 +446,13 @@
     h += '<p class="note" style="margin-top:12px">' + (sh.what === 'daily' ? 'Tagesaufträge verfallen um Mitternacht, hol die Belohnung also vorher ab.' : 'Die Belohnung läuft nicht weg: Du kannst auch erst Rohstoffe ausgeben oder das Lager ausbauen.') + '</p>';
     return { title: 'Lager zu voll', body: h };
   };
-  A.info = d => { U.ui.sheet = d.id === 'flagg' ? { type: 'flag' } : { type: 'info', k: d.k, id: d.id }; };
+  A.info = d => {
+    U.ui.sheet = d.id === 'flagg' ? { type: 'flag' } : { type: 'info', k: d.k, id: d.id };
+    if (d.id !== 'flagg' && (d.k === 'ship' || d.k === 'def')) {         // Stückzahl im Blatt: mit einem Stück anfangen, wenn es dafür reicht
+      const kind = d.k === 'ship' ? 's' : 'd', i = E.unitInfo(U.S, U.cur(), kind, d.id);
+      U.ui.qty[kind + ':' + d.id] = !i.err && i.max >= 1 ? '1' : '';
+    }
+  };
   A.missionGo = () => { const m = E.missionState(U.S); if (!m) return; const g = U.MGO[m.m.c[0]]; U.ui.view = g[0]; if (g[1]) U.ui.sub = g[1]; U.ui.more = null; if (g[0] === 'galaxie') U.ui.gview = 'system'; };
 
   A.gsys = d => { U.ui.gsys = d.v ? +d.v : Math.max(1, Math.min(K.systems, U.ui.gsys + Number(d.d))); };
@@ -505,17 +540,17 @@
   A.doReset = () => { U.newGame(); U.ui.sheet = { type: 'welcome' }; };
 
   /* ================= Eingaben verdrahten ================= */
-  function patchUnit(k) {                       // Kosten, Zeit und Knopf einer Werftzeile an die getippte Stückzahl anpassen
+  function patchUnit(k) {                       // Kosten, Zeit und Knopf im Blatt einer Einheit an die getippte Stückzahl anpassen
     const S = U.S, p = U.cur(), kind = k[0], id = k.slice(2), def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), q = int(U.ui.qty[k]);
-    const inp = document.querySelector('[data-q="' + k + '"]'); if (!inp) return;
-    const row = inp.closest('.row'), meta = U.$('.meta', row), b = U.$('[data-a="produce"]', row);
+    const meta = U.$('#unitSum'), b = U.$('#unitBtn');
     if (meta) meta.innerHTML = U.cost(def.cost, p, Math.max(1, q)) + '<span class="t">' + ic('uhr') + U.dur(i.time * Math.max(1, q)) + '</span>';
-    if (b) b.disabled = q < 1 || q > i.max;
+    if (b) { b.disabled = !!i.err || q < 1 || q > i.max; b.textContent = q > 1 ? num(q) + ' Stück bauen' : 'Bauen'; }
   }
   U.bind = function () {
     document.addEventListener('click', e => {
       const el = e.target.closest('[data-a]');
       if (!el || el.disabled) return;
+      if (U.swiped && Date.now() - U.swiped < 350) return;       // der Tipp am Ende eines Wischers zählt nicht
       const a = el.dataset.a;
       if (a === 'closeBack' && e.target !== el) return;
       if (!A[a]) return;
@@ -547,9 +582,23 @@
       const r = arm.getBoundingClientRect(), sys = Math.max(1, Math.min(K.systems, Math.ceil((e.clientX - r.left) / r.width * K.systems)));
       if (sys !== U.ui.gsys) { U.ui.gsys = sys; U.renderMain(true); }
     };
-    document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#arm')) { drag = true; pickSys(e); } });
+    /* Systemansicht: waagrecht wischen wechselt zum Nachbarsystem (nur klar waagrechte, zügige Züge; senkrecht scrollt wie immer) */
+    let sw = null;
+    document.addEventListener('pointerdown', e => {
+      if (e.target.closest && e.target.closest('#arm')) { drag = true; pickSys(e); return; }
+      sw = !U.ui.sheet && e.target.closest && e.target.closest('.swp') ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+    });
     document.addEventListener('pointermove', e => { if (drag) pickSys(e); });
-    document.addEventListener('pointerup', () => { drag = false; });
-    document.addEventListener('pointercancel', () => { drag = false; });
+    document.addEventListener('pointerup', e => {
+      drag = false;
+      if (!sw) return;
+      const dx = e.clientX - sw.x, dy = e.clientY - sw.y, quick = Date.now() - sw.t < 700;
+      sw = null;
+      if (quick && Math.abs(dx) > 64 && Math.abs(dx) > 2.4 * Math.abs(dy)) {
+        const sys = Math.max(1, Math.min(K.systems, U.ui.gsys + (dx < 0 ? 1 : -1)));
+        if (sys !== U.ui.gsys) { U.ui.gsys = sys; U.swiped = Date.now(); U.renderAll(true); }
+      }
+    });
+    document.addEventListener('pointercancel', () => { drag = false; sw = null; });
   };
 })();

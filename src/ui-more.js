@@ -28,28 +28,28 @@
       (i.deliverErr ? '<div class="eta">' + esc(i.deliverErr) + '</div>' : '') + '</div>';
   }
   MORE.diplomatie = function () {
-    const S = U.S, p = U.cur();
-    let h = '<div class="sec"><h2>Diplomatie</h2><p class="note">Ansehen gewinnst du mit Aufträgen und Geschenken, mit Angriffen verspielst du es. Ab „Wohlgesonnen“ kannst du einen Handelsvertrag schließen, als Verbündete wirkt er doppelt.</p></div>';
-    for (const f of D.DIP.order) {
-      const i = E.dipInfo(S, p, f), F = D.FACTION[f], pt = i.pactText;
-      h += '<div class="card dip' + (i.hostile && !i.truce ? ' warn' : i.pact ? ' act' : '') + '"><div class="dip-h"><h3>' + F.name + '</h3><span class="tag ' + STAGE_CLS[i.stage] + '">' + i.stage + '</span></div>' +
-        '<p>' + F.text + ' Systeme ' + F.from + ' bis ' + F.to + '.</p>' +
-        '<div class="rep" role="img" aria-label="Ansehen ' + i.rep + ' auf einer Skala von minus 100 bis plus 100"><b style="left:' + (D.DIP.pactAt + 100) / 2 + '%"></b><b style="left:' + (D.DIP.allyAt + 100) / 2 + '%"></b><i style="left:' + (i.rep + 100) / 2 + '%"></i></div>' +
-        '<div class="rep-l"><span>−100</span><span>Ansehen ' + (i.rep > 0 ? '+' : i.rep < 0 ? '−' : '') + Math.abs(i.rep) + '</span><span>+100</span></div>';
-      if (i.hostile && !i.truce) h += '<p class="err">' + F.name + ' schickt von sich aus Strafexpeditionen gegen deine Welten.</p>';
-      h += i.pact ? '<div class="dip-b"><div class="k">Handelsvertrag</div><p class="okay">' + pt[i.pact - 1] + '.</p>' + (i.pact === 1 ? '<p>Als Verbündete (Ansehen ' + D.DIP.allyAt + '): ' + pt[1] + '.</p>' : '') + '</div>'
-        : '<div class="dip-b"><div class="k">Handelsvertrag</div><p>' + pt[0] + '. Als Verbündete: ' + pt[1] + '.</p><div class="foot"><button class="btn sm" data-a="dipPact" data-f="' + f + '"' + (i.pactErr ? ' disabled' : '') + '>Vertrag schließen ' + relic(D.DIP.pactCost) + '</button>' +
-          (i.pactErr ? '<span class="mute">' + esc(i.pactErr) + '</span>' : '') + '</div></div>';
-      h += jobBlock(f, i);
-      h += '<div class="dip-b"><div class="foot"><button class="btn ghost sm" data-a="dipGift" data-f="' + f + '"' + (i.gift.err ? ' disabled' : '') + '>Geschenk senden</button>' + U.cost(i.gift.cost, p) + '<span class="mute">Ansehen +' + i.gift.rep + '</span></div>' +
-        (i.gift.err && i.gift.err !== 'Rohstoffe fehlen' ? '<p>' + esc(i.gift.err) + '.</p>' : '');
-      if (i.truce) h += '<p class="okay">Waffenruhe, noch ' + cd(i.truce) + '.</p>';
-      else if (!i.truceErr || i.truceErr === 'Rohstoffe fehlen') h += '<div class="foot"><button class="btn ghost sm" data-a="dipTruce" data-f="' + f + '"' + (i.truceErr ? ' disabled' : '') + '>Waffenruhe aushandeln</button>' + U.cost(i.truceCost, p) + '</div>' +
-        '<p>' + D.DIP.truceH + ' Stunden ohne Strafexpeditionen, und das Ansehen steigt mindestens auf „Angespannt“.</p>';
-      h += '</div></div>';
-    }
-    return h;
+    const S = U.S, p = U.cur(), order = D.DIP.order, f = order.indexOf(U.ui.dip) >= 0 ? U.ui.dip : order[0];
+    const head = '<div class="seg" role="tablist">' + order.map(k => { const st = E.dipInfo(S, p, k).stage;
+      return '<button role="tab" data-a="dipTab" data-v="' + k + '" aria-selected="' + (k === f) + '" aria-label="' + D.FACTION[k].name + ', ' + st + '">' + D.FACTION[k].name + '<i class="st ' + STAGE_CLS[st] + '"></i></button>'; }).join('') + '</div>';
+    const i = E.dipInfo(S, p, f), F = D.FACTION[f], pt = i.pactText;
+    let h = '<div class="card dip' + (i.hostile && !i.truce ? ' warn' : i.pact ? ' act' : '') + '"><div class="dip-h"><h3>' + F.name + '</h3><span class="tag ' + STAGE_CLS[i.stage] + '">' + i.stage + '</span></div>' +
+      '<p>' + F.text + ' Systeme ' + F.from + ' bis ' + F.to + '.</p>' +
+      '<div class="rep" role="img" aria-label="Ansehen ' + i.rep + ' auf einer Skala von minus 100 bis plus 100"><b style="left:' + (D.DIP.pactAt + 100) / 2 + '%"></b><b style="left:' + (D.DIP.allyAt + 100) / 2 + '%"></b><i style="left:' + (i.rep + 100) / 2 + '%"></i></div>' +
+      '<div class="rep-l"><span>−100</span><span>Ansehen ' + (i.rep > 0 ? '+' : i.rep < 0 ? '−' : '') + Math.abs(i.rep) + '</span><span>+100</span></div>';
+    if (i.hostile && !i.truce) h += '<p class="err">' + F.name + ' schickt von sich aus Strafexpeditionen gegen deine Welten.</p>';
+    h += i.pact ? '<div class="dip-b"><div class="k">Handelsvertrag</div><p class="okay">' + pt[i.pact - 1] + '.</p>' + (i.pact === 1 ? '<p>Als Verbündete (Ansehen ' + D.DIP.allyAt + '): ' + pt[1] + '.</p>' : '') + '</div>'
+      : '<div class="dip-b"><div class="k">Handelsvertrag</div><p>' + pt[0] + '. Als Verbündete: ' + pt[1] + '.</p><div class="foot"><button class="btn sm" data-a="dipPact" data-f="' + f + '"' + (i.pactErr ? ' disabled' : '') + '>Vertrag schließen ' + relic(D.DIP.pactCost) + '</button>' +
+        (i.pactErr ? '<span class="mute">' + esc(i.pactErr) + '</span>' : '') + '</div></div>';
+    h += jobBlock(f, i);
+    h += '<div class="dip-b"><div class="foot"><button class="btn ghost sm" data-a="dipGift" data-f="' + f + '"' + (i.gift.err ? ' disabled' : '') + '>Geschenk senden</button>' + U.cost(i.gift.cost, p) + '<span class="mute">Ansehen +' + i.gift.rep + '</span></div>' +
+      (i.gift.err && i.gift.err !== 'Rohstoffe fehlen' ? '<p>' + esc(i.gift.err) + '.</p>' : '');
+    if (i.truce) h += '<p class="okay">Waffenruhe, noch ' + cd(i.truce) + '.</p>';
+    else if (!i.truceErr || i.truceErr === 'Rohstoffe fehlen') h += '<div class="foot"><button class="btn ghost sm" data-a="dipTruce" data-f="' + f + '"' + (i.truceErr ? ' disabled' : '') + '>Waffenruhe aushandeln</button>' + U.cost(i.truceCost, p) + '</div>' +
+      '<p>' + D.DIP.truceH + ' Stunden ohne Strafexpeditionen, und das Ansehen steigt mindestens auf „Angespannt“.</p>';
+    h += '</div></div>';
+    return { head: head, body: h + '<div class="sec"><p class="note">Aufträge und Geschenke heben das Ansehen, Angriffe senken es. Ab „Wohlgesonnen“ kannst du einen Handelsvertrag schließen.</p></div>' };
   };
+  A.dipTab = d => { U.ui.dip = d.v; };
   X.repNote = function (f) {                             // im Zielblatt einer Welt, die einem Imperium gehört
     if (!f || !U.S.dip || !U.S.dip[f]) return '';
     const i = E.dipInfo(U.S, U.cur(), f);
@@ -84,11 +84,10 @@
   }
   MORE.mega = function () {
     const S = U.S, p = U.cur();
-    let h = '<div class="sec"><h2>Megaprojekte</h2><p class="note">Vier Großbauten für dein ganzes Reich, jeder in fünf Etappen. Bezahlt wird aus dem Lager von ' + esc(p.name) + ', jede Etappe kostet das Doppelte der vorigen.</p></div>';
+    let h = '<div class="stat"><span>Fünf Etappen je Bau, bezahlt aus dem Lager von ' + esc(p.name) + '</span></div>';
     for (const id of D.MEGA.order) {
       const def = D.MEGA[id], i = E.megaInfo(S, p, id), next = i.lvl + 1, full = i.lvl >= i.max;
-      h += '<div class="card mega' + (i.end ? ' act' : '') + '"><div class="mega-h">' + megaArt(id, i.lvl, !!i.end) + '<div class="grow"><h3>' + def.name + '</h3><div class="k">' + (full ? 'Vollendet' : i.end ? 'Etappe ' + (i.lvl + 1) + ' von ' + i.max + ' im Bau' : i.lvl ? i.lvl + ' von ' + i.max + ' Etappen fertig' : 'Noch nicht begonnen') + '</div><p>' + def.desc + '</p></div></div>' +
-        '<p>' + def.eff + (def.done ? ' ' + def.done : '') + '</p>';
+      h += '<div class="card mega' + (i.end ? ' act' : '') + '"><div class="mega-h">' + megaArt(id, i.lvl, !!i.end) + '<div class="grow"><h3>' + def.name + '</h3><div class="k">' + (full ? 'Vollendet' : i.end ? 'Etappe ' + (i.lvl + 1) + ' von ' + i.max + ' im Bau' : i.lvl ? i.lvl + ' von ' + i.max + ' Etappen fertig' : 'Noch nicht begonnen') + '</div><p>' + def.eff + (def.done ? ' ' + def.done : '') + '</p></div></div>';
       if (i.end) {
         const left = i.end - S.t, c = left > 20000 ? E.speedCost(left) : 0;
         h += '<div class="pb"><b data-pb="' + i.end + '" data-s="' + (i.end - i.time) + '"></b></div><div class="foot"><span class="grow">Etappe ' + next + ' fertig in ' + cd(i.end) + '</span>' +
@@ -96,7 +95,7 @@
       } else if (!full) {
         h += i.miss.length ? '<div class="sub">' + ic('schloss') + ' Benötigt ' + i.miss.join(', ') + (/Raumwerft/.test(i.miss.join()) ? ' auf ' + esc(p.name) : '') + '</div>'
           : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' + (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : '');
-        h += '<div class="foot"><button class="btn" data-a="megaBuild" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>Etappe ' + next + ' bauen</button></div>';
+        h += '<div class="foot"><button class="btn sm" data-a="megaBuild" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>Etappe ' + next + ' bauen</button><button class="btn ghost sm" data-a="megaInfo" data-id="' + id + '">Worum geht es?</button></div>';
       }
       h += '</div>';
     }
@@ -104,20 +103,26 @@
   };
   A.megaBuild = d => { const r = E.megaBuild(U.S, U.cur(), d.id); if (say(r)) { U.toast(D.MEGA[d.id].name + ': Etappe im Bau, fertig in ' + U.dur(r.time)); U.sfx('tap'); U.save(); } };
   A.megaSpeed = d => { if (say(E.megaSpeed(U.S, d.id))) { U.sfx('coin'); U.save(); } };
+  A.megaInfo = d => { const def = D.MEGA[d.id]; U.ui.sheet = { type: 'note', title: def.name, text: def.desc + ' ' + def.eff + (def.done ? ' ' + def.done : '') + ' Jede Etappe kostet das Doppelte der vorigen.' }; };
+  SH.note = sh => ({ title: sh.title, body: '<p>' + sh.text + '</p>', foot: '<button class="btn ghost wide" data-a="close">Schließen</button>' });
 
   /* ================= Erfolge ================= */
+  const ACH_G = ['Werk', 'Flotte', 'Sternenarm'];
   MORE.erfolge = function () {
-    const S = U.S, st = E.achState(S), done = st.filter(x => x.done).length;
-    const row = x => '<div class="row ach' + (x.claimed ? ' got' : '') + '"><span class="ico sm">' + ic(x.claimed ? 'check' : 'erfolg') + '</span><div class="grow"><div class="ttl">' + x.a.t + '</div><div class="sub">' + x.a.d + '</div>' +
+    const S = U.S, st = E.achState(S), done = st.filter(x => x.done).length, g = ACH_G.indexOf(U.ui.ach) >= 0 ? U.ui.ach : ACH_G[0];
+    const row = x => '<div class="row cmp ach' + (x.claimed ? ' got' : '') + '"><span class="ico sm">' + ic(x.claimed ? 'check' : 'erfolg') + '</span><div class="grow"><div class="ttl">' + x.a.t + '</div><div class="sub">' + x.a.d + '</div>' +
       (x.done ? '' : '<div class="pb go"><b style="width:' + Math.round(x.cur / x.need * 100) + '%"></b></div>') + '</div>' +
       (x.claimed ? '<span class="mute">abgeholt</span>' : x.done ? '<button class="btn sm" data-a="achClaim" data-id="' + x.a.id + '">Abholen ' + relic(x.a.r) + '</button>'
         : '<span class="tags-col"><span class="mute num">' + U.short(x.cur) + ' von ' + U.short(x.need) + '</span>' + relic(x.a.r) + '</span>') + '</div>';
-    let h = '<div class="sec"><h2>Erfolge</h2><p class="note">' + done + ' von ' + st.length + ' erreicht. Jeder bringt Relikte.</p></div>';
+    const head = '<div class="seg" role="tablist">' + ACH_G.map(k => { const all = st.filter(x => x.a.g === k);
+      return '<button role="tab" data-a="achTab" data-v="' + k + '" aria-selected="' + (k === g) + '">' + k + ' <span class="mute num">' + all.filter(x => x.done).length + '/' + all.length + '</span></button>'; }).join('') + '</div>';
     const open = st.filter(x => x.done && !x.claimed);
-    if (open.length) h += '<div class="sec"><h2>Abholbereit</h2></div>' + open.map(row).join('');
-    for (const g of ['Werk', 'Flotte', 'Sternenarm']) h += '<div class="sec"><h2>' + g + '</h2></div>' + st.filter(x => x.a.g === g && !(x.done && !x.claimed)).map(row).join('');
-    return h;
+    let h = '';
+    if (open.length) h += '<div class="grp">Abholbereit</div>' + open.map(row).join('') + '<div class="grp">' + g + '</div>';
+    h += st.filter(x => x.a.g === g && !(x.done && !x.claimed)).sort((a, b) => (a.claimed ? 1 : 0) - (b.claimed ? 1 : 0)).map(row).join('');
+    return { head: head, body: h + '<div class="sec"><p class="note">' + done + ' von ' + st.length + ' Erfolgen erreicht. Jeder bringt Relikte.</p></div>' };
   };
+  A.achTab = d => { U.ui.ach = d.v; };
   A.achClaim = d => { const r = E.achClaim(U.S, d.id); if (say(r)) { U.toast('+' + r.relikte + (r.relikte === 1 ? ' Relikt' : ' Relikte')); U.sfx('coin'); U.save(); } };
 
   /* ================= Ereignisse mit Entscheidung ================= */
@@ -140,11 +145,10 @@
   X.basis = function () {
     const S = U.S; let h = '';
     const i = E.storyInfo(S);
-    if (i) h += '<div class="card act"><div class="k">Entscheidung auf ' + esc(i.planet.name) + '</div><h3>' + i.def.t + '</h3><p>' + esc(i.text) + '</p><div class="foot"><button class="btn" data-a="storyOpen">Entscheiden</button><span class="mute">noch ' + cd(i.until) + '</span></div></div>';
+    if (i) h += U.notice('', 'auftrag', i.def.t, 'Entscheidung auf ' + esc(i.planet.name) + ', wartet noch ' + cd(i.until), 'data-a="storyOpen"', '');
     const v = E.invInfo(S);
-    if (v && v.st === 'run') h += '<div class="card warn"><div class="k">Invasion aus dem Tiefraum</div><h3>Welle ' + v.wave + ' von ' + v.waves + '</h3><p>' + (v.nodes.length === 1 ? 'Ein Schwarm' : v.nodes.length + ' Schwärme') + ' der Stillen ' + (v.nodes.length === 1 ? 'steht' : 'stehen') + ' im Sternenarm: ' +
-      v.nodes.map(n => esc(n.n) + ' in System ' + n.sys).join(', ') + '.</p><div class="foot"><button class="btn ghost sm" data-a="jump" data-v="galaxie" data-g="karte">Auf der Karte zeigen</button></div></div>';
-    else if (v && v.st === 'pause') h += '<div class="card"><div class="k">Invasion aus dem Tiefraum</div><h3>Welle ' + v.wave + ' zurückgeschlagen</h3><p>Die nächste Welle sammelt sich. Sie trifft in etwa ' + cd(v.next) + ' ein.</p></div>';
+    if (v && v.st === 'run') h += U.notice('warn', 'boss', 'Invasion: Welle ' + v.wave + ' von ' + v.waves, (v.nodes.length === 1 ? 'Ein Schwarm der Stillen' : v.nodes.length + ' Schwärme der Stillen') + ' in System ' + v.nodes.map(n => n.sys).join(' und '), 'data-a="jump" data-v="galaxie" data-g="karte"', 'Karte');
+    else if (v && v.st === 'pause') h += U.notice('plain', 'boss', 'Invasion: Welle ' + v.wave + ' zurückgeschlagen', 'Die nächste trifft in etwa ' + cd(v.next) + ' ein.', 'data-a="jump" data-v="galaxie" data-g="karte"', '');
     return h;
   };
 
@@ -199,14 +203,31 @@
       (o.dry > 0 ? '<div class="sub warn">' + (o.dry === 1 ? 'Der letzte Flug hat' : 'Die letzten ' + o.dry + ' Flüge haben') + ' weniger eingebracht als gekostet. Nach ' + D.ORDER.dry + ' solchen Flügen in Folge endet der Auftrag.</div>' : '') +
       '<div class="sub">' + U.unitList(o.ships, D.SHIP) + '</div></div><button class="btn ghost sm" data-a="orderStop" data-id="' + o.id + '">Beenden</button></div>';
   }
-  X.fleet = function () {                                // Abschnitte im Reiter Flotte
-    const S = U.S; let h = '';
-    if (S.orders && S.orders.length) h += '<div class="sec"><h2>Daueraufträge</h2><p class="note">' + S.orders.length + ' von ' + E.orderSlots(S) + ' belegt. Sie laufen auch weiter, wenn die App zu ist.</p></div>' + S.orders.map(orderRow).join('');
-    if (S.tpl && S.tpl.length) h += '<div class="sec"><h2>Vorlagen</h2><p class="note">Im Sendeblatt füllt ein Tipp auf die Vorlage die Stückzahlen aus.</p></div>' + S.tpl.map(t =>
-      '<div class="row"><span class="ico sm">' + ic('vorlage') + '</span><button class="grow linklike" data-a="tplName" data-id="' + t.id + '" aria-label="Vorlage ' + esc(t.name) + ' umbenennen"><span class="ttl">' + esc(t.name) + '</span><span class="sub" style="display:block">' + U.unitList(t.ships, D.SHIP) + '</span></button>' +
-      '<button class="icon-btn" data-a="tplDel" data-id="' + t.id + '" aria-label="Vorlage ' + esc(t.name) + ' löschen">' + ic('close') + '</button></div>').join('');
+  X.fleet = function () {                                // Zeilen im Reiter Flotte, die Einzelheiten stehen im Blatt dahinter
+    const S = U.S, od = S.orders || [], tp = S.tpl || []; let h = '';
+    if (od.length) {
+      const dry = od.filter(o => o.dry > 0).length, out = od.filter(o => o.fid).length;
+      h += '<button class="row tap cmp" data-a="ordersOpen"><span class="ico sm">' + ic('dauer') + '</span><span class="grow"><span class="ttl">Daueraufträge <span class="lv">' + od.length + ' von ' + E.orderSlots(S) + '</span></span>' +
+        '<span class="sub' + (dry ? ' warn' : '') + '">' + (dry ? (dry === 1 ? 'Einer bringt' : dry + ' bringen') + ' weniger ein, als ' + (dry === 1 ? 'er kostet' : 'sie kosten') : out + (out === 1 ? ' Flotte' : ' Flotten') + ' unterwegs, ' + od.map(o => E.MISSION[o.m]).join(', ')) + '</span></span>' + ic('chev', 'go') + '</button>';
+    }
+    if (tp.length) h += '<button class="row tap cmp" data-a="tplsOpen"><span class="ico sm">' + ic('vorlage') + '</span><span class="grow"><span class="ttl">Vorlagen <span class="lv">' + tp.length + '</span></span>' +
+      '<span class="sub">' + tp.map(x => esc(x.name)).join(', ') + '</span></span>' + ic('chev', 'go') + '</button>';
     return h;
   };
+  SH.orders = function () {
+    const S = U.S, od = S.orders || [];
+    if (!od.length) return null;
+    return { title: 'Daueraufträge', body: '<p>' + od.length + ' von ' + E.orderSlots(S) + ' belegt. Sie laufen auch weiter, wenn die App zu ist.</p>' + od.map(orderRow).join('') };
+  };
+  SH.tpls = function () {
+    const tp = U.S.tpl || [];
+    if (!tp.length) return null;
+    return { title: 'Vorlagen', body: '<p>Im Sendeblatt füllt ein Tipp auf die Vorlage die Stückzahlen aus. Ein Tipp auf den Namen benennt sie um.</p>' + tp.map(x =>
+      '<div class="row"><span class="ico sm">' + ic('vorlage') + '</span><button class="grow linklike" data-a="tplName" data-id="' + x.id + '" aria-label="Vorlage ' + esc(x.name) + ' umbenennen"><span class="ttl">' + esc(x.name) + '</span><span class="sub">' + U.unitList(x.ships, D.SHIP) + '</span></button>' +
+      '<button class="icon-btn" data-a="tplDel" data-id="' + x.id + '" aria-label="Vorlage ' + esc(x.name) + ' löschen">' + ic('close') + '</button></div>').join('') };
+  };
+  A.ordersOpen = () => { U.ui.sheet = { type: 'orders' }; };
+  A.tplsOpen = () => { U.ui.sheet = { type: 'tpls' }; };
   /* Zusatz im Sendeblatt: Vorlagen, Eroberungsart, Dauerauftrag */
   const REPEAT = { transport: 1, bergung: 1, angriff: 1 };
   X.canRepeat = sh => !!REPEAT[sh.m] && sh.to[1] < K.bossPos;
@@ -240,7 +261,7 @@
   A.sendPause = d => { U.ui.sheet.pause = +d.v; };
   A.orderStop = d => { if (say(E.orderCancel(U.S, +d.id))) { U.toast('Dauerauftrag beendet. Eine Flotte, die noch unterwegs ist, kehrt heim.'); U.save(); } };
   const picked = () => { const p = U.cur(), o = {}; for (const id of D.SHIP_ORDER) { const n = Math.min(p.ships[id] || 0, Math.max(0, Math.floor(Number(U.ui.qty['f:' + id]) || 0))); if (n > 0) o[id] = n; } return o; };
-  A.tplSave = () => { const r = E.tplSave(U.S, '', picked()); if (say(r)) { U.toast('Gespeichert als „' + r.tpl.name + '“. Umbenennen geht unter Flotte.'); U.save(); } };
+  A.tplSave = () => { const r = E.tplSave(U.S, '', picked()); if (say(r)) { U.toast('Gespeichert als „' + r.tpl.name + '“. Umbenennen geht unter Flotte, Vorlagen.'); U.save(); } };
   A.tplUse = d => {
     const t = (U.S.tpl || []).find(x => x.id === +d.id), p = U.cur(), sh = U.ui.sheet;
     if (!t) return;
@@ -257,7 +278,7 @@
   A.tplDel = d => { E.tplDelete(U.S, +d.id); U.save(); };
   A.tplName = d => { const t = (U.S.tpl || []).find(x => x.id === +d.id); if (t) U.ui.sheet = { type: 'text', title: 'Vorlage umbenennen', label: 'Name der Vorlage', value: t.name, what: 'tpl', id: t.id }; };
   const textOk0 = A.textOk;
-  A.textOk = () => { const sh = U.ui.sheet; if (sh && sh.what === 'tpl') { E.tplRename(U.S, sh.id, sh.value); U.ui.sheet = null; U.save(); return; } textOk0(); };
+  A.textOk = () => { const sh = U.ui.sheet; if (sh && sh.what === 'tpl') { E.tplRename(U.S, sh.id, sh.value); U.ui.sheet = { type: 'tpls' }; U.save(); return; } textOk0(); };
 
   /* ================= Eroberung: Tributwelten ================= */
   X.vassal = function (t) {                              // Zielblatt einer Tributwelt
@@ -271,8 +292,8 @@
   MORE.imperium = function () {
     const S = U.S, v = E.vassals(S), t = E.tribute(S);
     let h = imp0();
-    h += '<div class="sec"><h2>Tributwelten</h2><p class="note">' + v.length + ' von ' + E.maxVassals(S) + ' möglichen. ' + (v.length ? 'Zusammen zahlen sie je Stunde ' + E.lootText(t) + ' an ' + esc(S.planets[0].name) + '.' : 'Schick eine Flotte mit Siedlerschiff und dem Auftrag „Erobern“ zu einem Piratennest oder einer Welt der Imperien.') + '</p></div>';
-    for (const x of v) h += '<button class="row tap" data-a="jumpTarget" data-s="' + x.co[0] + '" data-p="' + x.co[1] + '"><span class="pd t-' + D.POS[x.co[1]].type + ' o-vas"></span><span class="grow"><span class="ttl">' + esc(x.npc.n) + ' <span class="lv">' + x.co[0] + ':' + x.co[1] + '</span></span>' +
+    h += '<div class="grp">Tributwelten</div><div class="sec" style="padding-top:8px;padding-bottom:8px"><p class="note">' + v.length + ' von ' + E.maxVassals(S) + ' möglichen. ' + (v.length ? 'Zusammen zahlen sie je Stunde ' + E.lootText(t) + ' an ' + esc(S.planets[0].name) + '.' : 'Schick eine Flotte mit Siedlerschiff und dem Auftrag „Erobern“ zu einem Piratennest oder einer Welt der Imperien.') + '</p></div>';
+    for (const x of v) h += '<button class="row tap cmp" data-a="jumpTarget" data-s="' + x.co[0] + '" data-p="' + x.co[1] + '"><span class="pd t-' + D.POS[x.co[1]].type + ' o-vas"></span><span class="grow"><span class="ttl">' + esc(x.npc.n) + ' <span class="lv">' + x.co[0] + ':' + x.co[1] + '</span></span>' +
       '<span class="sub" style="display:block">' + E.lootText(res3(x.npc.tr || [0, 0, 0])) + ' je Stunde</span></span>' + ic('chev', 'go') + '</button>';
     return h;
   };
@@ -297,12 +318,12 @@
   /* ================= Spielhilfe ================= */
   const help0 = MORE.hilfe;
   MORE.hilfe = function () {
-    const sec = (t, d) => '<div class="sec"><h2>' + t + '</h2><p class="note textblock">' + d + '</p></div>';
+    const sec = U.helpSec;
     return help0() +
       sec('Diplomatie', 'Unter Mehr, Diplomatie siehst du dein Ansehen bei den drei Imperien. Aufträge und Geschenke heben es, Angriffe senken es. Ab „Wohlgesonnen“ kannst du für Relikte einen Handelsvertrag schließen: Die Zinnober-Liga senkt die Börsengebühr, Haus Varkane stärkt deine Schiffe, das Kollektiv Oom beschleunigt die Forschung. Als Verbündete wirkt jeder Vertrag doppelt. Feindselige Imperien schicken Strafexpeditionen, eine Waffenruhe hält sie zwölf Stunden fern.') +
       sec('Erobern', 'Mit einem Siedlerschiff in der Flotte kannst du Piratennester und Welten der Imperien erobern, Hauptwelten ausgenommen. Nach dem Sieg wird die Welt entweder zur Tributwelt, die stündlich an deine Heimatwelt zahlt, oder zur Kolonie mit fertigen Minen. Wie viele Tributwelten du halten kannst, hängt am Leitrechner.') +
       sec('Megaprojekte', 'Unter Mehr, Megaprojekte stehen vier Großbauten mit je fünf Etappen: Das Sprungtor verkürzt Flüge zwischen deinen Welten, der Dyson-Schwarm hebt die Förderung, der Werftring beschleunigt den Schiffbau, das Tiefraumohr verbessert Expeditionen und warnt früher vor Angriffen.') +
-      sec('Daueraufträge und Vorlagen', 'Transporte, Bergungen und Angriffe kannst du im Sendeblatt als Dauerauftrag starten: Die Flotte fliegt nach jeder Rückkehr von selbst wieder los, auch wenn die App zu ist. Ein Auftrag endet von selbst, wenn die Flotte fällt, wenn er zu viele Schiffe kostet oder wenn drei Flüge hintereinander weniger einbringen, als sie an Helium-3 kosten. Unter Flotte beendest du ihn selbst. Vorlagen merken sich eine Zusammenstellung, ein Tipp füllt die Stückzahlen aus.') +
+      sec('Daueraufträge und Vorlagen', 'Transporte, Bergungen und Angriffe kannst du im Sendeblatt als Dauerauftrag starten: Die Flotte fliegt nach jeder Rückkehr von selbst wieder los, auch wenn die App zu ist. Ein Auftrag endet von selbst, wenn die Flotte fällt, wenn er zu viele Schiffe kostet oder wenn drei Flüge hintereinander weniger einbringen, als sie an Helium-3 kosten. Unter Flotte, Daueraufträge beendest du ihn selbst. Vorlagen merken sich eine Zusammenstellung, ein Tipp füllt die Stückzahlen aus; umbenennen und löschen kannst du sie unter Flotte, Vorlagen.') +
       sec('Module und Veteranen', 'Bossflotten, fremde Wächter im Tiefraum und die Stillen hinterlassen Module für das Flaggschiff. Es hat drei Steckplätze: Waffe, Schild und Antrieb. Kampfschiffe sammeln je Typ Erfahrung aus dem Wert der Gegner, die sie zerstören, und steigen bis Rang 5 auf. Jeder Rang bringt 3 % Angriff und 2 % Hülle.') +
       sec('Entscheidungen', 'Alle paar Stunden will jemand im Werk etwas von dir wissen. Auf der Basis-Seite erscheint dann eine Karte mit zwei Antworten. Die Folgen stehen dabei, manche sind Glückssache. Unbeantwortet erledigt sich die Sache nach zwölf Stunden von selbst.') +
       sec('Invasion', 'Wenn die Schwarze Werft gefallen ist, fallen die Stillen in fünf Wellen aus dem Tiefraum ein. Ihre Schwärme stehen in Violett auf der Karte, schicken Verbände gegen deine Welten und behalten Schäden wie Bossflotten. Nach der letzten Welle fördern alle Minen dauerhaft 10 % mehr.') +

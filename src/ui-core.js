@@ -5,7 +5,7 @@
   const E = window.SW, D = E.D, K = D.K;
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
-  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle' };
+  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false };
   const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup';
 
   /* ---------- Helfer ---------- */
@@ -33,6 +33,17 @@
     const h = Math.floor(m / 60);
     if (h < 24) return h + ':' + pad(m % 60) + ' h';
     return Math.floor(h / 24) + ' T ' + (h % 24) + ' h';
+  };
+  /* Kurzform für die Kopfzeile: 45 s, 12:40, 1,6 h, 13 h, 2,5 T */
+  U.durS = function (ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    if (s < 60) return s + ' s';
+    if (s < 3600) return Math.floor(s / 60) + ':' + pad(s % 60);
+    const h = s / 3600;
+    if (h < 9.95) return h.toFixed(1).replace('.', ',') + ' h';
+    if (h < 24) return Math.round(h) + ' h';
+    const d = h / 24;
+    return (d < 9.95 ? d.toFixed(1).replace('.', ',') : String(Math.round(d))) + ' T';
   };
   U.clock = function (ts) {
     const d = new Date(ts), n = new Date();
@@ -119,7 +130,16 @@
     el.className = 'toast' + (bad ? ' bad' : '') + (msgId ? ' tap' : ''); el.textContent = text; el.setAttribute('role', 'status');
     if (msgId) { el.dataset.a = 'msg'; el.dataset.id = msgId; el.insertAdjacentHTML('beforeend', '<span>Ansehen</span>'); }
     box.appendChild(el);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, msgId ? 4900 : 3900);
+    U.placeToasts();
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, msgId ? 4900 : 3000);
+  };
+  /* Meldungen stehen unten: über der Tableiste, bei offenem Blatt über dessen Fußzeile.
+     So verdecken sie weder den Planetenwechsel noch die Schaltflächen, um die es gerade geht. Einfache Meldungen lassen Tipps durch. */
+  U.placeToasts = function () {
+    const box = $('#toasts');
+    if (!box || !box.children.length) return;
+    const sheet = $('.sheet'), anchor = sheet ? $('.sheet-foot', sheet) : $('#tabs');
+    box.style.bottom = anchor ? Math.round($('#app').getBoundingClientRect().bottom - anchor.getBoundingClientRect().top + 8) + 'px' : '';
   };
   function flushLog(quiet) {
     const log = U.S._log || [];
@@ -141,12 +161,13 @@
   U.hostile = () => U.S.fleets.filter(f => f.own === 'n').sort((a, b) => a.t1 - b.t1);
   U.renderHeader = function () {
     const S = U.S, p = U.cur(), r = E.rates(S, p, S.t);
-    setText($('#plName'), p.name); setText($('#plCo'), p.sys + ':' + p.pos);
+    setText($('#plName'), p.name);
     const disc = $('#plDisc'), cls = 'pd sm t-' + D.POS[p.pos].type;
     if (disc.className !== cls) disc.className = cls;
+    const tight = window.innerWidth < 350;         // sehr schmale Geräte: Millionen gekürzt, sonst passen fünf Anzeigen nicht nebeneinander
     for (const k of D.RES) {
       const g = $('#g-' + k), full = p.res[k] >= r.cap[k], pr = r.prod[k], rt = $('.rt', g);
-      setText($('.v', g), U.num(p.res[k]));
+      setText($('.v', g), tight && p.res[k] >= 1e6 ? U.short(p.res[k]) : U.num(p.res[k]));
       $('.bar b', g).style.width = Math.min(100, p.res[k] / r.cap[k] * 100).toFixed(1) + '%';
       g.classList.toggle('full', full);
       /* Förderung je Stunde; ist das Lager voll, steht sie still */
@@ -157,32 +178,34 @@
     setText($('.v', ge), (bal >= 0 ? '+' : '−') + U.num(Math.abs(bal)));
     $('.bar b', ge).style.width = (r.enUse > 0 ? Math.min(100, r.enProd / r.enUse * 100) : 100).toFixed(1) + '%';
     ge.classList.toggle('neg', bal < 0);
-    setText(ert, r.factor < 1 ? 'Minen ' + Math.round(r.factor * 100) + ' %' : '');
+    setText(ert, r.factor < 1 ? 'nur ' + Math.round(r.factor * 100) + ' %' : 'Energie');      // zu wenig Strom: so viel leisten die Minen noch
+    const enLabel = 'Energie ' + (bal >= 0 ? 'plus ' : 'minus ') + U.num(Math.abs(bal)) + (r.factor < 1 ? ', die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' Prozent' : '');
+    if (ge.getAttribute('aria-label') !== enLabel) ge.setAttribute('aria-label', enLabel);
     ert.classList.toggle('bad', r.factor < 1);
     U.renderJobs();
-    setText($('#relN'), U.num(S.relikte));
+    setText($('#relN'), S.relikte >= 1000 ? (S.relikte / 1000).toFixed(1).replace('.', ',') + 'k' : U.num(S.relikte));      // ab tausend gekürzt, sonst drückt die Zahl die Rohstoffe zusammen
     const un = E.unread(S), dot = $('#funkN');
     dot.hidden = un === 0; setText(dot, un > 99 ? '99+' : String(un));
     const hos = U.hostile()[0], bar = $('#alarmBar');
     bar.hidden = !hos;
     if (hos) { const tp = E.planet(S, hos.tpid); setText($('#alarmTxt'), 'Angriff auf ' + (tp ? tp.name : '?') + ' in ' + U.dur(hos.t1 - S.t)); }
   };
-  /* Statusleiste unter den Füllständen: Bau und Werft des gewählten Planeten, dazu die Forschung. Immer sichtbar, auf jedem Reiter.
-     Restzeit und Balken laufen über data-cd und data-pb mit (patchLive). */
+  /* Drei kleine Anzeigen neben dem Planetennamen: Bau und Werft des gewählten Planeten, dazu die Forschung.
+     Immer sichtbar, auf jedem Reiter. Restzeit und Balken laufen über data-cds und data-pb mit (patchLive). */
   U.renderJobs = function () {
     const S = U.S, p = U.cur(), slots = [];
-    /* Für Vorleser steht dabei, was läuft; sichtbar sind Platz, Restzeit und Balken */
-    const slot = (label, sub, what, start, end, more) => '<button class="job' + (end ? '' : ' idle') + '" data-a="jump" data-v="ausbau" data-s="' + sub + '">' +
-      '<span class="jl">' + label + '</span>' + (end ? '<span class="vh">' + esc(what) + ', fertig in </span><span class="jt" data-cd="' + end + '"></span>' +
-        (more > 0 ? '<span class="jq" aria-hidden="true">+' + more + '</span><span class="vh">, ' + more + ' weitere in der Schleife</span>' : '') : '<span class="jt">frei</span>') +
+    /* Für Vorleser steht dabei, was läuft; sichtbar sind Symbol, Restzeit und Balken */
+    const slot = (icon, label, sub, what, start, end, more) => '<button class="job' + (end ? '' : ' idle') + '" data-a="jump" data-v="ausbau" data-s="' + sub + '">' + ic(icon) +
+      '<span class="vh">' + label + ': ' + (end ? esc(what) + (more > 0 ? ', ' + more + ' weitere in der Schleife' : '') + ', fertig in ' : '') + '</span>' +
+      (end ? '<span class="jt" data-cds="' + end + '"></span>' : '<span class="jt">frei</span>') +
       '<i class="pb" aria-hidden="true">' + (end ? '<b data-pb="' + end + '" data-s="' + start + '"></b>' : '') + '</i></button>';
     const b = p.bq[0];
-    slots.push(slot('Bau', 'gebaeude', b ? D.BLD[b.id].name + ' Stufe ' + b.lvl : '', b ? b.start : 0, b ? b.end : 0, p.bq.length - 1));
+    slots.push(slot('t_ausbau', 'Bau', 'gebaeude', b ? D.BLD[b.id].name + ' Stufe ' + b.lvl : '', b ? b.start : 0, b ? b.end : 0, p.bq.length - 1));
     const t = S.rq[0];
-    slots.push(t || S.planets.some(x => x.bld.labor > 0) ? slot('Labor', 'forschung', t ? D.TECH[t.id].name + ' Stufe ' + t.lvl : '', t ? t.start : 0, t ? t.end : 0, S.rq.length - 1) : '<span></span>');
+    if (t || S.planets.some(x => x.bld.labor > 0)) slots.push(slot('labor', 'Labor', 'forschung', t ? D.TECH[t.id].name + ' Stufe ' + t.lvl : '', t ? t.start : 0, t ? t.end : 0, S.rq.length - 1));
     const u = p.sq[0];                                // die ganze Serie: vom ersten bis zum letzten Stück
-    slots.push(u || p.bld.werft > 0 ? slot('Werft', u && u.k === 'd' ? 'abwehr' : 'werft', u ? u.n + '× ' + E.unitDef(u.k, u.id).name : '',
-      u ? u.next - (u.done + 1) * u.unit : 0, u ? u.next + (u.n - u.done - 1) * u.unit : 0, p.sq.length - 1) : '<span></span>');
+    if (u || p.bld.werft > 0) slots.push(slot('werft', 'Werft', u && u.k === 'd' ? 'abwehr' : 'werft', u ? u.n + '× ' + E.unitDef(u.k, u.id).name : '',
+      u ? u.next - (u.done + 1) * u.unit : 0, u ? u.next + (u.n - u.done - 1) * u.unit : 0, p.sq.length - 1));
     const html = slots.join('');
     if (html !== U._jobs) { U._jobs = html; $('#jobs').innerHTML = html; }
   };
@@ -203,8 +226,9 @@
     const main = $('#main'), html = U.views[U.ui.view]();
     if (html === U._main && !force) return;
     if (!force && typing(main)) return;              // nicht unter den Fingern neu zeichnen
-    const top = U._view === U.ui.view + '/' + U.ui.sub + '/' + U.ui.more ? main.scrollTop : 0;
-    U._main = html; U._view = U.ui.view + '/' + U.ui.sub + '/' + U.ui.more;
+    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
+    const top = U._view === key ? main.scrollTop : 0;
+    U._main = html; U._view = key;
     main.innerHTML = html; main.scrollTop = top;
     U.drawCanvases();
     const werk = $('#werk'); if (werk) werk.scrollLeft = U.ui.werkX;
@@ -236,6 +260,7 @@
   U.patchLive = function () {
     const now = U.S.t, p = U.cur();
     document.querySelectorAll('[data-cd]').forEach(el => setText(el, U.dur(+el.dataset.cd - now)));
+    document.querySelectorAll('[data-cds]').forEach(el => setText(el, U.durS(+el.dataset.cds - now)));
     document.querySelectorAll('[data-pb]').forEach(el => {
       const a = +el.dataset.s, b = +el.dataset.pb;
       el.style.width = (b > a ? Math.max(0, Math.min(100, (now - a) / (b - a) * 100)) : 100).toFixed(1) + '%';
@@ -252,10 +277,10 @@
     }
   };
   U.renderAll = function (force) {
-    U.renderHeader(); U.renderTabs(); U.renderMain(force); U.renderSheet(force); U.patchLive();
+    U.renderHeader(); U.renderTabs(); U.renderMain(force); U.renderSheet(force); U.patchLive(); U.placeToasts();
   };
-  U.open = function (type, o) { U.ui.sheet = Object.assign({ type: type }, o || {}); U.renderSheet(true); U.patchLive(); };
-  U.close = function () { U.ui.sheet = null; U.renderSheet(true); };
+  U.open = function (type, o) { U.ui.sheet = Object.assign({ type: type }, o || {}); U.renderSheet(true); U.patchLive(); U.placeToasts(); };
+  U.close = function () { U.ui.sheet = null; U.renderSheet(true); U.placeToasts(); };
 
   /* ---------- Planetenbild auf der Basis-Seite ---------- */
   const PAL = {

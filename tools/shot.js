@@ -60,9 +60,12 @@ fs.mkdirSync(outDir, { recursive: true });
     await shot('gebaeude-unten');
     await tap('[data-a="sub"][data-v="forschung"]'); await shot('forschung');
     await tap('[data-a="sub"][data-v="werft"]');
-    await page.locator('[data-q="s:wespe"]').fill('12').catch(() => errors.push('Eingabe Wespe fehlgeschlagen'));
     await shot('werft');
-    await tap('[data-a="produce"][data-id="wespe"]');
+    await tap('[data-a="info"][data-id="wespe"]');                    // Stückzahl und Bauen stehen im Blatt der Einheit
+    await page.locator('.sheet-foot [data-q="s:wespe"]').fill('12').catch(() => errors.push('Eingabe Wespe fehlgeschlagen'));
+    await shot('werft-blatt');
+    await tap('#unitBtn');
+    if (await page.locator('.sheet').count()) errors.push('Blatt der Wespe bleibt nach dem Bauen offen');
     await tap('[data-a="sub"][data-v="abwehr"]'); await shot('abwehr');
     await tab('flotte'); await shot('flotte');
     await tab('galaxie'); await tap('[data-a="gview"][data-v="system"]'); await shot('galaxie');

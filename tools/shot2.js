@@ -62,7 +62,7 @@ fs.mkdirSync(outDir, { recursive: true });
   // Kolonie gründen
   await tab('galaxie'); await tap('[data-a="gview"][data-v="system"]');
   const planets0 = await ev(() => SWUI.S.planets.length);
-  await page.locator('button.row.tap:has(.pd.t-leer)').first().click();
+  await page.locator('button.fp').first().click();                  // freie Plätze stehen als Felder unter der Liste
   await page.waitForTimeout(200); await shot('freier-platz');
   await tap('[data-a="sendOpen"][data-m="kolonie"]'); await shot('kolonie-senden');
   await tap('#sendBtn');
@@ -71,7 +71,7 @@ fs.mkdirSync(outDir, { recursive: true });
   check(await ev(() => SWUI.S.planets.length) === planets0 + 1, 'Kolonie gegründet');
 
   // Expedition
-  await page.locator('button.row.tap:has(.pd.t-tief)').first().click();
+  await page.locator('.act-row [data-a="target"]').first().click();   // Tiefraum: der Knopf unter der Liste
   await page.waitForTimeout(200);
   await tap('[data-a="sendOpen"][data-m="expedition"]'); await shot('expedition-senden');
   await tap('#sendBtn');

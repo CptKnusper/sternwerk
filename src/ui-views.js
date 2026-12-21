@@ -23,16 +23,16 @@
   function queueRows(p, kinds) {
     const S = U.S; let h = '';
     const line = (icon, title, lv, i, q, running, cancel, kind) =>
-      '<div class="row"><span class="ico sm">' + ic(icon) + '</span><div class="grow"><div class="ttl">' + title + ' <span class="lv">' + lv + '</span></div>' +
-      (running ? '<div class="sub">noch <span class="num" data-cd="' + q.end + '"></span></div><div class="pb"><b data-pb="' + q.end + '" data-s="' + q.start + '"></b></div>' : '<div class="sub">wartet in der Schleife</div>') +
+      '<div class="row cmp q"><span class="ico sm">' + ic(icon) + '</span><div class="grow"><div class="ttl">' + title + ' <span class="lv">' + lv + (running ? ', noch <span class="num" data-cd="' + q.end + '"></span>' : ', wartet') + '</span></div>' +
+      (running ? '<div class="pb"><b data-pb="' + q.end + '" data-s="' + q.start + '"></b></div>' : '') +
       '</div>' + (running && kind ? speedBtn(kind, q) : '') + '<button class="icon-btn" data-a="' + cancel + '" data-i="' + i + '" aria-label="' + title + ' abbrechen">' + ic('close') + '</button></div>';
     if (kinds.indexOf('bld') >= 0) p.bq.forEach((q, i) => { h += line(q.id, D.BLD[q.id].name, 'Stufe ' + q.lvl, i, q, i === 0, 'cancelBuild', 'bld'); });
     if (kinds.indexOf('tech') >= 0) S.rq.forEach((q, i) => { h += line(q.id, D.TECH[q.id].name, 'Stufe ' + q.lvl, i, q, i === 0, 'cancelResearch', 'tech'); });
     if (kinds.indexOf('unit') >= 0) p.sq.forEach((q, i) => {
-      const def = E.unitDef(q.k, q.id);
-      h += '<div class="row"><span class="mtile sm">' + U.mthumb(q.id) + '</span><div class="grow"><div class="ttl">' + q.n + '× ' + def.name + ' <span class="lv">' + q.done + ' fertig</span></div>' +
-        (i === 0 ? '<div class="sub">nächste Einheit in <span class="num" data-cd="' + q.next + '"></span>, alle in <span class="num" data-cd="' + (q.next + (q.n - q.done - 1) * q.unit) + '"></span></div><div class="pb"><b data-pb="' + q.next + '" data-s="' + (q.next - q.unit) + '"></b></div>'
-          : '<div class="sub">wartet in der Schleife</div>') +
+      const def = E.unitDef(q.k, q.id), end = q.next + (q.n - q.done - 1) * q.unit;       // die ganze Serie, wie in der Kopfzeile
+      h += '<div class="row cmp q"><span class="mtile sm">' + U.mthumb(q.id) + '</span><div class="grow"><div class="ttl">' + q.n + '× ' + def.name + ' <span class="lv">' +
+        (i === 0 ? q.done + ' fertig, alle in <span class="num" data-cd="' + end + '"></span>' : 'wartet') + '</span></div>' +
+        (i === 0 ? '<div class="pb"><b data-pb="' + end + '" data-s="' + (q.next - (q.done + 1) * q.unit) + '"></b></div>' : '') +
         '</div><button class="icon-btn" data-a="cancelUnit" data-i="' + i + '" aria-label="' + def.name + ' abbrechen">' + ic('close') + '</button></div>';
     });
     return h;
@@ -43,17 +43,26 @@
       '<div class="trk-l"><span>' + a + '</span><span>' + b + '</span></div>';
   }
   const cd = t => '<span class="num" data-cd="' + t + '"></span>';
+  function destName(f, t) {
+    if (f.to[1] >= K.bossPos) return t.kind === 'npc' ? t.npc.n : f.to[1] === K.bossPos ? 'Bossflotte' : 'Schwarm der Stillen';
+    return f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
+  }
   function fleetRow(f) {
-    const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), home = E.planet(S, f.pid), eta = E.fleetEta(f);
-    const boss = f.to[1] >= K.bossPos, name = boss ? (t.kind === 'npc' ? t.npc.n : f.to[1] === K.bossPos ? 'Bossflotte' : 'Schwarm der Stillen') : f.to[1] === K.deepPos ? 'Tiefraum' : t.kind === 'own' ? t.planet.name : t.kind === 'npc' ? t.npc.n : 'freier Platz';
+    const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), home = E.planet(S, f.pid), eta = E.fleetEta(f), boss = f.to[1] >= K.bossPos;
     const cargo = f.cargo.erz + f.cargo.sil + f.cargo.he3;
     const left = f.st === 'hin' ? 'Ankunft in ' + cd(eta.arrive) : f.st === 'halt' ? 'Erkundet noch ' + cd(eta.leave) : 'Auf dem Rückweg';
     const right = eta.home ? 'zu Hause in ' + cd(eta.home) : 'bleibt dort';
-    return '<div class="fl"><div class="fl-h"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(name) + ' ' + (boss ? 'in System ' + f.to[0] : f.to[0] + ':' + f.to[1]) + '</span></div>' +
-      '<div class="sub">von ' + esc(home ? home.name : 'der Heimatwelt') + ' ' + f.from[0] + ':' + f.from[1] + (f.order ? ', Dauerauftrag' : '') + '</div></div>' +
+    return '<div class="fl"><div class="fl-h"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(destName(f, t)) + ' ' + (boss ? 'in System ' + f.to[0] : f.to[0] + ':' + f.to[1]) + '</span></div>' +
+      '<div class="sub c2">' + (S.planets.length > 1 ? 'von ' + esc(home ? home.name : 'der Heimatwelt') + ', ' : '') + (f.order ? 'Dauerauftrag, ' : '') + U.unitList(f.ships, D.SHIP) + (cargo >= 1 ? ', Fracht ' + num(cargo) : '') + '</div></div>' +
       (f.st !== 'rueck' ? '<button class="btn ghost sm" data-a="recall" data-id="' + f.id + '">Zurückrufen</button>' : '') + '</div>' +
-      track(f, left, right, f.st) +
-      '<div class="sub">' + U.unitList(f.ships, D.SHIP) + (cargo >= 1 ? ', Fracht ' + num(cargo) : '') + '</div></div>';
+      track(f, left, right, f.st) + '</div>';
+  }
+  /* Kurzform: Auftrag, Ziel und die nächste Zeit, darunter ein Strich für die Strecke. Ein Tipp führt zum Reiter Flotte. */
+  function fleetMini(f) {
+    const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), eta = E.fleetEta(f);
+    const when = f.st === 'hin' ? 'Ankunft ' + cd(eta.arrive) : f.st === 'halt' ? 'erkundet ' + cd(eta.leave) : eta.home ? 'zurück ' + cd(eta.home) : 'unterwegs';
+    return '<button class="row tap cmp q" data-a="jump" data-v="flotte"><span class="ico sm">' + ic(MICON[f.m]) + '</span><span class="grow"><span class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(destName(f, t)) + '</span></span>' +
+      '<span class="trk mini ' + f.st + '" data-trk="' + f.id + '" style="--k:' + (E.fleetFrac(f, S.t) * 100).toFixed(2) + '%"><i></i></span></span><span class="when">' + when + '</span></button>';
   }
   U.fleetRow = fleetRow;
   function raidCard(f) {
@@ -67,7 +76,7 @@
   function missionCard() {
     const S = U.S, m = E.missionState(S);
     if (!m) return '<div class="card"><h3>Alle Aufträge erledigt</h3><p>Der Sternenarm gehört dir. Tagesaufträge findest du weiter unter „Mehr“.</p></div>';
-    return '<div class="card' + (m.done ? ' act' : '') + '"><div class="k">Auftrag ' + (m.idx + 1) + ' von ' + m.total + '</div><h3>' + m.m.t + '</h3><p>' + m.m.d + '</p>' +
+    return '<div class="card' + (m.done ? ' act' : '') + '"><div class="card-h"><h3>' + m.m.t + '</h3><span class="k">Auftrag ' + (m.idx + 1) + ' von ' + m.total + '</span></div><p>' + m.m.d + '</p>' +
       (m.need > 1 ? '<div class="pb go"><b style="width:' + Math.round(m.cur / m.need * 100) + '%"></b></div>' : '') +
       '<div class="foot">' + U.gain(m.m.r) + (m.done ? '<button class="btn" data-a="claim">Belohnung abholen</button>'
         : (m.need > 1 ? '<span class="mute num">' + num(m.cur) + ' von ' + num(m.need) + '</span>' : '') + '<button class="btn ghost sm" data-a="missionGo">' + MGO[m.m.c[0]][2] + '</button>') + '</div>' +
@@ -109,29 +118,30 @@
     return '<section class="werk" id="werk" aria-label="Werksansicht von ' + esc(p.name) + '"><div class="werk-in" style="width:' + W.width + 'px">' +
       '<canvas id="werkCv" style="height:' + W.height + 'px"></canvas><canvas id="werkFx" style="height:' + W.height + 'px"></canvas>' + plots + '</div></section>';
   }
+  /* Hinweiszeile: Symbol, zwei kurze Zeilen, ein Tipp führt hin. Für alles, was auf der Basis kurz gemeldet wird. */
+  function notice(cls, icon, title, sub, attrs, label) {
+    return '<button class="row tap cmp ntc' + (cls ? ' ' + cls : '') + '" ' + attrs + '><span class="ico sm">' + ic(icon) + '</span><span class="grow"><span class="ttl">' + title + '</span><span class="sub">' + sub + '</span></span>' +
+      (label ? '<span class="go-l">' + label + '</span>' : '') + ic('chev', 'go') + '</button>';
+  }
+  U.notice = notice;
   V.basis = function () {
     const S = U.S, p = U.cur(), pos = D.POS[p.pos], r = E.rates(S, p, S.t);
     let h = '<section class="hero"><canvas id="heroCv"></canvas><div class="txt">' +
       '<button class="hero-name" data-a="rename" aria-label="Planet umbenennen">' + esc(p.name) + ic('stift') + '</button>' +
-      '<p>' + pos.name + ' auf Platz ' + p.sys + ':' + p.pos + '</p>' +
-      '<p>' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut' + (p.trait && p.trait !== 'weit' ? ', ' + D.TRAIT[p.trait].text : '') + '</p></div></section>';
+      '<p>' + pos.name + ' ' + p.sys + ':' + p.pos + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut' + (p.trait && p.trait !== 'weit' ? ', ' + D.TRAIT[p.trait].text : '') + '</p></div></section>';
     h += werk(p);
     for (const f of U.hostile()) h += raidCard(f);
+    if (r.factor < 1) h += notice('warn', 'en', 'Zu wenig Energie', 'Die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' %.', 'data-a="info" data-k="bld" data-id="solar"', 'Solarfeld');
     h += U.x.basis();
     h += missionCard();
-    if (S.trader) h += '<div class="card act"><h3>Wanderhändler angedockt</h3><p>Er bleibt noch <span class="num" data-cd="' + S.trader.until + '"></span>.</p><div class="foot"><button class="btn ghost sm" data-a="go" data-v="haendler">Angebote ansehen</button></div></div>';
+    if (S.trader) h += notice('', 'haendler', 'Wanderhändler angedockt', 'Er bleibt noch ' + cd(S.trader.until) + '.', 'data-a="go" data-v="haendler"', 'Angebote');
     const q = queueRows(p, ['bld', 'tech', 'unit']);
-    h += '<div class="sec"><h2>In Arbeit</h2></div>' + (q || '<p class="empty">Gerade wird nichts gebaut. Unter „Ausbau“ steht, was als Nächstes geht.</p>');
+    if (q) h += '<div class="grp">In Arbeit</div>' + q;
     const fl = S.fleets.filter(f => f.own === 'p');
-    if (fl.length) h += '<div class="sec"><h2>Flotten unterwegs</h2></div>' + fl.map(fleetRow).join('');
-    h += '<div class="sec"><h2>Förderung</h2><table class="tbl"><thead><tr><th></th><th>je Stunde</th><th>Lager</th><th>voll in</th></tr></thead><tbody>';
-    for (const k of D.RES) h += '<tr><td><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span></td><td>' + (r.prod[k] >= 0 ? '+' : '−') + num(Math.abs(r.prod[k])) + '</td><td>' + num(r.cap[k]) + '</td><td data-full="' + k + '"></td></tr>';
-    h += '<tr><td><span class="c c-en">' + ic('en') + 'Energie</span></td><td colspan="3">' + num(r.enProd) + ' erzeugt, ' + num(r.enUse) + ' gebraucht</td></tr></tbody></table>';
-    if (r.extra) h += '<p class="note" style="margin-top:8px">Darin steckt der Tribut von ' + (r.extra.n === 1 ? 'einer Tributwelt' : r.extra.n + ' Tributwelten') + ': ' + E.lootText(r.extra) + ' je Stunde.</p>';
-    if (r.factor < 1) h += '<p class="err" style="margin-top:8px">Zu wenig Energie: Die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' %. Bau das Solarfeld aus.</p>';
-    h += '</div>';
+    if (fl.length) h += '<div class="grp">Flotten unterwegs</div>' + fl.slice(0, 4).map(fleetMini).join('') +
+      (fl.length > 4 ? '<button class="row tap cmp q" data-a="jump" data-v="flotte"><span class="grow mute">' + (fl.length - 4) + (fl.length === 5 ? ' weitere Flotte' : ' weitere Flotten') + '</span>' + ic('chev', 'go') + '</button>' : '');
     const boosts = S.boosts.filter(b => b.until > S.t && (b.pid == null || b.pid === p.id)), BOOST = { solar: 'Solarenergie', research: 'Forschungstempo', unit: 'Werfttempo' }, BICON = { solar: 'en', research: 'labor', unit: 'werft' };
-    if (boosts.length) h += '<div class="sec"><h2>Ereignisse</h2></div>' + boosts.map(b => '<div class="row"><span class="ico sm">' + ic(BICON[b.key] || b.key) + '</span><div class="grow"><div class="ttl">' + b.t + '</div><div class="sub">' + (b.mult >= 1 ? '+' : '−') + Math.round(Math.abs(b.mult - 1) * 100) + ' % ' + (BOOST[b.key] || D.RES_NAME[b.key]) + ', noch <span class="num" data-cd="' + b.until + '"></span></div></div></div>').join('');
+    if (boosts.length) h += '<div class="grp">Ereignisse</div>' + boosts.map(b => '<div class="row cmp q"><span class="ico sm">' + ic(BICON[b.key] || b.key) + '</span><div class="grow"><div class="ttl">' + b.t + '</div><div class="sub">' + (b.mult >= 1 ? '+' : '−') + Math.round(Math.abs(b.mult - 1) * 100) + ' % ' + (BOOST[b.key] || D.RES_NAME[b.key]) + ', noch <span class="num" data-cd="' + b.until + '"></span></div></div></div>').join('');
     return h;
   };
 
@@ -153,26 +163,27 @@
     return '';
   }
   U.effectText = effectText;
-  function lockLine(miss) { return '<div class="sub">' + ic('schloss') + ' Benötigt ' + miss.join(', ') + '</div>'; }
+  function lockLine(miss) { return '<span class="sub">' + ic('schloss') + ' Benötigt ' + miss.join(', ') + '</span>'; }
   function whyNot(i) {
-    if (i.err === 'Rohstoffe fehlen') return '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>';
-    return i.err ? '<div class="eta">' + i.err + '</div>' : '';
+    if (i.err === 'Rohstoffe fehlen') return '<span class="eta" data-eta="' + i.cost.join(',') + '"></span>';
+    return i.err ? '<span class="eta">' + i.err + '</span>' : '';
   }
   function lvText(lvl, queued, none) {
     if (!queued) return lvl ? 'Stufe ' + lvl : none;
-    return (lvl ? 'Stufe ' + lvl + ', ' : '') + 'Stufe ' + (lvl + queued) + ' in Arbeit';
+    return lvl ? 'Stufe ' + lvl + ', +' + queued + ' in Arbeit' : 'Stufe ' + queued + ' in Arbeit';
+  }
+  /* Zeile in den Listen: links Symbol, Name mit Stufe, darunter Kosten und Dauer (ein Tipp öffnet die Details), rechts der Knopf */
+  function upRow(k, id, name, lv, i, p, act, label, sub) {
+    const body = i.locked ? lockLine(i.miss) : (sub ? '<span class="sub">' + sub + '</span>' : '') + '<span class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + whyNot(i) + '</span>';
+    return '<div class="row cmp' + (i.locked ? ' locked' : '') + '"><button class="rowb" data-a="info" data-k="' + k + '" data-id="' + id + '"><span class="ico">' + ic(id) + '</span><span class="grow"><span class="ttl">' + name + ' <span class="lv">' + lv + '</span></span>' + body + '</span></button>' +
+      (i.locked ? '' : '<button class="btn sm" data-a="' + act + '" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + label + '</button>') + '</div>';
   }
   function buildRow(p, id) {
-    const S = U.S, def = D.BLD[id], i = E.buildInfo(S, p, id), lvl = p.bld[id] || 0, queued = i.lvl - 1 - lvl;
-    const title = '<div class="ttl">' + def.name + ' <span class="lv">' + lvText(lvl, queued, 'noch nicht gebaut') + '</span></div>';
-    const body = i.locked ? lockLine(i.miss)
-      : '<div class="sub">' + effectText(p, id, i.lvl) + '</div><div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' + whyNot(i);
-    return '<div class="row' + (i.locked ? ' locked' : '') + '"><button class="ico" data-a="info" data-k="bld" data-id="' + id + '" aria-label="Details zu ' + def.name + '">' + ic(id) + '</button><div class="grow">' + title + body + '</div>' +
-      (i.locked ? '' : '<button class="btn" data-a="build" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + (lvl || queued ? 'Ausbauen' : 'Bauen') + '</button>') + '</div>';
+    const i = E.buildInfo(U.S, p, id), lvl = p.bld[id] || 0, queued = i.lvl - 1 - lvl;
+    return upRow('bld', id, D.BLD[id].name, lvText(lvl, queued, 'neu'), i, p, 'build', lvl || queued ? 'Ausbauen' : 'Bauen');
   }
   function buildings(p) {
-    let h = queueRows(p, ['bld']);
-    h += '<div class="sec"><p class="note">' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut. In der Bauschleife ist Platz für ' + K.queueMax + ' Aufträge.</p></div>';
+    let h = '<div class="stat"><span>' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut</span><span>Bauschleife ' + p.bq.length + ' von ' + K.queueMax + '</span></div>' + queueRows(p, ['bld']);
     for (const g of D.BLD_GROUPS) {
       h += '<div class="grp">' + g[1] + '</div>';
       for (const id of D.BLD_ORDER) if (D.BLD[id].grp === g[0]) h += buildRow(p, id);
@@ -212,29 +223,15 @@
   function research(p) {
     const S = U.S;
     if (!(p.bld.labor > 0)) return queueRows(p, ['tech']) + '<div class="card"><h3>Kein Forschungslabor auf ' + esc(p.name) + '</h3><p>Geforscht wird dort, wo ein Labor steht. Bau eines unter Gebäude, Abschnitt Anlagen.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
-    let h = queueRows(p, ['tech']);
     const tree = S.settings.forschung !== 'liste';
-    h += '<div class="sec"><p class="note">Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager von ' + esc(p.name) + ', das Tempo bestimmt das Labor hier (Stufe ' + p.bld.labor + ').</p></div>';
-    if (tree) return h + techTree(p) + '<div class="sec"><p class="note">Seitlich wischen zeigt den ganzen Baum. Gelb umrandet ist sofort erforschbar, Antippen öffnet die Technologie.</p>' +
-      '<div class="btn-row" style="margin-top:10px"><button class="btn ghost sm" data-a="techView" data-v="liste">Als Liste zeigen</button></div></div>';
-    h += '<div class="sec btn-row"><button class="btn ghost sm" data-a="techView" data-v="baum">Als Baum zeigen</button></div>';
+    let h = '<div class="stat"><span>Labor Stufe ' + p.bld.labor + ' auf ' + esc(p.name) + '</span><button class="chip sm" data-a="techView" data-v="' + (tree ? 'liste' : 'baum') + '">' + (tree ? 'Als Liste zeigen' : 'Als Baum zeigen') + '</button></div>' + queueRows(p, ['tech']);
+    if (tree) return h + techTree(p) + '<div class="sec"><p class="note">Seitlich wischen zeigt den ganzen Baum. Gelb umrandet ist sofort erforschbar, Antippen öffnet die Technologie.</p></div>';
     for (const id of D.TECH_ORDER) {
-      const def = D.TECH[id], i = E.researchInfo(S, p, id), lvl = S.tech[id] || 0, queued = i.lvl - 1 - lvl;
-      const title = '<div class="ttl">' + def.name + ' <span class="lv">' + lvText(lvl, queued, 'unerforscht') + '</span></div>';
-      const body = i.locked ? lockLine(i.miss)
-        : '<div class="sub">' + TECH_SHORT[id] + '</div><div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' + whyNot(i);
-      h += '<div class="row' + (i.locked ? ' locked' : '') + '"><button class="ico" data-a="info" data-k="tech" data-id="' + id + '" aria-label="Details zu ' + def.name + '">' + ic(id) + '</button><div class="grow">' + title + body + '</div>' +
-        (i.locked ? '' : '<button class="btn" data-a="research" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>Erforschen</button>') + '</div>';
+      const i = E.researchInfo(S, p, id), lvl = S.tech[id] || 0, queued = i.lvl - 1 - lvl;
+      h += upRow('tech', id, D.TECH[id].name, lvText(lvl, queued, 'neu'), i, p, 'research', 'Erforschen', TECH_SHORT[id]);
     }
     return h;
   }
-  U.statLine = function (def) {
-    const parts = [];
-    if (def.a > 1) parts.push('Angriff ' + num(def.a));
-    parts.push('Schild ' + num(def.s), 'Hülle ' + num(def.h));
-    if (def.cargo >= 1000) parts.push('Laderaum ' + num(def.cargo));
-    return parts.join(', ');
-  };
   function qtyCtl(k, max) {
     const v = U.ui.qty[k] || '';
     return '<span class="qty"><button data-a="qty" data-k="' + k + '" data-d="-1" aria-label="Weniger">' + ic('minus') + '</button>' +
@@ -242,27 +239,17 @@
       '<button data-a="qty" data-k="' + k + '" data-d="1" aria-label="Mehr">' + ic('plus') + '</button></span>';
   }
   U.qtyCtl = qtyCtl;
+  /* Schiff oder Abwehranlage: die ganze Zeile öffnet das Blatt mit Bild, Werten und der Stückzahl zum Bauen */
   function unitRow(p, kind, id) {
-    const S = U.S, def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), have = (kind === 's' ? p.ships[id] : p.def[id]) || 0, k = kind + ':' + id;
-    const q = Math.max(0, Math.floor(Number(U.ui.qty[k]) || 0));
-    const title = '<div class="ttl">' + def.name + '</div><div class="sub">' + (have ? num(have) + ' vorhanden' : 'keine vorhanden') + '</div>';
-    let body;
-    if (i.locked) body = lockLine(i.miss);
-    else {
-      body = '<div class="sub">' + (id === 'sonde' ? 'Unbewaffnet, sehr schnell' : U.statLine(def)) + '</div><div class="meta">' + U.cost(def.cost, p, Math.max(1, q)) + '<span class="t">' + ic('uhr') + U.dur(i.time * Math.max(1, q)) + '</span></div>';
-      if (i.err && i.err !== 'Rohstoffe fehlen') body += '<div class="eta">' + i.err + '</div>';
-      else if (i.max < 1) body += '<div class="eta" data-eta="' + def.cost.join(',') + '"></div>';
-      if (!i.err || i.err === 'Rohstoffe fehlen') body += '<div class="unit-ctl">' + qtyCtl(k, i.max) +
-        '<button class="chip" data-a="qty" data-k="' + k + '" data-d="max"' + (i.max < 1 ? ' disabled' : '') + '>max. ' + num(i.max) + '</button>' +
-        '<button class="btn sm" data-a="produce" data-k="' + kind + '" data-id="' + id + '"' + (q < 1 || q > i.max ? ' disabled' : '') + '>Bauen</button></div>';
-    }
-    return '<div class="row unit' + (i.locked ? ' locked' : '') + '"><button class="mtile" data-a="info" data-k="' + (kind === 's' ? 'ship' : 'def') + '" data-id="' + id + '" aria-label="Details zu ' + def.name + '">' + U.mthumb(id) + '</button>' +
-      '<div class="grow">' + title + '</div><div class="unit-b">' + body + '</div></div>';
+    const S = U.S, def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), have = (kind === 's' ? p.ships[id] : p.def[id]) || 0;
+    const body = i.locked ? lockLine(i.miss) : '<span class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + (i.err && i.err !== 'Rohstoffe fehlen' ? '<span class="eta">' + i.err + '</span>' : '') + '</span>';
+    return '<button class="row tap cmp unit' + (i.locked ? ' locked' : '') + '" data-a="info" data-k="' + (kind === 's' ? 'ship' : 'def') + '" data-id="' + id + '"><span class="mtile sm">' + U.mthumb(id) + '</span>' +
+      '<span class="grow"><span class="ttl">' + def.name + (have ? ' <span class="lv num">' + num(have) + ' vorhanden</span>' : '') + '</span>' + body + '</span>' +
+      ic('chev', 'go') + '</button>';
   }
   function units(p, kind) {
     if (!(p.bld.werft > 0)) return '<div class="card"><h3>Keine Raumwerft auf ' + esc(p.name) + '</h3><p>Schiffe und Verteidigungsanlagen entstehen in der Raumwerft. Sie braucht eine Montagehalle der Stufe 2.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
     let h = queueRows(p, ['unit']);
-    if (kind === 'd') h += '<div class="sec"><p class="note">Abwehr bleibt am Boden und schützt nur diesen Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.</p></div>';
     for (const id of (kind === 's' ? D.SHIP_ORDER.filter(x => !D.SHIP[x].unique) : D.DEF_ORDER)) h += unitRow(p, kind, id);
     return h;
   }
@@ -277,42 +264,37 @@
   };
 
   /* ================= Flotte ================= */
-  /* Flaggschiff: vor der Indienststellung eine Karte mit Preis, danach eine Zeile mit Namen, Stufe und Standort */
-  function flagCard(p) {
+  /* Flaggschiff: eine Zeile mit Namen, Stufe und Standort. Preis und Indienststellung stehen im Blatt dahinter. */
+  function flagRow(p) {
     const S = U.S, i = E.flagInfo(S, p);
     if (i.state === 'none') {
       if (i.locked && !((p.bld.werft || 0) >= 3)) return '';                 // ganz am Anfang noch kein Thema
-      return '<div class="card flagc"><div class="flag-h"><button class="mtile" data-a="flagOpen" aria-label="Flaggschiff ansehen">' + U.mthumb('flagg') + '</button><div class="grow"><h3>Flaggschiff</h3>' +
-        '<p>Ein einziges Führungsschiff, das du bis Stufe ' + D.FLAG.max + ' aufrüstest. Alle Schiffe, die mit ihm fliegen, treffen härter.</p></div></div>' +
-        (i.locked ? lockLine(i.miss) : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' + (i.err ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : '')) +
-        '<div class="foot"><button class="btn" data-a="flagBuild"' + (i.err ? ' disabled' : '') + '>In Dienst stellen</button><button class="btn ghost sm" data-a="flagOpen">Ansehen</button></div></div>';
+      return '<button class="row tap cmp" data-a="flagOpen"><span class="mtile sm">' + U.mthumb('flagg') + '</span><span class="grow"><span class="ttl">Flaggschiff</span>' +
+        (i.locked ? lockLine(i.miss) : '<span class="sub">' + (i.err ? 'Noch nicht in Dienst gestellt' : 'Du kannst es jetzt in Dienst stellen') + '</span>') + '</span>' + (!i.locked && !i.err ? '<span class="tag mid">bereit</span>' : '') + ic('chev', 'go') + '</button>';
     }
     const w = i.where;
     const st = i.state === 'bau' ? 'Im Bau, fertig in ' + cd(i.until) : i.state === 'repair' ? 'Wird geborgen, einsatzbereit in ' + cd(i.until)
       : w && w.planet ? 'Liegt auf ' + esc(w.planet.name) + (w.planet.id === p.id && i.cost && !i.err ? ', Ausbau möglich' : '') : w && w.fleet ? 'Unterwegs: ' + E.MISSION[w.fleet.m] : 'Unterwegs';
-    return '<div class="sec"><h2>Flaggschiff</h2></div><button class="row tap" data-a="flagOpen"><span class="mtile">' + U.mthumb('flagg') + '</span><span class="grow"><span class="ttl">' + esc(i.name) + ' <span class="lv">Stufe ' + i.lvl + '</span></span>' +
-      '<span class="sub" style="display:block">' + st + '</span></span>' + ic('chev', 'go') + '</button>';
+    return '<button class="row tap cmp" data-a="flagOpen"><span class="mtile sm">' + U.mthumb('flagg') + '</span><span class="grow"><span class="ttl">' + esc(i.name) + ' <span class="lv">Flaggschiff, Stufe ' + i.lvl + '</span></span>' +
+      '<span class="sub">' + st + '</span></span>' + ic('chev', 'go') + '</button>';
   }
   V.flotte = function () {
     const S = U.S, p = U.cur();
     let h = '';
     for (const f of U.hostile()) h += raidCard(f);
-    h += flagCard(p);
-    h += '<div class="sec"><h2>Unterwegs</h2><p class="note">' + E.fleetsOut(S) + ' von ' + E.fleetSlots(S) + ' Flotten' + (E.expSlots(S) ? ', ' + E.expOut(S) + ' von ' + E.expSlots(S) + ' Expeditionen' : '') + '. Mehr Slots bringt der Leitrechner.</p></div>';
     const fl = S.fleets.filter(f => f.own === 'p');
-    h += fl.length ? fl.map(fleetRow).join('') + '<div class="sec"><button class="btn ghost sm" data-a="jump" data-v="galaxie" data-g="karte">' + ic('t_galaxie') + 'Auf der Karte zeigen</button></div>'
-      : '<p class="empty">Keine Flotte unterwegs.</p>';
-    h += U.x.fleet();
-    h += '<div class="sec"><h2>Auf ' + esc(p.name) + '</h2></div>';
-    const ids = D.SHIP_ORDER.filter(id => p.ships[id] >= 1);
-    if (!ids.length) h += '<p class="empty">Hier stehen keine Schiffe. Gebaut werden sie unter Ausbau, Werft.</p>';
-    else {
-      for (const id of ids) h += '<div class="row"><button class="mtile sm" data-a="info" data-k="ship" data-id="' + id + '" aria-label="Details zu ' + D.SHIP[id].name + '">' + U.mthumb(id) + '</button><div class="grow"><div class="ttl">' + D.SHIP[id].name +
-        (id === 'flagg' && S.flag ? ' <span class="lv">' + esc(S.flag.name) + ', Stufe ' + S.flag.lvl + '</span>' : U.x.vetTag(id)) + '</div></div><span class="num" style="font-weight:600">' + num(p.ships[id]) + '</span></div>';
-      h += '<div class="sec"><button class="btn" data-a="jump" data-v="galaxie" data-g="system">Ziel in der Galaxie wählen</button><p class="note" style="margin-top:8px">Flotten startest du, indem du in der Galaxie ein Ziel antippst.</p></div>';
-    }
+    h += '<div class="stat"><span>' + E.fleetsOut(S) + ' von ' + E.fleetSlots(S) + ' Flotten unterwegs' + (E.expSlots(S) ? ', ' + E.expOut(S) + ' von ' + E.expSlots(S) + ' Expeditionen' : '') + '</span>' +
+      (fl.length ? '<button class="chip sm" data-a="jump" data-v="galaxie" data-g="karte">' + ic('t_galaxie') + 'Karte</button>' : '') + '</div>';
+    h += fl.map(fleetRow).join('');
+    h += '<div class="grp">Auf ' + esc(p.name) + '</div>';
+    const ids = D.SHIP_ORDER.filter(id => p.ships[id] >= 1 && id !== 'flagg');
+    if (ids.length) h += '<div class="hangar">' + ids.map(id => '<button class="hg" data-a="info" data-k="ship" data-id="' + id + '"><span class="mtile sm">' + U.mthumb(id) + '</span><span class="grow"><b>' + D.SHIP[id].name + '</b>' +
+      '<span class="n">' + num(p.ships[id]) + U.x.vetTag(id).replace(' <span class="lv vet">', ', <span class="vet">') + '</span></span></button>').join('') + (ids.length % 2 ? '<span class="hg"></span>' : '') + '</div>';
+    else if (!(p.ships.flagg >= 1)) h += '<p class="empty" style="padding-bottom:10px">Hier stehen keine Schiffe. Gebaut werden sie unter Ausbau, Werft.</p>';
+    if (ids.length || p.ships.flagg >= 1) h += '<div class="act-row"><button class="btn" data-a="jump" data-v="galaxie" data-g="system">Ziel in der Galaxie wählen</button></div>';
+    h += flagRow(p) + U.x.fleet();
     const defs = D.DEF_ORDER.filter(id => p.def[id] >= 1);
-    h += '<div class="sec"><h2>Abwehr</h2><p class="note">' + (defs.length ? U.unitList(p.def, D.DEF) : 'Dieser Planet hat keine Verteidigungsanlagen.') + '</p></div>';
+    h += '<button class="row tap cmp" data-a="jump" data-v="ausbau" data-s="abwehr"><span class="ico sm">' + ic('flak') + '</span><span class="grow"><span class="ttl">Abwehr</span><span class="sub">' + (defs.length ? U.unitList(p.def, D.DEF) : 'Dieser Planet hat keine Verteidigungsanlagen.') + '</span></span>' + ic('chev', 'go') + '</button>';
     return h;
   };
 
@@ -334,18 +316,18 @@
   U.bossThreat = b => { let v = 0; for (const id in b.s) v += E.sum3(D.SHIP[id].cost) * b.s[id]; return threatBy(v, b.tech); };
   function bossRow(b, onMap) {                          // Bossflotte oder Schwarm der Stillen
     const inv = b.k === 'inv';
-    return '<button class="row tap bossr" data-a="' + (onMap ? 'foeGo' : 'target') + '" data-s="' + b.sys + '" data-p="' + (inv ? K.invPos : K.bossPos) + '">' + (onMap ? '' : '<span class="pos"></span>') + '<span class="pd t-boss' + (inv ? ' inv' : '') + '">' + ic('boss') + '</span>' +
-      '<span class="grow"><span class="ttl">' + esc(b.n) + '</span><span class="sub" style="display:block">' + (inv ? 'Schwarm der Stillen' + (onMap ? ' in System ' + b.sys : '') + ', noch ' + Math.round(E.bossLeft(b) * 100) + ' % kampffähig'
+    return '<button class="row tap cmp bossr" data-a="' + (onMap ? 'foeGo' : 'target') + '" data-s="' + b.sys + '" data-p="' + (inv ? K.invPos : K.bossPos) + '">' + (onMap ? '' : '<span class="pos"></span>') + '<span class="pd t-boss' + (inv ? ' inv' : '') + '">' + ic('boss') + '</span>' +
+      '<span class="grow"><span class="ttl">' + esc(b.n) + '</span><span class="sub">' + (inv ? 'Schwarm der Stillen' + (onMap ? ' in System ' + b.sys : '') + ', noch ' + Math.round(E.bossLeft(b) * 100) + ' % kampffähig'
         : 'Bossflotte' + (onMap ? ' in System ' + b.sys : '') + ', zieht in ' + cd(b.moveAt) + ' weiter') + '</span></span>' +
       '<span class="tags-col"><span class="tag ' + U.bossThreat(b) + '">Stufe ' + b.l + '</span>' + (b.spy ? '<span class="tag">' + ic('spio') + 'Bericht</span>' : '') + '</span></button>';
   }
+  /* Besetzter Platz als Zeile. Freie Plätze stehen darunter als Felder (freeCell), der Tiefraum als Knopf. */
   function systemRow(t) {
     if (t.boss) return bossRow(t.npc, false);
-    const S = U.S, info = t.info;
+    const info = t.info;
     let disc, title, sub, tags = '';
-    if (t.kind === 'tief') { disc = 't-tief'; title = 'Tiefraum'; sub = 'Ziel für Expeditionen'; }
-    else if (t.kind === 'own') { disc = 't-' + info.type + ' o-own'; title = esc(t.planet.name); sub = info.typeName + ', deine Welt'; }
-    else if (t.kind === 'npc') {
+    if (t.kind === 'own') { disc = 't-' + info.type + ' o-own'; title = esc(t.planet.name); sub = info.typeName + ', deine Welt'; }
+    else {
       const n = t.npc;
       disc = 't-' + info.type + (n.v ? ' o-vas' : n.k === 'wrack' ? '' : ' o-' + n.k);
       title = esc(n.n);
@@ -353,10 +335,15 @@
       if (n.v) tags += '<span class="tag mid">Tribut</span>';
       else if (n.k !== 'wrack') tags += '<span class="tag ' + U.threat(n.k, t.lvl) + '">Stufe ' + t.lvl + '</span>';
       if (n.spy) tags += '<span class="tag">' + ic('spio') + 'Bericht</span>';
-    } else { disc = 't-leer'; title = 'Freier Platz'; sub = info.typeName + ', ' + info.fields + ' Felder' + (info.trait ? ', ' + (info.trait === 'weit' ? 'weitläufig' : D.TRAIT[info.trait].text) : ''); }
+    }
     if (t.debris) tags += '<span class="tag">' + ic('truemmer') + U.short(t.debris.erz + t.debris.sil) + '</span>';
-    return '<button class="row tap" data-a="target" data-s="' + t.sys + '" data-p="' + t.pos + '"><span class="pos">' + (t.pos === K.deepPos ? '' : t.pos) + '</span><span class="pd ' + disc + '"></span>' +
-      '<span class="grow"><span class="ttl">' + title + '</span><span class="sub" style="display:block">' + sub + '</span></span><span class="btn-row" style="justify-content:flex-end">' + tags + '</span></button>';
+    return '<button class="row tap cmp" data-a="target" data-s="' + t.sys + '" data-p="' + t.pos + '"><span class="pos">' + t.pos + '</span><span class="pd ' + disc + '"></span>' +
+      '<span class="grow"><span class="ttl">' + title + '</span><span class="sub">' + sub + '</span></span><span class="btn-row" style="justify-content:flex-end">' + tags + '</span></button>';
+  }
+  function freeCell(t) {
+    const info = t.info, tr = info.trait && info.trait !== 'weit';
+    return '<button class="fp' + (tr ? ' tr' : '') + '" data-a="target" data-s="' + t.sys + '" data-p="' + t.pos + '" aria-label="Freier Platz ' + t.pos + ', ' + info.typeName + ', ' + info.fields + ' Felder' +
+      (tr ? ', ' + D.TRAIT[info.trait].name : '') + (t.debris ? ', Trümmerfeld' : '') + '"><b><i class="pd xs t-' + info.type + '"></i>' + t.pos + '</b><span>' + (t.debris ? ic('truemmer') : '') + info.fields + ' Felder</span></button>';
   }
   function systemSummary(sys) {
     const rows = E.systemView(U.S, sys, U.S.t), c = { own: 0, foe: 0, wrack: 0, free: 0, deb: 0 };
@@ -372,74 +359,83 @@
     if (c.deb) out.push(c.deb + (c.deb === 1 ? ' Trümmerfeld' : ' Trümmerfelder'));
     return out.join(', ');
   }
+  /* Leiste über der Galaxie: Karte oder System, daneben der Systemwechsel. Sie bleibt beim Scrollen stehen. */
+  function galBar(sys, gv) {
+    return '<div class="gbar"><div class="tgl" role="tablist">' + [['karte', 'Karte'], ['system', 'System']].map(t =>
+      '<button role="tab" data-a="gview" data-v="' + t[0] + '" aria-selected="' + (gv === t[0]) + '">' + t[1] + '</button>').join('') + '</div>' +
+      '<button class="nav-b" data-a="gsys" data-d="-1" aria-label="Vorheriges System"' + (sys <= 1 ? ' disabled' : '') + '>' + ic('back') + '</button>' +
+      '<div class="sys"><b>System ' + sys + '</b><small>' + zone(sys) + '</small></div>' +
+      '<button class="nav-b" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>';
+  }
   function mapView() {
     const S = U.S, sys = U.ui.gsys, own = S.fleets.filter(f => f.own === 'p'), foes = U.hostile();
     let h = '<button class="gmap" id="gmap" data-a="mapTap" aria-label="Karte des Sternenarms mit 60 Systemen. Gewählt ist System ' + sys + '. Antippen wählt ein System."><canvas id="mapCv"></canvas><canvas id="mapFx"></canvas></button>' +
-      '<button class="row tap" data-a="gview" data-v="system"><span class="pos num">' + sys + '</span><span class="grow"><span class="ttl">System ' + sys + ' <span class="lv">' + zone(sys) + '</span></span>' +
-      '<span class="sub" style="display:block">' + systemSummary(sys) + '</span></span>' + ic('chev', 'go') + '</button>';
+      '<button class="row tap cmp" data-a="gview" data-v="system"><span class="pos num">' + sys + '</span><span class="grow"><span class="ttl">Planeten in System ' + sys + '</span>' +
+      '<span class="sub">' + systemSummary(sys) + '</span></span>' + ic('chev', 'go') + '</button>';
     if (S.boss) h += bossRow(S.boss, true);
     if (S.inv) for (const n of S.inv.nodes) h += bossRow(n, true);
-    h += '<div class="sec"><h2>Unterwegs</h2></div>';
     for (const f of foes) h += raidCard(f);
-    h += own.length ? own.map(fleetRow).join('') : (foes.length ? '' : '<p class="empty">Keine Flotte unterwegs. Tippe ein System an und wähle dort ein Ziel.</p>');
-    h += '<div class="sec"><ul class="lg"><li><i class="d own"></i>deine Welten</li><li><i class="d pir"></i>Piraten</li><li><i class="d emp"></i>Imperium</li><li><i class="d cap"></i>Hauptwelt</li>' +
-      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d boss"></i>Bossflotte</li>' + (S.inv && S.inv.nodes.length ? '<li><i class="d boss inv"></i>Schwarm der Stillen</li>' : '') + '</ul></div>';
+    if (own.length) h += '<div class="grp">Unterwegs</div>' + own.map(fleetRow).join('');
+    h += '<div class="sec" style="padding-top:12px"><button class="chip sm" data-a="legend" aria-expanded="' + !!U.ui.legend + '">' + (U.ui.legend ? 'Zeichen ausblenden' : 'Zeichen der Karte erklären') + '</button>' +
+      (U.ui.legend ? '<ul class="lg" style="margin-top:10px"><li><i class="d own"></i>deine Welten</li><li><i class="d pir"></i>Piraten</li><li><i class="d emp"></i>Imperium</li><li><i class="d cap"></i>Hauptwelt</li>' +
+      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d boss"></i>Bossflotte</li>' + (S.inv && S.inv.nodes.length ? '<li><i class="d boss inv"></i>Schwarm der Stillen</li>' : '') + '</ul>' : '') + '</div>';
     return h;
   }
   V.galaxie = function () {
     const S = U.S, sys = U.ui.gsys, p = U.cur(), gv = U.ui.gview;
-    const seg = '<div class="seg" role="tablist">' + [['karte', 'Karte'], ['system', 'System ' + sys]].map(t =>
-      '<button role="tab" data-a="gview" data-v="' + t[0] + '" aria-selected="' + (gv === t[0]) + '">' + t[1] + '</button>').join('') + '</div>';
-    if (gv === 'karte') return seg + mapView();
-    let h = seg + '<div class="gal-nav"><button class="btn ghost sm" data-a="gsys" data-d="-1" aria-label="Vorheriges System"' + (sys <= 1 ? ' disabled' : '') + '>' + ic('back') + '</button>' +
-      '<div class="sys">System ' + sys + '<small>' + zone(sys) + '</small></div>' +
-      '<button class="btn ghost sm" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>' +
-      '<div class="arm" id="arm" role="slider" aria-label="System wählen" aria-valuemin="1" aria-valuemax="' + K.systems + '" aria-valuenow="' + sys + '"><canvas id="armCv"></canvas></div>';
-    h += '<button class="orbit" id="orbit" data-a="orbitTap" aria-label="System ' + sys + ' von oben: Planeten kreisen um die Sonne. Antippen öffnet ein Ziel, dieselben Ziele stehen in der Liste darunter."><canvas id="orbitCv" style="height:' + U.ORBIT_H + 'px"></canvas></button>';
-    const rows = E.systemView(S, sys, S.t);
-    h += rows.filter(t => t.boss).concat(rows.filter(t => !t.boss)).map(systemRow).join('');
-    h += '<div class="sec btn-row">' + (sys !== p.sys ? '<button class="btn ghost sm" data-a="gsys" data-v="' + p.sys + '">' + ic('heim') + 'Zu ' + esc(p.name) + '</button>' : '') +
-      '<span class="note" style="align-self:center">Die Leiste zeigt den ganzen Sternenarm: Striche sind Gegner, gelbe Punkte deine Welten. Tippen springt.</span></div>';
+    if (gv === 'karte') return galBar(sys, gv) + mapView();
+    let h = galBar(sys, gv) + '<div class="arm-row"><div class="arm" id="arm" role="slider" aria-label="System wählen" aria-valuemin="1" aria-valuemax="' + K.systems + '" aria-valuenow="' + sys + '"><canvas id="armCv"></canvas></div>' +
+      '<button class="nav-b" data-a="gsys" data-v="' + p.sys + '" aria-label="Zu ' + esc(p.name) + ' in System ' + p.sys + '"' + (sys === p.sys ? ' disabled' : '') + '>' + ic('heim') + '</button></div>';
+    h += '<div class="swp"><button class="orbit" id="orbit" data-a="orbitTap" aria-label="System ' + sys + ' von oben: Planeten kreisen um die Sonne. Antippen öffnet ein Ziel, dieselben Ziele stehen in der Liste darunter."><canvas id="orbitCv" style="height:' + U.ORBIT_H + 'px"></canvas></button>';
+    const rows = E.systemView(S, sys, S.t), occ = rows.filter(t => t.boss).concat(rows.filter(t => !t.boss && (t.kind === 'own' || t.kind === 'npc'))), free = rows.filter(t => t.kind === 'frei');
+    h += occ.map(systemRow).join('');
+    if (free.length) h += '<div class="grp">' + (free.length === 1 ? 'Freier Platz' : 'Freie Plätze') + (free.some(t => t.info.trait && t.info.trait !== 'weit') ? ', grüner Punkt: besondere Welt' : '') + '</div><div class="free">' + free.map(freeCell).join('') +
+      '<span class="fp void" style="grid-column:span ' + ((4 - free.length % 4) % 4 || 1) + (free.length % 4 ? '' : ';display:none') + '"></span></div>';
+    h += '<div class="act-row"><button class="btn ghost" data-a="target" data-s="' + sys + '" data-p="' + K.deepPos + '">' + ic('tief') + 'Expedition in den Tiefraum</button></div>';
     const here = S.fleets.filter(f => f.own === 'p' && (f.to[0] === sys || f.from[0] === sys));
-    if (here.length) h += '<div class="sec"><h2>Unterwegs in diesem System</h2></div>' + here.map(fleetRow).join('');
-    return h;
+    if (here.length) h += '<div class="grp">Unterwegs in diesem System</div>' + here.map(fleetRow).join('');
+    return h + '</div>';
   };
 
   /* ================= Mehr ================= */
   const MORE = {};
   const CAT = { kampf: 'kampf', alarm: 'kampf', spio: 'flotte', flotte: 'flotte', expedition: 'flotte', ereignis: 'ereignis', system: 'ereignis' };
   const MSG_ICON = { kampf: 'waffen', alarm: 'alarm', spio: 'spio', flotte: 't_flotte', expedition: 'tief', ereignis: 'en', system: 'funk' };
+  /* Unterseiten geben entweder HTML zurück oder { head, body }: head bleibt mit der Titelleiste oben stehen. */
   MORE.nachrichten = function () {
     const S = U.S, f = U.ui.filter;
-    let h = '<div class="sec"><h2>Nachrichten</h2><div class="chips" style="margin-top:8px">' +
+    const head = '<div class="chips fbar">' +
       [['alle', 'Alle'], ['kampf', 'Kämpfe'], ['flotte', 'Flotten'], ['ereignis', 'Ereignisse']].map(c => '<button class="chip" data-a="filter" data-v="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('') +
-      (E.unread(S) ? '<button class="chip" data-a="readAll">Alle gelesen</button>' : '') + '</div></div>';
+      (E.unread(S) ? '<button class="chip" data-a="readAll">Alle gelesen</button>' : '') + '</div>';
     const list = S.msgs.filter(m => f === 'alle' || CAT[m.type] === f);
-    if (!list.length) return h + '<p class="empty">Hier ist noch nichts eingegangen.</p>';
-    for (const m of list) h += '<button class="row tap' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span>' +
-      '<span class="sub" style="display:block">' + U.clock(m.t) + '</span></span>' + ic('chev', 'go') + '</button>';
-    return h;
+    if (!list.length) return { head: head, body: '<p class="empty">Hier ist noch nichts eingegangen.</p>' };
+    const cap = U.ui.msgAll ? list.length : 40;
+    let h = '';
+    for (const m of list.slice(0, cap)) h += '<button class="row tap cmp q' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span></span>' +
+      '<span class="when">' + U.clock(m.t) + '</span></button>';
+    if (list.length > cap) h += '<div class="act-row"><button class="btn ghost" data-a="msgAll">' + (list.length - cap) + ' ältere zeigen</button></div>';
+    return { head: head, body: h };
   };
   MORE.auftraege = function () {
     const S = U.S;
-    let h = '<div class="sec"><h2>Aufträge</h2></div>' + missionCard();
-    h += '<div class="sec"><h2>Tagesaufträge</h2><p class="note">Jeden Tag um Mitternacht gibt es drei neue.' + (S.planets.length > 1 ? ' Belohnungen gehen ins Lager von ' + esc(U.cur().name) + '.' : '') + '</p></div>';
+    let h = missionCard() + '<div class="grp">Tagesaufträge, um Mitternacht gibt es drei neue</div>';
     E.dailyState(S).forEach((d, i) => {
-      h += '<div class="row"><span class="ico sm">' + ic(d.t.claimed ? 'check' : 'auftrag') + '</span><div class="grow"><div class="ttl">' + d.t.t + '</div>' +
+      h += '<div class="row cmp"><span class="ico sm">' + ic(d.t.claimed ? 'check' : 'auftrag') + '</span><div class="grow"><div class="ttl">' + d.t.t + '</div>' +
         (d.t.claimed ? '<div class="sub">Belohnung abgeholt</div>' : '<div class="meta">' + U.gain(d.r) + '<span class="t num">' + d.cur + ' von ' + d.t.n + '</span></div><div class="pb go"><b style="width:' + Math.round(d.cur / d.t.n * 100) + '%"></b></div>') + '</div>' +
         (d.done && !d.t.claimed ? '<button class="btn sm" data-a="claimDaily" data-i="' + i + '">Abholen</button>' : '') + '</div>';
     });
+    if (S.planets.length > 1) h += '<div class="sec"><p class="note">Belohnungen gehen ins Lager von ' + esc(U.cur().name) + '.</p></div>';
     return h;
   };
   MORE.haendler = function () {
     const S = U.S, p = U.cur(), mk = U.ui.market;
-    let h = '<div class="sec"><h2>Wanderhändler</h2>';
+    let h = '<div class="grp">Wanderhändler</div><div class="sec" style="padding-top:8px">';
     if (!S.trader) h += '<p class="note">Gerade ist keiner da. Er kommt alle paar Stunden vorbei, manchmal folgt er auch einer Expedition nach Hause.</p></div>';
     else {
-      h += '<p class="note">Angedockt an ' + esc(p.name) + ', bleibt noch <span class="num" data-cd="' + S.trader.until + '"></span>. Jedes Angebot gilt einmal.</p></div>';
+      h += '<p class="note" style="padding-bottom:8px">Angedockt an ' + esc(p.name) + ', bleibt noch <span class="num" data-cd="' + S.trader.until + '"></span>. Jedes Angebot gilt einmal.</p></div>';
       for (const o of S.trader.offers) {
         const can = !o.used && (o.pay.relikte || 0) <= S.relikte && D.RES.every(k => (o.pay[k] || 0) <= p.res[k]);
-        h += '<div class="row"><div class="grow"><div class="ttl">' + o.t + '</div><div class="sub">' + o.d + '</div>' +
+        h += '<div class="row cmp"><div class="grow"><div class="ttl">' + o.t + '</div><div class="sub">' + o.d + '</div>' +
           '<div class="meta"><span class="mute">Du bekommst</span>' + U.gain(o.get) + '</div><div class="meta"><span class="mute">Preis</span>' + U.gain(o.pay) + '</div>' +
           (!o.used && !E.rewardFit(S, p, o.get).ok ? '<div class="sub warn">Passt nicht ganz ins Lager von ' + esc(p.name) + '.</div>' : '') + '</div>' +
           '<button class="btn sm" data-a="traderBuy" data-id="' + o.id + '"' + (can ? '' : ' disabled') + '>' + (o.used ? 'Gekauft' : 'Kaufen') + '</button></div>';
@@ -447,8 +443,8 @@
     }
     const ms = U.marketSum();
     const chips = (which, sel) => D.RES.map(k => '<button class="chip" data-a="market" data-w="' + which + '" data-v="' + k + '" aria-pressed="' + (sel === k) + '">' + ic(k) + D.RES_SHORT[k] + '</button>').join('');
-    h += '<div class="sec"><h2>Rohstoffbörse</h2><p class="note">Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Getauscht wird im Lager von ' + esc(p.name) + '.</p>' +
-      '<div class="field" style="margin-top:12px"><label>Ich gebe</label><div class="chips">' + chips('from', mk.from) + '</div></div>' +
+    h += '<div class="grp">Rohstoffbörse</div><div class="sec" style="padding-top:8px"><p class="note">Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Getauscht wird im Lager von ' + esc(p.name) + '.</p>' +
+      '<div class="field" style="margin-top:10px"><label>Ich gebe</label><div class="chips">' + chips('from', mk.from) + '</div></div>' +
       '<div class="field" style="margin-top:10px"><label>Ich bekomme</label><div class="chips">' + chips('to', mk.to) + '</div></div>' +
       '<div class="field" style="margin-top:10px"><label for="q-market">Menge ' + D.RES_NAME[mk.from] + ' (im Lager: ' + num(p.res[mk.from]) + ')</label>' +
       '<div class="unit-ctl" style="margin-top:0"><input id="q-market" style="width:130px;flex:none" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="market" value="' + esc(U.ui.qty.market || '') + '" placeholder="0">' +
@@ -472,42 +468,40 @@
   };
   MORE.offiziere = function () {
     const S = U.S;
-    let h = '<div class="sec"><h2>Offiziere</h2><p class="note">Offiziere heuerst du mit Relikten an. Ihre Wirkung gilt dauerhaft und für alle Planeten, jeder Rang zählt einzeln. Du hast ' +
-      '<span class="c c-relikte">' + ic('relikte') + num(S.relikte) + '</span>.</p></div>';
+    let h = '<div class="stat"><span>Jeder Rang wirkt dauerhaft und für alle Planeten.</span></div>';
     for (const id of D.OFFICER_ORDER) {
       const o = D.OFFICER[id], i = E.officerInfo(S, id);
       const pips = '<span class="pips" aria-label="Rang ' + i.rank + ' von ' + i.max + '">' + Array.from({ length: i.max }, (x, k) => '<i' + (k < i.rank ? ' class="on"' : '') + '></i>').join('') + '</span>';
-      h += '<div class="row" style="align-items:flex-start"><span class="ico">' + ic(o.icon) + '</span><div class="grow"><div class="ttl">' + o.name + ' ' + pips + '</div><div class="sub">' + o.role + '</div>' +
+      h += '<div class="row cmp" style="align-items:flex-start"><span class="ico">' + ic(o.icon) + '</span><div class="grow"><div class="ttl">' + o.name + ' ' + pips + '</div><div class="sub">' + o.role + '</div>' +
         '<div class="sub" style="color:var(--ivory)">' + o.text + ' je Rang' + (i.rank ? ' (jetzt ' + i.rank + '×)' : '') + '</div></div>' +
-        (i.cost == null ? '<span class="tag">Höchster Rang</span>' : '<button class="btn" data-a="hire" data-id="' + id + '"' + (i.can ? '' : ' disabled') + '>' + (i.rank ? 'Befördern' : 'Anheuern') +
+        (i.cost == null ? '<span class="tag">Höchster Rang</span>' : '<button class="btn sm" data-a="hire" data-id="' + id + '"' + (i.can ? '' : ' disabled') + '>' + (i.rank ? 'Befördern' : 'Anheuern') +
           ' <span class="c c-relikte">' + ic('relikte') + i.cost + '</span></button>') + '</div>';
     }
     return h + '<div class="sec"><p class="note">Relikte bekommst du für Aufträge und Tagesaufträge, auf Expeditionen und bei Siegen über starke Gegner.</p></div>';
   };
   MORE.imperium = function () {
     const S = U.S, sp = E.spent(S);
-    let h = '<div class="sec"><h2>Imperium</h2><p class="note">' + S.planets.length + ' von ' + E.maxPlanets(S) + ' möglichen Planeten. Jede zweite Stufe Astrokartografie erlaubt eine weitere Kolonie.</p></div>';
+    let h = '<div class="stat"><span>' + S.planets.length + ' von ' + E.maxPlanets(S) + ' möglichen Planeten</span><span>' + num((sp.eco + sp.mil) / 1000) + ' Punkte</span></div>';
     const tot = { erz: 0, sil: 0, he3: 0 };
     for (const p of S.planets) {
       const r = E.rates(S, p, S.t); for (const k of D.RES) tot[k] += r.prod[k];
-      h += '<button class="row tap" data-a="planet" data-id="' + p.id + '"><span class="pd t-' + D.POS[p.pos].type + (p.id === U.cur().id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) + ' <span class="lv">' + p.sys + ':' + p.pos + '</span></span>' +
-        '<span class="sub" style="display:block">Minen ' + p.bld.erzmine + ' / ' + p.bld.silmine + ' / ' + p.bld.he3 + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern' + (p.bq.length ? ', baut' : ', Bauschleife leer') + '</span>' +
+      h += '<button class="row tap cmp" data-a="planet" data-id="' + p.id + '"><span class="pd t-' + D.POS[p.pos].type + (p.id === U.cur().id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) + ' <span class="lv">' + p.sys + ':' + p.pos + '</span></span>' +
+        '<span class="sub">Minen ' + p.bld.erzmine + ' / ' + p.bld.silmine + ' / ' + p.bld.he3 + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern' + (p.bq.length ? ', baut' : ', Bauschleife leer') + '</span>' +
         '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + '">' + ic(k) + U.short(p.res[k]) + '</span>').join('') + '</span></span>' + ic('chev', 'go') + '</button>';
     }
-    h += '<div class="sec"><h2>Gesamt</h2><table class="tbl"><tbody>' + D.RES.map(k => '<tr><td><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + ' je Stunde</span></td><td>+' + num(tot[k]) + '</td></tr>').join('') +
-      '<tr><td>Ausbau und Forschung</td><td>' + num(sp.eco / 1000) + ' Punkte</td></tr><tr><td>Flotte und Abwehr</td><td>' + num(sp.mil / 1000) + ' Punkte</td></tr></tbody></table></div>';
-    h += '<div class="sec"><h2>Forschung</h2><table class="tbl"><tbody>' + D.TECH_ORDER.map(id => '<tr><td>' + D.TECH[id].name + '</td><td>' + (S.tech[id] || 0) + '</td></tr>').join('') + '</tbody></table></div>';
+    h += '<div class="grp">Förderung aller Planeten je Stunde</div><div class="two">' + D.RES.map(k => '<div><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span><span>+' + U.short(tot[k]) + '</span></div>').join('') +
+      '<div><span>Ausbau, Forschung</span><span>' + U.short(sp.eco / 1000) + '</span></div><div><span>Flotte, Abwehr</span><span>' + U.short(sp.mil / 1000) + '</span></div><div><span>Punkte gesamt</span><span>' + U.short((sp.eco + sp.mil) / 1000) + '</span></div></div>';
+    h += '<div class="grp">Forschung</div><div class="two">' + D.TECH_ORDER.map(id => '<div><span>' + D.TECH[id].name + '</span><span>' + (S.tech[id] || 0) + '</span></div>').join('') + '</div>';
     return h;
   };
   MORE.rangliste = function () {
     const S = U.S, rows = E.ranking(S, S.t);
-    return '<div class="sec"><h2>Rangliste</h2><p class="note">1 Punkt je 1.000 verbaute Rohstoffe. Die anderen Kommandanten des Sternenarms schlafen nicht.</p><table class="tbl" style="margin-top:8px"><tbody>' +
+    return '<div class="sec" style="padding-top:10px"><p class="note">1 Punkt je 1.000 verbaute Rohstoffe. Die anderen Kommandanten des Sternenarms schlafen nicht.</p><table class="tbl" style="margin-top:6px"><tbody>' +
       rows.map((r, i) => '<tr' + (r.me ? ' class="me"' : '') + '><td>' + (i + 1) + '. ' + esc(r.name) + '</td><td>' + num(r.pts) + '</td></tr>').join('') + '</tbody></table></div>';
   };
   MORE.einstellungen = function () {
     const S = U.S;
-    return '<div class="sec"><h2>Einstellungen</h2></div>' +
-      '<div class="row"><div class="grow"><div class="ttl">Kommandant</div><div class="sub">' + esc(S.name) + '</div></div><button class="btn ghost sm" data-a="renameMe">Ändern</button></div>' +
+    return '<div class="row"><div class="grow"><div class="ttl">Kommandant</div><div class="sub">' + esc(S.name) + '</div></div><button class="btn ghost sm" data-a="renameMe">Ändern</button></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Überfälle</div><div class="sub">Wie oft Piraten deine Planeten angreifen. Vergeltung nach eigenen Angriffen auf Imperien gibt es nur, wenn Überfälle an sind.</div>' +
       '<div class="chips" style="margin-top:8px">' + [['aus', 'Aus'], ['normal', 'Normal'], ['hart', 'Hart']].map(c => '<button class="chip" data-a="raids" data-v="' + c[0] + '" aria-pressed="' + (S.settings.raids === c[0]) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Töne</div><div class="sub">Kurze Töne für fertige Bauten, Forschung, Alarm und Kämpfe. Am iPhone bleiben sie stumm, solange der Stummschalter an ist.</div>' +
@@ -520,42 +514,52 @@
       '<div class="sec"><p class="note">Sternwerk ' + D.VERSION + '</p></div>';
   };
   MORE.hilfe = function () {
-    const sec = (t, d) => '<div class="sec"><h2>' + t + '</h2><p class="note textblock">' + d + '</p></div>';
+    const sec = U.helpSec;
     return sec('So läuft das Werk', 'Minen fördern Erz, Silikat und Helium-3, auch wenn die App zu ist. Ist ein Lager voll, steht die Förderung für diesen Rohstoff. Vor längeren Pausen lohnt sich ein größeres Lager.') +
-      sec('Kopfzeile', 'Oben stehen die Lager des gewählten Planeten und darunter die Förderung je Stunde. Die Leiste darunter zeigt, was dort gerade gebaut, im Labor erforscht und in der Werft gefertigt wird, mit Restzeit und Fortschritt. Sie bleibt auf jeder Seite sichtbar, ein Tipp führt zur jeweiligen Schleife. Belohnungen gehen ins Lager des gewählten Planeten. Passt eine nicht hinein, fragt das Spiel vorher, wohin damit.') +
-      sec('Energie', 'Jede Mine braucht Strom. Steht oben rechts ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
+      sec('Kopfzeile', 'Oben links steht der gewählte Planet, ein Tipp wechselt ihn. Daneben siehst du, was dort gerade gebaut, im Labor erforscht und in der Werft gefertigt wird, jeweils mit Restzeit und Fortschritt; ein Tipp führt zur Schleife. Darunter stehen Erz, Silikat, Helium-3, Energie und Relikte, bei den Rohstoffen mit der Förderung je Stunde. Ein Tipp auf einen Vorrat zeigt Förderung, Lagergröße und wann das Lager voll ist. Die Kopfzeile bleibt auf jeder Seite stehen. Belohnungen gehen ins Lager des gewählten Planeten. Passt eine nicht hinein, fragt das Spiel vorher, wohin damit.') +
+      sec('Energie', 'Jede Mine braucht Strom. Steht bei der Energie ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
-      sec('Forschungsbaum', 'Die Forschung ist ein Baum mit drei Ästen: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet unter dem Baum um.') +
+      sec('Forschung', 'Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager des gewählten Planeten, das Tempo bestimmt das Labor dort. Der Baum hat drei Äste: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet über dem Baum um.') +
+      sec('Ausbau, Werft und Abwehr', 'In den Listen stehen je Zeile Stufe, Kosten und Dauer. Ein Tipp auf die Zeile öffnet die Einzelheiten: bei Gebäuden und Technologien, was die nächste Stufe bringt, bei Schiffen und Abwehranlagen das Modell mit allen Werten und unten die Stückzahl zum Bauen. Abwehr bleibt am Boden und schützt nur ihren Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.') +
       sec('Offiziere', 'Unter Mehr, Offiziere heuerst du fünf Fachleute mit Relikten an und beförderst sie bis Rang 3. Ihre Boni gelten dauerhaft und für alle Planeten.') +
       sec('Flaggschiff', 'Unter Flotte stellst du ab Raumwerft 5 ein einziges Flaggschiff in Dienst und rüstest es bis Stufe ' + D.FLAG.max + ' auf. Jede Stufe hebt Angriff, Schild und Hülle um ein Viertel, und alle Schiffe derselben Flotte schießen je Stufe 3 % stärker, solange es im Gefecht steht. Fällt es, wird es geborgen und steht nach kurzer Zeit wieder auf der Heimatwelt, die Stufe bleibt.') +
       sec('Bossflotten', 'Ab und zu zieht ein starker Piratenverband durch den Sternenarm. Die Karte zeigt ihn als roten Stern. Er wandert alle paar Minuten ein System weiter und verschwindet nach etwa ' + D.BOSS.lifeH + ' Stunden. Schäden bleiben zwischen deinen Angriffen bestehen, du kannst ihn also in mehreren Wellen zermürben. Wer ihn zerschlägt, bekommt seine Ladung und Relikte.') +
-      sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist.') +
-      sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder in der Flottenliste auf das Bild, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
-      sec('Galaxiekarte', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Dort kreisen sie um ihre Sonne, und ein Tipp auf einen Planeten öffnet ihn als Ziel. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
+      sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist. Unter Flotte stehen oben die Flotten unterwegs, darunter die Schiffe auf dem gewählten Planeten.') +
+      sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder unter Flotte auf die Zeile, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
+      sec('Galaxie', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Dort kreisen sie um ihre Sonne, und ein Tipp auf einen Planeten öffnet ihn als Ziel. Die Leiste mit den Pfeilen bleibt beim Scrollen oben stehen: Die Pfeile wechseln zum Nachbarsystem, Wischen nach links oder rechts tut dasselbe. Der Streifen darunter ist der ganze Sternenarm, Striche sind Gegner, gelbe Punkte deine Welten; Tippen oder Ziehen springt dorthin, das Haus daneben zurück zum gewählten Planeten. Besetzte Plätze stehen als Zeilen in der Liste, freie als kleine Felder mit Platz und Feldzahl. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
       sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück. Jeder Kampfbericht spielt die Schlacht Runde für Runde ab.') +
       sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +
       sec('Kolonien', 'Astrokartografie erlaubt weitere Planeten. Schick ein Siedlerschiff auf einen freien Platz. Innen ist es heiß (viel Solarenergie), außen kalt (viel Helium-3), in der Mitte gibt es die meisten Felder.') +
       sec('Expeditionen', 'Der Tiefraum jedes Systems ist ein Ziel für Expeditionen. Je weiter draußen, desto größer Funde und Gefahr. Nimm Frachter für die Funde und Kampfschiffe für Hinterhalte mit.') +
       sec('Überfälle', 'Ab einer gewissen Größe locken deine Lager Piraten an. Eine Warnung kommt rund zehn Minuten vorher. Verteidigungsanlagen sind günstiger als Schiffe und reparieren sich nach dem Kampf größtenteils selbst.') +
+      sec('Meldungen', 'Kurze Meldungen erscheinen unten über der Tableiste und verschwinden von selbst. Sie verdecken keine Schaltfläche: Was darunter liegt, lässt sich weiter antippen. Nur Meldungen mit „Ansehen“ sind selbst ein Knopf und öffnen den Bericht.') +
       sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge. Damit schließt du laufende Bauten und Forschungen sofort ab oder kaufst beim Wanderhändler ein.');
   };
   U.MORE = MORE;
+  U.helpSec = (t, d) => '<details class="hlp"><summary>' + t + '</summary><p class="note textblock">' + d + '</p></details>';
+  const TITLE = { nachrichten: 'Nachrichten', auftraege: 'Aufträge', haendler: 'Handel', offiziere: 'Offiziere', diplomatie: 'Diplomatie', mega: 'Megaprojekte', erfolge: 'Erfolge', imperium: 'Imperium', rangliste: 'Rangliste', hilfe: 'Spielhilfe', einstellungen: 'Einstellungen' };
   V.mehr = function () {
     const S = U.S, ui = U.ui;
-    if (ui.more && MORE[ui.more]) return '<button class="row tap" data-a="more" data-v="" style="min-height:46px;color:var(--mute)">' + ic('back') + '<span class="grow">Mehr</span></button>' + MORE[ui.more]();
-    const un = E.unread(S), cl = E.claimable(S);
-    const item = (v, icon, title, sub, badge) => '<button class="row tap" data-a="more" data-v="' + v + '"><span class="ico">' + ic(icon) + '</span><span class="grow"><span class="ttl">' + title + (badge ? ' <span class="tag mid">' + badge + '</span>' : '') + '</span><span class="sub" style="display:block">' + sub + '</span></span>' + ic('chev', 'go') + '</button>';
-    return '<div class="menu">' +
-      item('nachrichten', 'funk', 'Nachrichten', 'Kampf- und Spähberichte, Ereignisse', un ? un + ' neu' : '') +
-      item('auftraege', 'auftrag', 'Aufträge', 'Auftragskette und drei Tagesaufträge', cl ? cl + ' abholbereit' : '') +
-      item('haendler', 'haendler', 'Händler und Börse', 'Rohstoffe tauschen, Angebote des Wanderhändlers', S.trader ? 'Händler da' : '') +
-      item('offiziere', 'offizier', 'Offiziere', 'Für Relikte anheuern: dauerhafte Boni', D.OFFICER_ORDER.some(id => E.officerInfo(S, id).can) ? 'möglich' : '') +
-      item('diplomatie', 'diplomatie', 'Diplomatie', 'Ansehen, Aufträge und Verträge mit den drei Imperien', D.DIP.order.some(f => S.dip && S.dip[f] && S.dip[f].job) ? 'Auftrag' : '') +
-      item('mega', 'mega', 'Megaprojekte', 'Sprungtor, Dyson-Schwarm, Werftring, Tiefraumohr', '') +
-      item('erfolge', 'erfolg', 'Erfolge', 'Ziele mit Relikten als Belohnung', E.achOpen(S) ? E.achOpen(S) + ' abholbereit' : '') +
-      item('imperium', 'imperium', 'Imperium', 'Alle Planeten, Förderung und Forschung im Überblick', '') +
-      item('rangliste', 'rang', 'Rangliste', 'Dein Platz unter den Kommandanten des Sternenarms', '') +
-      item('hilfe', 'hilfe', 'Spielhilfe', 'Energie, Kampf, Kolonien und Expeditionen kurz erklärt', '') +
-      item('einstellungen', 'zahnrad', 'Einstellungen', 'Name, Überfälle, Spielstand sichern', '') + '</div>';
+    if (ui.more && MORE[ui.more]) {                     // Unterseite: Titelleiste mit Zurück bleibt oben stehen
+      const r = MORE[ui.more](), head = r && r.head ? r.head : '', body = r && r.body != null ? r.body : r;
+      return '<div class="sticky"><div class="pbar"><button class="nav-b" data-a="more" data-v="" aria-label="Zurück zur Übersicht">' + ic('back') + '</button><h2>' + TITLE[ui.more] + '</h2></div>' + head + '</div>' + body;
+    }
+    const un = E.unread(S), cl = E.claimable(S), ach = E.achOpen(S);
+    /* Marke an der Kachel: eine Zahl, wenn etwas zu zählen ist, sonst ein Punkt. Was sie bedeutet, steht für Vorleser im Namen der Kachel. */
+    const item = (v, icon, sub, n, what) => '<button class="tile" data-a="more" data-v="' + v + '" aria-label="' + TITLE[v] + ': ' + sub + (what ? '. ' + what : '') + '">' + ic(icon) + '<span>' + TITLE[v] + '</span>' +
+      (n === true ? '<i class="pip"></i>' : n ? '<span class="tag mid">' + n + '</span>' : '') + '</button>';
+    return '<div class="tiles">' +
+      item('nachrichten', 'funk', 'Kampf- und Spähberichte, Ereignisse', un ? (un > 99 ? '99+' : un) : 0, un + ' ungelesen') +
+      item('auftraege', 'auftrag', 'Auftragskette und drei Tagesaufträge', cl, cl + ' Belohnungen abholbereit') +
+      item('haendler', 'haendler', 'Rohstoffe tauschen, Angebote des Wanderhändlers', !!S.trader, 'Der Wanderhändler ist da') +
+      item('offiziere', 'offizier', 'Für Relikte anheuern: dauerhafte Boni', D.OFFICER_ORDER.some(id => E.officerInfo(S, id).can), 'Du kannst jemanden anheuern oder befördern') +
+      item('diplomatie', 'diplomatie', 'Ansehen, Aufträge und Verträge mit den drei Imperien', D.DIP.order.some(f => S.dip && S.dip[f] && S.dip[f].job), 'Ein Auftrag wartet') +
+      item('mega', 'mega', 'Sprungtor, Dyson-Schwarm, Werftring, Tiefraumohr', 0, '') +
+      item('erfolge', 'erfolg', 'Ziele mit Relikten als Belohnung', ach, ach + ' Erfolge abholbereit') +
+      item('imperium', 'imperium', 'Alle Planeten, Förderung und Forschung im Überblick', 0, '') +
+      item('rangliste', 'rang', 'Dein Platz unter den Kommandanten des Sternenarms', 0, '') +
+      item('hilfe', 'hilfe', 'Energie, Kampf, Kolonien und Expeditionen kurz erklärt', 0, '') +
+      item('einstellungen', 'zahnrad', 'Name, Überfälle, Töne, Spielstand sichern', 0, '') +
+      '<span class="tile void">Sternwerk ' + D.VERSION + '</span></div>';
   };
 })();
