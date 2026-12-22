@@ -42,6 +42,7 @@
     done: (t, out) => chord(t, out, [523, 784], 0.13, 0.26, 0.45),                                              // Bau fertig
     tech: (t, out) => chord(t, out, [659, 784, 1047], 0.1, 0.24, 0.4, 'sine'),                                  // Forschung fertig
     coin: (t, out) => chord(t, out, [1319, 1760], 0.07, 0.18, 0.3, 'sine'),                                     // Belohnung
+    rank: (t, out) => { chord(t, out, [392, 523, 659, 784], 0.09, 0.3, 0.36); tone(t + 0.4, { f: 1047, d: 0.6, type: 'triangle', v: 0.34, out: out }); },   // Beförderung: Aufgang mit gehaltenem Schlusston
     launch: (t, out) => { rush(t, { d: 0.7, f: 260, f2: 2400, q: 1.2, type: 'bandpass', v: 0.5, a: 0.15, out: out }); tone(t, { f: 70, f2: 140, d: 0.6, type: 'sawtooth', v: 0.12, a: 0.1, out: out }); },
     alarm: (t, out) => { for (let i = 0; i < 2; i++) { tone(t + i * 0.36, { f: 587, d: 0.16, type: 'square', v: 0.16, out: out }); tone(t + i * 0.36 + 0.17, { f: 440, d: 0.16, type: 'square', v: 0.16, out: out }); } },
     sonar: (t, out) => { tone(t, { f: 932, d: 0.55, v: 0.3, out: out }); tone(t + 0.3, { f: 932, d: 0.6, v: 0.1, out: out }); },                                  // Bossflotte gesichtet: Echolot mit Nachhall

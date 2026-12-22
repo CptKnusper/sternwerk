@@ -32,6 +32,7 @@
     if (s.story === undefined) s.story = null;
     if (s.inv === undefined) s.inv = null;
     if (!s.dipT) s.dipT = s.t;
+    if (!s.q) s.q = newCareer(s, true);
     return s;
   }
   E.hooks.ensure = ensure;
@@ -51,6 +52,7 @@
     if (s.story != null && !(isO(s.story) && D.STORIES.some(x => x.id === s.story.id) && fin(s.story.until))) { s.story = null; n++; }
     if (s.inv != null && !(isO(s.inv) && Array.isArray(s.inv.nodes) && typeof s.inv.st === 'string')) { s.inv = null; n++; }
     if (s.plan != null && !(isO(s.plan) && typeof s.plan.k === 'string' && typeof s.plan.id === 'string')) { delete s.plan; n++; }
+    n += fixCareer(s, isO, fin);
     ensure(s);
     return n;
   };
@@ -211,6 +213,7 @@
     W.give(s, s.planets[0], j.r);
     d.job = null; d.jobAt = T + rnd(D.DIP.jobGapMin[0], D.DIP.jobGapMin[1]) * MIN;
     stat(s, 'dipJobs');
+    gainMerit(s, D.CAREER.merit.dip);
     addRep(s, f, D.DIP.jobRep);
     msg(s, 'ereignis', 'Auftrag erfüllt: ' + F.name, F.name + ' ist zufrieden. Ansehen +' + D.DIP.jobRep + ', dazu ' + (j.r.relikte === 1 ? '1 Relikt' : j.r.relikte + ' Relikte') +
       (j.r.erz ? ' und ' + W.lootText({ erz: j.r.erz, sil: j.r.sil || 0, he3: 0 }) + ' für die Heimatwelt' : '') + '.');
@@ -606,6 +609,7 @@
       case 'cap': return s.stats['cap_' + k[1]] ? 1 : 0;
       case 'won': return s.won ? 1 : 0;
       case 'inv': return s.inv && s.inv.st === 'done' ? 1 : 0;
+      case 'rank': return s.q ? s.q.lvl : 1;
     }
     return 0;
   }
@@ -619,7 +623,7 @@
     if (!a || !ensure(s).achSeen[id]) return fail('Noch nicht erreicht');
     if (s.ach[id]) return fail('Schon abgeholt');
     s.ach[id] = 1; s.relikte += a.r; s._dirty = true;
-    return ok({ relikte: a.r });
+    return ok({ relikte: a.r, merit: gainMerit(s, D.CAREER.merit.ach * a.r) });
   };
   function achTick(s, now) {
     if ((s._achT || 0) > now) return;
@@ -668,6 +672,7 @@
       msg(s, 'system', 'Signale aus dem Tiefraum', 'Seit die Schwarze Werft gefallen ist, fangen deine Antennen etwas auf, das keine Sprache ist. Es kommt von jenseits des Sternenarms, und es kommt näher.');
     }
     achTick(s, now);
+    careerTick(s, now);
   };
   E.hooks.shift = function (s, d) {
     if (!s.dip) return;
@@ -792,6 +797,7 @@
       const res = E.sendFleet(s, r.p, { to: [target.sys, target.pos], m: 'transport', ships: r.ships, cargo: r.cargo });
       if (res.ok) { sent++; total += r.total; }
     }
+    if (sent) stat(s, 'collects');
     return sent ? ok({ sent: sent, total: total, last: plan.last }) : fail('Die Transporte konnten nicht starten');
   };
 
@@ -825,6 +831,388 @@
     s.fleets.push(f); stat(s, 'evaded'); s._dirty = true;
     return ok({ fleet: f, plan: o });
   };
+
+  /* ================= Galaxiekarte: Zeichen für Lohnendes =================
+     Je System, was auf der Karte ein Zeichen bekommt:
+     trm    Trümmerfelder ab lohnender Größe (Summe Erz und Silikat)
+     beute  bekannte Beute: verlassene Außenposten und ausgespähte Ziele, deren Lager sich lohnen
+     welt   die größten freien Welten mit besonderer Eigenschaft (nur solange überhaupt noch eine Kolonie möglich ist)
+     alarm  eigene Welten, auf die ein Angriff zuläuft
+     Was sich lohnt, wächst mit der eigenen Förderung: Wer 200.000 je Stunde fördert, fliegt für 3.000 nicht mehr los. */
+  E.mapMarks = function (s, now) {
+    ensure(s);
+    const P = W.prodPerHour(s, now), sys = {}, n = { trm: 0, beute: 0, welt: 0, alarm: 0 }, at = k => sys[k] || (sys[k] = {});
+    const minT = Math.max(K.markTrmMin, W.niceRound((P.erz + P.sil) * K.markTrmH)), minB = Math.max(K.markLootMin, W.niceRound((P.erz + P.sil + P.he3) * K.markLootH));
+    for (const k in s.debris) {
+      const d = s.debris[k], v = d.erz + d.sil;
+      if (v >= minT) { const o = at(+k.split(':')[0]); o.trm = (o.trm || 0) + v; n.trm++; }
+    }
+    for (const k in s.npc) {
+      const x = s.npc[k];
+      if (x.v) continue;
+      let v = 0;
+      if (x.k === 'wrack') v = sum3(x.r || E.npcTemplate('pirat', E.npcLvl(s, x, now)).res.map(r => r * 1.5));      // niemand zu Hause: alles ist zu holen
+      else if (x.spy && Array.isArray(x.spy.res)) v = sum3(x.spy.res) * K.lootShare;
+      if (v >= minB) { const o = at(+k.split(':')[0]); o.beute = (o.beute || 0) + Math.floor(v); n.beute++; }
+    }
+    if (s.planets.length < K.maxPlanets) {
+      const best = [];
+      for (let y = 1; y <= K.systems; y++) for (let pos = 1; pos <= K.positions; pos++) {
+        if (s.npc[W.key(y, pos)] || E.planetAt(s, y, pos)) continue;
+        const info = E.slotInfo(s, y, pos);
+        if (info.trait && info.trait !== 'weit') best.push({ sys: y, pos: pos, fields: info.fields, trait: info.trait, typeName: info.typeName });
+      }
+      best.sort((a, b) => b.fields - a.fields || a.sys - b.sys);
+      for (const b of best.slice(0, K.markWorlds)) { const o = at(b.sys); if (!o.welt) { o.welt = b; n.welt++; } }
+    }
+    for (const p of s.planets) if (E.raidsOn(s, p).length) { at(p.sys).alarm = true; n.alarm++; }
+    return { sys: sys, n: n, min: { trm: minT, beute: minB } };
+  };
+
+  /* ================= Laufbahn, Kontrakte, Wegweiser =================
+     Die Laufbahn sammelt Verdienste aus allem, was sich abholen lässt: Hauptaufträge, Tagesaufträge, Kontrakte, Wegweiser,
+     Aufträge der Imperien und Erfolge. Jeder Dienstgrad bringt Relikte, einige einen dauerhaften Vorteil (D.CAREER.perks).
+     Kontrakte sind Ziele ohne Frist, zugeschnitten auf den Stand des Spiels. Ist einer abgeholt, rückt ein neuer nach.
+     Wegweiser sind einmalige Aufträge, die zu Funktionen führen, die man leicht übersieht.
+     Gewürfelt wird mit einem eigenen Zufallsgeber aus der Kennzahl des Spielstands und einer laufenden Nummer: So bleibt E.rand
+     unberührt (Kämpfe und Ereignisse verlaufen wie ohne Kontrakte), und derselbe Spielstand bekommt dieselben Kontrakte. */
+  const CR = D.CAREER;
+  const floorXp = l => (l - 1) * CR.base + CR.step * (l - 1) * (l - 2) / 2;      // Verdienste, mit denen Dienstgrad l beginnt
+  const gradeOf = xp => { let l = 1; while (l < CR.max && xp >= floorXp(l + 1)) l++; return l; };
+  const gradeRelics = l => 2 + Math.floor(l / 5);
+  E.gradeTitle = l => CR.titles[Math.min(CR.titles.length - 1, Math.floor((Math.max(1, l) - 1) / 3))];
+  E.gradeRelics = gradeRelics;
+  E.gradeFloor = floorXp;
+  E.perkText = pk => (pk ? CR.perkText[pk[0]].replace('{n}', Math.round(pk[1] * 100)) : '');
+  const perkSum = (s, kind) => { let v = 0; const l = s.q ? s.q.lvl : 1; for (const g in CR.perks) if (+g <= l && CR.perks[g][0] === kind) v += CR.perks[g][1]; return v; };
+  E.perkSum = perkSum;
+  /* Spielstände aus älteren Versionen steigen nicht bei null ein: Erfüllte Hauptaufträge und abgeholte Erfolge zählen nach.
+     reward: die Relikte der übersprungenen Dienstgrade gleich auszahlen (nur beim ersten Anlegen, nicht beim Reparieren). */
+  function newCareer(s, reward) {
+    let xp = (s.mission || 0) * CR.merit.mission;
+    for (const a of D.ACH) if (s.ach && s.ach[a.id]) xp += CR.merit.ach * a.r;
+    const q = { xp: xp, lvl: gradeOf(xp), honor: 0, slots: [], way: {}, swap: '', nid: 1 };
+    let done = 0;                                          // Wegweiser, die ein älterer Spielstand längst erfüllt hat: still vormerken statt jeden einzeln zu melden
+    for (const w of D.WAY) { let hit = false; try { hit = !!WAY[w.id][1](s); } catch (e) { hit = false; } if (hit) { q.way[w.id] = 1; done++; } }
+    if (reward && q.lvl > 1) {
+      let rel = 0;
+      for (let l = 2; l <= q.lvl; l++) rel += gradeRelics(l);
+      s.relikte = (s.relikte || 0) + rel;
+      msg(s, 'system', 'Laufbahn eröffnet: Dienstgrad ' + q.lvl + ', ' + E.gradeTitle(q.lvl),
+        'Für deine erfüllten Hauptaufträge und Erfolge steigst du gleich als ' + E.gradeTitle(q.lvl) + ' ein und erhältst ' + rel + ' Relikte. Ab jetzt bringt alles, was du abholst, Verdienste. Unter Mehr, Aufträge stehen dazu Kontrakte und Wegweiser' +
+        (done ? ': ' + done + (done === 1 ? ' Wegweiser hast du schon erfüllt, die Belohnung wartet dort.' : ' Wegweiser hast du schon erfüllt, die Belohnungen warten dort.') : '.'), { kind: 'rank' });
+    }
+    return q;
+  }
+  function fixCareer(s, isO, fin) {
+    const q = s.q;
+    if (q == null) return 0;
+    if (!isO(q)) { s.q = newCareer(s, false); return 1; }
+    let n = 0;
+    if (!(fin(q.xp) && q.xp >= 0)) { q.xp = newCareer(s, false).xp; n++; }
+    if (q.lvl !== gradeOf(q.xp)) { q.lvl = gradeOf(q.xp); n++; }
+    if (!(fin(q.honor) && q.honor >= 0)) { q.honor = 0; n++; }
+    if (!(fin(q.nid) && q.nid >= 1)) { q.nid = 1; n++; }
+    if (typeof q.swap !== 'string') { q.swap = ''; n++; }
+    if (!isO(q.way)) { q.way = {}; n++; }
+    for (const id in q.way) if (!(D.WAY.some(w => w.id === id) && (q.way[id] === 1 || q.way[id] === 2))) { delete q.way[id]; n++; }
+    if (!Array.isArray(q.slots)) { q.slots = []; n++; }
+    const ok1 = c => isO(c) && fin(c.id) && typeof c.cat === 'string' && !!GEN[c.cat] && typeof c.t === 'string' && typeof c.d === 'string' && typeof c.who === 'string' && typeof c.go === 'string' &&
+      Array.isArray(c.c) && typeof c.c[0] === 'string' && fin(c.c[2]) &&
+      (c.tier === 1 || c.tier === 2 || c.tier === 3) && fin(c.xp) && isO(c.r) && ['erz', 'sil', 'he3', 'relikte'].every(k => c.r[k] == null || (fin(c.r[k]) && c.r[k] >= 0));
+    const slots = q.slots.filter(ok1); n += q.slots.length - slots.length; q.slots = slots;
+    return n;
+  }
+  function gainMerit(s, n) {
+    const q = ensure(s).q, ups = [];
+    n = Math.max(0, Math.round(n || 0));
+    q.xp += n;
+    while (q.lvl < CR.max && q.xp >= floorXp(q.lvl + 1)) {
+      q.lvl++;
+      const rel = gradeRelics(q.lvl), pk = CR.perks[q.lvl] || null;
+      s.relikte += rel;
+      ups.push({ lvl: q.lvl, title: E.gradeTitle(q.lvl), relikte: rel, perk: pk });
+      msg(s, 'system', 'Befördert: Dienstgrad ' + q.lvl + ', ' + E.gradeTitle(q.lvl), 'Du erhältst ' + rel + ' Relikte.' + (pk ? ' Neu von jetzt an: ' + E.perkText(pk) + '.' : ''), { kind: 'rank' });
+    }
+    if (q.lvl >= CR.max) {                               // darüber hinaus: je CR.honor Verdienste ein Ehrenzeichen
+      const h = Math.floor((q.xp - floorXp(CR.max)) / CR.honor);
+      while (q.honor < h) {
+        q.honor++; s.relikte += CR.honorRelics;
+        ups.push({ lvl: q.lvl, title: E.gradeTitle(q.lvl), relikte: CR.honorRelics, perk: null, honor: q.honor });
+        msg(s, 'system', 'Ehrenzeichen Nr. ' + q.honor, 'Mehr als den höchsten Dienstgrad gibt es nicht, aber deine Verdienste zählen weiter: ' + CR.honorRelics + ' Relikte.', { kind: 'rank' });
+      }
+    }
+    s._dirty = true;
+    return { xp: n, ups: ups };
+  }
+  E.hooks.merit = (s, kind) => gainMerit(s, CR.merit[kind] || 0);
+  E.career = function (s) {
+    const q = ensure(s).q, top = q.lvl >= CR.max;
+    const from = top ? floorXp(CR.max) + q.honor * CR.honor : floorXp(q.lvl), need = top ? CR.honor : floorXp(q.lvl + 1) - floorXp(q.lvl);
+    const perks = [];
+    for (const g in CR.perks) perks.push({ lvl: +g, text: E.perkText(CR.perks[g]), on: +g <= q.lvl });
+    return { lvl: q.lvl, title: E.gradeTitle(q.lvl), xp: q.xp, cur: clamp(q.xp - from, 0, need), need: need, top: top, honor: q.honor, perks: perks,
+      next: top ? { lvl: q.lvl, title: E.gradeTitle(q.lvl), relikte: CR.honorRelics, perk: null } : { lvl: q.lvl + 1, title: E.gradeTitle(q.lvl + 1), relikte: gradeRelics(q.lvl + 1), perk: CR.perks[q.lvl + 1] || null } };
+  };
+  /* Die dauerhaften Vorteile greifen an denselben Stellen ein wie Megaprojekte und Forschung */
+  const fleetSlots0 = E.fleetSlots, mod1 = E.hooks.mod, expSlots1 = E.hooks.expSlots;
+  E.fleetSlots = s => fleetSlots0(s) + perkSum(s, 'fleet');
+  E.hooks.mod = (s, key) => mod1(s, key) * (key === 'mine' ? 1 + perkSum(s, 'mine') : 1);
+  E.hooks.expSlots = s => expSlots1(s) + perkSum(s, 'exp');
+
+  /* ---------- Kontrakte ---------- */
+  const mxBld = (s, id) => s.planets.reduce((m, p) => Math.max(m, p.bld[id] || 0), 0);
+  const ART = { erzmine: 'die Erzmine', silmine: 'das Silikatwerk', he3: 'den He-3-Sammler', solar: 'das Solarfeld', fusion: 'den Fusionsmeiler', erzlager: 'das Erzlager', sillager: 'das Silikatlager', he3tank: 'den He-3-Tank',
+    robo: 'die Montagehalle', werft: 'die Raumwerft', labor: 'das Forschungslabor' };
+  const PLUR = { wespe: 'Wespen', falke: 'Falken', korvette: 'Korvetten', kreuzer: 'Kreuzer', belagerer: 'Belagerer', dread: 'Dreadnoughts', titan: 'Titanen',
+    flak: 'Flakbatterien', pulslaser: 'Pulslaser', railgun: 'Railguns', ionen: 'Ionenwerfer', plasma: 'Plasmabastionen' };
+  const NICE = [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100];
+  const niceCount = x => { let b = NICE[0]; for (const n of NICE) if (n <= x) b = n; return b; };
+  const niceUp = x => { const m = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(10, x))) - 2)); return Math.ceil(x / m) * m; };      // auf drei Stellen aufgerundet
+  const lvlCost = (def, from, to) => { let v = 0; for (let l = from + 1; l <= to; l++) v += sum3(E.cost(def, l)); return v; };      // was die Stufen from+1 bis to zusammen kosten
+  const megaOpen = s => D.MEGA.order.some(id => { const m = s.mega[id]; return m.lvl > 0 || m.end > 0 || s.planets.some(p => !E.reqMissing(s, p, D.MEGA[id].req).length); });
+  const unlocked = (s, kind, id) => s.planets.some(p => !E.unitInfo(s, p, kind, id).locked);
+  const hourAll = s => { const P = W.prodPerHour(s, s.t); return P.erz + P.sil + P.he3; };
+  /* Stückzahl, die in hours Stunden Förderung zu bezahlen ist; das teuerste freigeschaltete Stück, von dem wenigstens drei drin sind */
+  function unitGoal(s, kind, order, hours) {
+    const budget = hourAll(s) * hours;
+    let last = null;
+    for (const id of order) {
+      if (!unlocked(s, kind, id)) continue;
+      last = id;
+      const n = budget / sum3(E.unitDef(kind, id).cost);
+      if (n >= 3) { const k = niceCount(Math.min(100, n)); return { id: id, n: k, cost: k * sum3(E.unitDef(kind, id).cost) }; }
+    }
+    return last ? { id: last, n: 3, cost: 3 * sum3(E.unitDef(kind, last).cost) } : null;
+  }
+  /* Je Art: [Gewicht, Erzeuger]. Der Erzeuger liefert null, wenn das Ziel gerade nicht passt. cost: was das Ziel selbst kostet (begrenzt die Belohnung).
+     c = Bedingung: ['bld',id,Stufe,Stand] | ['tech',id,Stufe,Stand] | ['stat',Schlüssel,Wert,Stand] | ['statd',Schlüssel,Zuwachs,Stand] | ['planets',null,Anzahl,Stand] | ['points',null,Wert,Stand] | ['flag',null,Stufe,Stand]
+     go: wohin „Zeigen“ in der Oberfläche führt (ui-quest.js). */
+  const GEN = {
+    mine: [14, (s, R) => {
+      const ids = ['erzmine', 'silmine', 'he3'], lv = ids.map(id => mxBld(s, id)), low = Math.min.apply(null, lv);
+      const id = R() < 0.6 ? ids[lv.indexOf(low)] : ids[Math.floor(R() * 3)], cur = mxBld(s, id), need = cur + (cur < 6 ? 3 : cur < 14 ? 2 : 1);
+      return { tier: cur >= 14 ? 2 : 1, who: 'Schürfergilde', t: D.BLD[id].name + ' auf Stufe ' + need, d: 'Bring ' + ART[id] + ' auf einem deiner Planeten auf Stufe ' + need + '.', c: ['bld', id, need, cur], go: 'gebaeude', cost: lvlCost(D.BLD[id], cur, need) };
+    }],
+    strom: [6, (s, R) => {
+      const id = mxBld(s, 'fusion') > 0 && R() < 0.4 ? 'fusion' : 'solar', cur = mxBld(s, id), need = cur + (cur < 16 ? 2 : 1);
+      return { tier: cur >= 16 ? 2 : 1, who: 'Schürfergilde', t: D.BLD[id].name + ' auf Stufe ' + need, d: 'Bring ' + ART[id] + ' auf einem deiner Planeten auf Stufe ' + need + '.', c: ['bld', id, need, cur], go: 'gebaeude', cost: lvlCost(D.BLD[id], cur, need) };
+    }],
+    lager: [5, (s, R) => {
+      const ids = ['erzlager', 'sillager', 'he3tank'], lv = ids.map(id => mxBld(s, id)), id = R() < 0.6 ? ids[lv.indexOf(Math.min.apply(null, lv))] : ids[Math.floor(R() * 3)], cur = mxBld(s, id), need = cur + (cur < 3 ? 2 : 1);
+      return { tier: 1, who: 'Schürfergilde', t: D.BLD[id].name + ' auf Stufe ' + need, d: 'Bring ' + ART[id] + ' auf einem deiner Planeten auf Stufe ' + need + '. Volle Lager halten die Förderung an.', c: ['bld', id, need, cur], go: 'gebaeude', cost: lvlCost(D.BLD[id], cur, need) };
+    }],
+    werk: [8, (s, R) => {
+      const ids = ['robo', 'labor', 'werft'].filter(id => mxBld(s, id) >= 1);
+      if (!ids.length) return null;
+      const id = ids[Math.floor(R() * ids.length)], cur = mxBld(s, id), need = cur + 1;
+      return { tier: cur >= 8 ? 2 : 1, who: 'Werftgilde', t: D.BLD[id].name + ' auf Stufe ' + need, d: 'Bring ' + ART[id] + ' auf einem deiner Planeten auf Stufe ' + need + '.', c: ['bld', id, need, cur], go: 'gebaeude', cost: lvlCost(D.BLD[id], cur, need) };
+    }],
+    tech: [14, (s, R) => {
+      const lab = s.planets.reduce((a, p) => ((p.bld.labor || 0) > (a.bld.labor || 0) ? p : a), s.planets[0]);
+      const ids = D.TECH_ORDER.filter(id => !E.researchInfo(s, lab, id).locked && !(D.TECH[id].max && (s.tech[id] || 0) >= D.TECH[id].max));
+      if (!ids.length) return null;
+      const id = ids[Math.floor(R() * ids.length)], cur = s.tech[id] || 0, need = cur + 1;
+      return { tier: need >= 8 ? 2 : 1, who: 'Akademie', t: D.TECH[id].name + ' Stufe ' + need, d: 'Erforsche ' + D.TECH[id].name + ' bis Stufe ' + need + '.', c: ['tech', id, need, cur], go: 'forschung', cost: lvlCost(D.TECH[id], cur, need) };
+    }],
+    schiffe: [12, s => {
+      const g = unitGoal(s, 's', ['titan', 'dread', 'belagerer', 'kreuzer', 'korvette', 'falke', 'wespe'], 1.5);
+      if (!g) return null;
+      return { tier: 2, who: 'Werftgilde', t: g.n + ' ' + PLUR[g.id], d: 'Bau ' + g.n + ' ' + PLUR[g.id] + '. Es zählt, was ab jetzt vom Stapel läuft.', c: ['statd', 'built_' + g.id, g.n, s.stats['built_' + g.id] || 0], go: 'werft', cost: g.cost };
+    }],
+    abwehr: [6, s => {
+      const g = unitGoal(s, 'd', ['plasma', 'ionen', 'railgun', 'pulslaser', 'flak'], 1);
+      if (!g) return null;
+      return { tier: 1, who: 'Heimatschutz', t: g.n + ' ' + PLUR[g.id], d: 'Bau ' + g.n + ' ' + PLUR[g.id] + '. Es zählt, was ab jetzt fertig wird.', c: ['statd', 'built_' + g.id, g.n, s.stats['built_' + g.id] || 0], go: 'abwehr', cost: g.cost };
+    }],
+    jagd: [10, s => {
+      const mb = s.stats.maxBeaten || 0;
+      if (!(s.stats.won >= 1)) return null;
+      let top = 0;
+      for (const k in s.npc) { const n = s.npc[k]; if (n.k === 'pirat' && !n.v) top = Math.max(top, E.npcLvl(s, n, s.t)); }
+      if (top <= mb) return null;
+      return { tier: 2, who: 'Kopfgeldbüro', t: 'Piratennest der Stufe ' + (mb + 1), d: 'Besiege ein Piratennest der Stufe ' + (mb + 1) + ' oder höher. Je weiter von deiner Heimatwelt, desto stärker sind sie.', c: ['stat', 'maxBeaten', mb + 1, mb], go: 'galaxie' };
+    }],
+    beute: [8, s => {
+      if (!(s.stats.won >= 1)) return null;
+      const need = W.niceRound(Math.max(5000, hourAll(s) * 2));
+      return { tier: 2, who: 'Kopfgeldbüro', t: 'Beutezug', d: 'Erbeute bei Angriffen ' + fmt(need) + ' Rohstoffe.', c: ['statd', 'looted', need, s.stats.looted || 0], go: 'galaxie' };
+    }],
+    bergung: [6, s => {
+      if (!(s.stats.recycledRuns >= 1)) return null;
+      const P = W.prodPerHour(s, s.t), need = W.niceRound(Math.max(3000, P.erz + P.sil));
+      return { tier: 1, who: 'Bergungsring', t: 'Schrott ist Gold', d: 'Birg ' + fmt(need) + ' Rohstoffe aus Trümmerfeldern.', c: ['statd', 'recycled', need, s.stats.recycled || 0], go: 'galaxie' };
+    }],
+    tiefraum: [6, s => {
+      if (!(s.tech.astro >= 1)) return null;
+      const n = E.expSlots(s) >= 2 ? 5 : 3;
+      return { tier: n > 3 ? 2 : 1, who: 'Kartografen', t: n + ' Expeditionen', d: 'Schick ' + n + ' Expeditionen in den Tiefraum.', c: ['statd', 'expeditions', n, s.stats.expeditions || 0], go: 'galaxie' };
+    }],
+    welt: [5, s => {
+      const n = s.planets.length;
+      if (n >= E.maxPlanets(s)) return null;
+      return { tier: 3, who: 'Kartografen', t: 'Eine weitere Welt', d: 'Gründe eine Kolonie oder erobere eine Welt, bis dir ' + (n + 1) + ' Planeten gehören.', c: ['planets', null, n + 1, n], go: 'galaxie' };
+    }],
+    punkte: [8, s => {
+      const pts = E.points(s);
+      if (pts < 100) return null;
+      const need = niceUp(pts + Math.max(40, hourAll(s) * 3 / 1000));
+      return { tier: 2, who: 'Schürfergilde', t: 'Wachstum', d: 'Erreiche ' + fmt(need) + ' Punkte. Punkte bringt alles, was du baust und erforschst.', c: ['points', null, need, pts], go: 'gebaeude' };
+    }],
+    mega: [5, s => {
+      if (!megaOpen(s) || D.MEGA.order.every(id => s.mega[id].lvl >= D.MEGA.max)) return null;
+      return { tier: 3, who: 'Baumeisterloge', t: 'Eine Etappe', d: 'Stelle eine Etappe eines Megaprojekts fertig.', c: ['statd', 'megaStages', 1, s.stats.megaStages || 0], go: 'mega' };
+    }],
+    boss: [5, s => {
+      if (!s.boss) return null;
+      return { tier: 3, who: 'Kopfgeldbüro', t: 'Bossjagd', d: 'Zerschlage eine Bossflotte. Auf der Karte zieht sie als roter Zackenstern den Arm entlang.', c: ['statd', 'bossKills', 1, s.stats.bossKills || 0], go: 'galaxie' };
+    }],
+    flagg: [5, s => {
+      const F = s.flag;
+      if (!F || F.st !== 'ok' || F.lvl >= D.FLAG.max) return null;
+      return { tier: 2, who: 'Werftgilde', t: 'Flaggschiff Stufe ' + (F.lvl + 1), d: 'Rüste dein Flaggschiff auf Stufe ' + (F.lvl + 1) + ' auf.', c: ['flag', null, F.lvl + 1, F.lvl], go: 'flag', cost: sum3(E.flagCost(F.lvl + 1)) };
+    }],
+    gunst: [5, s => {
+      if (!(s.stats.won >= 5)) return null;
+      return { tier: 2, who: 'Gesandtschaft', t: 'Im Auftrag der Imperien', d: 'Erfülle einen Auftrag eines Imperiums. Sie stehen unter Mehr, Diplomatie.', c: ['statd', 'dipJobs', 1, s.stats.dipJobs || 0], go: 'diplomatie' };
+    }]
+  };
+  function conCur(s, c) {
+    switch (c[0]) {
+      case 'bld': return mxBld(s, c[1]);
+      case 'tech': return s.tech[c[1]] || 0;
+      case 'stat': return s.stats[c[1]] || 0;
+      case 'statd': return (s.stats[c[1]] || 0) - (c[3] || 0);
+      case 'planets': return s.planets.length;
+      case 'points': return E.points(s);
+      case 'flag': return s.flag && s.flag.st !== 'bau' ? s.flag.lvl : 0;
+    }
+    return 0;
+  }
+  /* So viele Stunden Förderung, wie die Schwierigkeit hergibt; kostet das Ziel selbst etwas, dann höchstens der Anteil CR.share davon */
+  function conReward(s, tier, cost) {
+    const P = W.prodPerHour(s, s.t), h = CR.hours[tier];
+    const full = [Math.max(600 * tier, P.erz * h), Math.max(400 * tier, P.sil * h), tier >= 2 ? Math.max(150 * tier, P.he3 * h * 0.5) : 0];
+    const f = cost == null ? 1 : clamp(CR.share * cost / sum3(full), 0, 1);
+    const r = { erz: W.niceRound(Math.max(CR.floor[0], full[0] * f)), sil: W.niceRound(Math.max(CR.floor[1], full[1] * f)) };
+    if (tier >= 2) { r.he3 = W.niceRound(full[2] * f); r.relikte = tier - 1; }
+    return r;
+  }
+  const conSlots = s => CR.contracts + perkSum(s, 'slot');
+  E.contractSlots = conSlots;
+  /* avoid: Arten, die nicht in Frage kommen (die der übrigen Plätze). old: ein Kontrakt, dessen Ziel nicht wiederkommen darf (beim Tauschen);
+     dann wird so oft neu gewürfelt, dass ein anderes Ziel derselben Art (eine andere Mine, eine andere Technik) praktisch sicher gefunden wird, wenn es eines gibt. */
+  function rollContract(s, avoid, old) {
+    const q = s.q;
+    for (let k = 0; k < (old ? 24 : 1); k++) {
+      const R = I.mulberry((((s.seed | 0) ^ 0x2545f491) + (q.nid + k * 131) * 7919) | 0), cands = [];
+      let total = 0;
+      for (const cat in GEN) {
+        if (avoid.indexOf(cat) >= 0) continue;
+        const o = GEN[cat][1](s, R);
+        if (o && !(old && o.t === old.t)) { o.cat = cat; cands.push(o); total += GEN[cat][0]; }
+      }
+      if (!cands.length) continue;
+      let x = R() * total, o = cands[cands.length - 1];
+      for (const c of cands) { x -= GEN[c.cat][0]; if (x < 0) { o = c; break; } }
+      o.id = q.nid++; o.r = conReward(s, o.tier, o.cost); o.xp = CR.merit.tier[o.tier]; delete o.cost;
+      for (const c of cands) delete c.cost;
+      return o;
+    }
+    return null;
+  }
+  const otherCats = (q, idx) => q.slots.filter((x, i) => i !== idx).map(x => x.cat);
+  function fillContracts(s) {
+    const q = s.q, n = conSlots(s);
+    let guard = 0;
+    while (q.slots.length < n && guard++ < 8) {
+      const c = rollContract(s, q.slots.map(x => x.cat));
+      if (!c) break;
+      q.slots.push(c); s._dirty = true;
+    }
+  }
+  E.contracts = function (s) {
+    return ensure(s).q.slots.map(c => {
+      const need = c.c[2], cur = c.ok ? need : conCur(s, c.c), base = c.c[0] === 'statd' ? 0 : (c.c[3] || 0), done = cur >= need;
+      return { c: c, cur: clamp(cur, 0, need), need: need, steps: need - base, frac: done ? 1 : clamp((cur - base) / Math.max(1, need - base), 0, 1), done: done };
+    });
+  };
+  E.swapInfo = function (s) {
+    const free = ensure(s).q.swap !== W.dayKey(s.t);
+    return { free: free, cost: free ? 0 : CR.swapCost, err: !free && s.relikte < CR.swapCost ? 'Dafür fehlt ein Relikt' : null };
+  };
+  E.contractSwap = function (s, idx) {
+    const q = ensure(s).q, i = E.swapInfo(s);
+    if (!q.slots[idx]) return fail('Diesen Kontrakt gibt es nicht mehr');
+    if (i.err) return fail(i.err);
+    const old = q.slots[idx], others = otherCats(q, idx);
+    const n = rollContract(s, others.concat(old.cat)) || rollContract(s, others, old);      // lieber eine andere Art, sonst dieselbe mit anderem Ziel
+    if (!n) return fail('Gerade gibt es keinen anderen Kontrakt');
+    if (i.free) q.swap = W.dayKey(s.t); else s.relikte -= i.cost;
+    q.slots[idx] = n; s._dirty = true;
+    return ok({ c: n, paid: i.cost });
+  };
+  E.contractClaim = function (s, p, idx) {
+    const st = E.contracts(s)[idx];
+    if (!st || !st.done) return fail('Der Kontrakt ist noch nicht erfüllt');
+    const q = s.q, c = st.c;
+    W.give(s, p, c.r); stat(s, 'contracts');
+    const others = otherCats(q, idx);
+    const n = rollContract(s, others.concat(c.cat)) || rollContract(s, others);      // nach Möglichkeit nicht gleich wieder dieselbe Art
+    if (n) q.slots[idx] = n; else q.slots.splice(idx, 1);
+    const m = gainMerit(s, c.xp);
+    fillContracts(s);                                         // eine Beförderung kann einen weiteren Platz gebracht haben
+    return ok({ r: c.r, merit: m });
+  };
+
+  /* ---------- Wegweiser ---------- */
+  const offN = s => D.OFFICER_ORDER.reduce((n, id) => n + E.officer(s, id), 0);
+  /* je Wegweiser: [wann er erscheint, wann er erfüllt ist] */
+  const WAY = {
+    flagg:   [s => mxBld(s, 'werft') >= 4 || !!s.flag, s => !!s.flag && s.flag.st !== 'bau'],
+    modul:   [s => !!s.flag && s.flag.st !== 'bau', s => !!(s.flag && s.flag.mod && Object.keys(s.flag.mod).length)],
+    stab:    [s => s.mission >= 8, s => offN(s) > 0],
+    boerse:  [s => s.mission >= 6, s => s.stats.trades > 0],
+    merk:    [s => s.mission >= 9, s => !!s.plan],
+    vorlage: [s => s.stats.won >= 2, s => s.tpl.length > 0],
+    dauer:   [s => s.stats.won >= 4, s => s.stats.orders > 0 || s.orders.length > 0],
+    gunst:   [s => s.stats.won >= 5, s => s.stats.pacts > 0 || D.DIP.order.some(f => s.dip[f].gift > 0)],
+    holen:   [s => s.planets.length >= 2, s => s.stats.collects > 0],
+    flucht:  [s => (s.stats.raidsRepelled || 0) + (s.stats.raidsLost || 0) > 0, s => s.stats.evaded > 0],
+    mega:    [s => megaOpen(s), s => s.stats.megaStages > 0 || D.MEGA.order.some(id => s.mega[id].end > 0 || s.mega[id].lvl > 0)],
+    tribut:  [s => s.stats.colonies >= 1 && s.stats.won >= 5, s => s.stats.conquered > 0],
+    sicher:  [s => s.mission >= 10, s => s.stats.backups > 0]
+  };
+  /* Alle sichtbaren Wegweiser mit Stand: 0 offen, 1 erfüllt (Belohnung wartet), 2 abgeholt */
+  E.wayList = function (s) {
+    const q = ensure(s).q, out = [];
+    for (const w of D.WAY) {
+      const st = q.way[w.id] || (WAY[w.id][1](s) ? 1 : 0);
+      if (st || WAY[w.id][0](s)) out.push({ w: w, st: st });
+    }
+    return out;
+  };
+  E.wayClaim = function (s, id) {
+    const q = ensure(s).q, w = D.WAY.find(x => x.id === id);
+    if (!w) return fail('Diesen Wegweiser gibt es nicht');
+    if (q.way[id] === 2) return fail('Schon abgeholt');
+    if (!(q.way[id] === 1 || WAY[id][1](s))) return fail('Noch nicht erfüllt');
+    q.way[id] = 2; s.relikte += w.r; s._dirty = true;
+    return ok({ relikte: w.r, merit: gainMerit(s, CR.merit.way) });
+  };
+  E.noteBackup = function (s) { stat(s, 'backups'); s._dirty = true; };      // die Oberfläche meldet, dass der Spielstand als Text gesichert wurde
+  function careerTick(s, now) {
+    const q = s.q;
+    if ((s._wayT || 0) <= now) {                          // was einmal erfüllt war, bleibt es, auch wenn die Vorlage später gelöscht wird oder eine Welt verloren geht
+      s._wayT = now + 5000;
+      for (const w of D.WAY) if (!q.way[w.id] && WAY[w.id][1](s)) { q.way[w.id] = 1; s._dirty = true; log(s, 'erfolg', 'Wegweiser erfüllt: ' + w.t); }
+      for (const c of q.slots) if (!c.ok && conCur(s, c.c) >= c.c[2]) { c.ok = 1; s._dirty = true; log(s, 'erfolg', 'Kontrakt erfüllt: ' + c.t); }
+    }
+    if (q.slots.length < conSlots(s) && (s._conT || 0) <= now) { s._conT = now + 30000; fillContracts(s); }
+  }
+  E.careerCheck = s => { s._wayT = 0; s._conT = 0; careerTick(ensure(s), s.t); };
+  const claimable0 = E.claimable;
+  E.claimable = s => claimable0(s) + E.contracts(s).filter(x => x.done).length + E.wayList(s).filter(x => x.st === 1).length;
 
   return E;
 });

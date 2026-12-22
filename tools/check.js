@@ -61,11 +61,12 @@ function fixture() {
       return { sent: sent, raid: !!raid, home: [p.sys, p.pos], col: [q.sys, q.pos], foe: far[far.length - 1] }; });
     ok('Probelage steht: drei eigene Flüge, ein Überfall im Anflug', lage.sent.every(Boolean) && lage.raid);
     const views = [['Basis', `U.ui.view='basis'`], ['Gebäude', `U.ui.view='ausbau';U.ui.sub='gebaeude'`], ['Forschung', `U.ui.sub='forschung'`], ['Werft', `U.ui.sub='werft'`], ['Abwehr', `U.ui.sub='abwehr'`], ['Flotte', `U.ui.view='flotte'`],
-      ['Galaxie Karte', `U.ui.view='galaxie';U.ui.gview='karte'`], ['Galaxie System', `U.ui.gview='system';U.ui.gsys=${lage.home[0]}`], ['Mehr', `U.ui.view='mehr';U.ui.more=null`], ['Nachrichten', `U.ui.more='nachrichten'`], ['Aufträge', `U.ui.more='auftraege'`],
+      ['Galaxie Karte', `U.ui.view='galaxie';U.ui.gview='karte'`], ['Galaxie System', `U.ui.gview='system';U.ui.gsys=${lage.home[0]}`], ['Mehr', `U.ui.view='mehr';U.ui.more=null`], ['Nachrichten', `U.ui.more='nachrichten'`], ['Aufträge', `U.ui.more='auftraege';U.ui.qtab='auf'`], ['Aufträge täglich', `U.ui.qtab='tag'`], ['Aufträge Wegweiser', `U.ui.qtab='weg'`],
       ['Handel', `U.ui.more='haendler'`], ['Offiziere', `U.ui.more='offiziere'`], ['Diplomatie', `U.ui.more='diplomatie'`], ['Megaprojekte', `U.ui.more='mega'`], ['Erfolge', `U.ui.more='erfolge'`], ['Imperium', `U.ui.more='imperium'`], ['Rangliste', `U.ui.more='rangliste'`], ['Einstellungen', `U.ui.more='einstellungen'`],
       ['Blatt Planeten', `U.ui.sheet={type:'planets'}`, 1], ['Blatt Förderung', `U.ui.sheet={type:'prod'}`, 1], ['Blatt Daueraufträge', `U.ui.sheet={type:'orders'}`, 1], ['Blatt Ziel', `U.ui.gsys=${lage.home[0]};U.actions.target({s:'${lage.home[0]}',p:'${lage.home[1]}'})`, 1],
       ['Blatt Schiff', `U.actions.info({k:'ship',id:'kreuzer'})`, 1], ['Blatt Gebäude', `U.actions.info({k:'bld',id:'silmine'})`, 1],
-      ['Blatt Lagebild', `U.actions.evade({})`, 1], ['Blatt Rohstoffe holen', `U.ui.sheet={type:'collect',pid:U.S.planets[0].id}`, 1], ['Blatt Gebäude der Kolonie', `U.ui.sheet={type:'pbld',pid:U.S.planets[1].id}`, 1]];
+      ['Blatt Lagebild', `U.actions.evade({})`, 1], ['Blatt Rohstoffe holen', `U.ui.sheet={type:'collect',pid:U.S.planets[0].id}`, 1], ['Blatt Gebäude der Kolonie', `U.ui.sheet={type:'pbld',pid:U.S.planets[1].id}`, 1],
+      ['Blatt Laufbahn', `U.ui.sheet={type:'career'}`, 1], ['Blatt Kontrakt', `U.ui.sheet={type:'contract',id:U.S.q.slots[0].id}`, 1]];
     const busy = [];
     for (const [name, code, sheet] of views) {
       await page.evaluate('(() => { const U = window.SWUI; U.ui.sheet = null; ' + code + '; U.renderAll(true); })()');
@@ -90,6 +91,9 @@ function fixture() {
       ['Nachrichten sind kein Feld', mut(s => { s.msgs = { a: 1 }; }), 'fixed'],
       ['Zeitgeber fehlen', mut(s => { s.timers = {}; }), ''],
       ['Imperien, Megaprojekte und Daueraufträge kaputt', mut(s => { s.dip = { zinnober: 5 }; s.mega = { tor: 7 }; s.orders = [{ id: 1 }]; }), 'fixed'],
+      ['Laufbahn und Kontrakte kaputt', mut(s => { s.q = { xp: 'viel', lvl: -3, slots: [7, { id: 1 }, null], way: 'x', nid: null }; }), 'fixed'],
+      ['Spielstand aus 1.6 ohne Laufbahn', mut(s => { delete s.q; }), ''],
+      ['Auswahl der Kartenzeichen ist Unsinn', mut(s => { s.settings.marks = 'alle'; s.settings.swiped = { a: 1 }; }), ''],
       ['abgeschnitten, heile Sicherung daneben', good.slice(0, 5000), 'bak', good],
       ['abgeschnitten, nur die ältere Sicherung heil', good.slice(0, 5000), 'bak2', 'kaputt', good],
       ['nichts zu retten', '{"planets":[{"id":1}],"t":"x"}', 'neu'],
@@ -123,11 +127,14 @@ function fixture() {
       const q = S.planets[1]; E.sendFleet(S, p, { to: [q.sys, q.pos], m: 'stationieren', ships: { frachter: 1 } }); E.orderCreate(S, p, { to: [q.sys, q.pos], m: 'transport', ships: { frachter: 1 }, cargo: { erz: 100, sil: 0, he3: 0 }, pause: 0 });
       for (const k in S.npc) { S.npc[k].n = X(50); break; }
       S.msgs.slice(0, 2).forEach((m, i) => { m.title = X(60 + i); m.body = X(70 + i); });
-      E.advance(S, S.t + 2 * 3600e3); U.ui.sheet = null; U.renderAll(true); U.toast(X(90)); });
+      E.advance(S, S.t + 2 * 3600e3); U.ui.sheet = null;
+      S.q.slots.forEach((c, i) => { c.t = X(80 + i); c.d = X(84 + i); c.who = X(88); c.go = X(89); });          // ein Spielstand lässt sich als Text einspielen: Auch die Texte der Kontrakte sind fremde Eingabe
+      U.renderAll(true); U.toast(X(90)); });
     const steps = [`U.ui.view='basis'`, `U.ui.sheet={type:'planets'}`, `U.ui.sheet={type:'prod'}`, `U.ui.view='ausbau';U.ui.sub='gebaeude'`, `U.ui.sub='werft'`, `U.ui.view='flotte'`, `U.ui.sheet={type:'flag'}`, `U.ui.sheet={type:'orders'}`, `U.ui.sheet={type:'tpls'}`,
       `U.actions.sendTo({s:String(U.S.planets[1].sys),p:String(U.S.planets[1].pos),m:'transport'})`, `U.ui.view='galaxie';U.ui.gview='karte'`, `U.ui.gview='system';U.ui.gsys=U.S.planets[0].sys`, `U.ui.gsys=U.S.planets[1].sys;U.actions.target({s:String(U.S.planets[1].sys),p:String(U.S.planets[1].pos)})`,
       `const k=Object.keys(U.S.npc).find(k=>/id=x50/.test(U.S.npc[k].n||'')).split(':');U.ui.gsys=+k[0];U.actions.target({s:k[0],p:k[1]})`, `U.ui.view='mehr';U.ui.more='nachrichten';U.ui.msgAll=true`, `U.ui.sheet={type:'msg',id:U.S.msgs.find(m=>/id=x6/.test(m.title)).id}`,
-      `U.ui.more='haendler'`, `U.ui.more='imperium'`, `U.ui.more='rangliste'`, `U.ui.more='einstellungen'`, `U.ui.more='diplomatie'`];
+      `U.ui.more='haendler'`, `U.ui.more='imperium'`, `U.ui.more='rangliste'`, `U.ui.more='einstellungen'`, `U.ui.more='diplomatie'`,
+      `U.ui.more='auftraege';U.ui.qtab='auf'`, `U.ui.sheet={type:'contract',id:U.S.q.slots[0].id}`, `U.S.mission=U.D.MISSIONS.length;U.ui.view='basis';U.ui.more=null`, `U.actions.swapCon({id:String(U.S.q.slots[1].id)})`];
     let hit = [], shown = 0;
     for (const code of steps) {
       await page.evaluate('(() => { const U = window.SWUI; U.ui.sheet = null; ' + code + '; U.renderAll(true); })()');

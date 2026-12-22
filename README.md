@@ -58,6 +58,16 @@ Seit Version 1.6:
 - Imperium als Leitstand: je Planet eine Karte mit Lager, Bauschleife und Empfehlung. Ausbauen und die ganze Gebäudeliste gehen von dort, ohne den Planeten zu wechseln. „Hierher holen“ schickt die Frachter und Kuriere aller anderen Planeten voll beladen los.
 - Hilfe bei Alarm: Die rote Leiste und die Warnung auf der Basis öffnen ein Lagebild mit Prognose (ab Sensortechnik 2). Schiffe können mit so viel Fracht wie möglich in den Tiefraum ausweichen und kehren kurz nach dem Angriff von selbst zurück.
 
+Seit Version 1.7:
+
+- Laufbahn: Alles, was sich abholen lässt, bringt Verdienste (Hauptaufträge, Kontrakte, Tagesaufträge, Wegweiser, Aufträge der Imperien, Erfolge). 30 Dienstgrade vom Schürfer bis zum Sternenmarschall, jeder mit Relikten, einige mit bleibendem Vorteil (vierter Kontrakt, Flottenslots, Förderung, Expedition). Spielstände aus älteren Versionen steigen mit ihren erfüllten Aufträgen und Erfolgen ein.
+- Kontrakte: immer drei offene Ziele ohne Frist, zugeschnitten auf den Stand des Spiels (ab Dienstgrad 5 vier). Für jeden abgeholten rückt ein neuer nach. Die Belohnung wächst mit der Förderung, ist aber höchstens halb so groß wie die Kosten des Ziels. Tauschen: einmal am Tag frei, danach ein Relikt.
+- Wegweiser: einmalige Aufgaben, die zu leicht übersehenen Funktionen führen (Flaggschiff, Module, Offiziere, Vorlagen, Daueraufträge, Diplomatie, Megaprojekte, Sicherung). Sie erscheinen, sobald das Werk so weit ist.
+- Flaggschiff auf der Basis: eigene Zeile mit dem, was noch fehlt, später mit Stufe und Liegeplatz.
+- Galaxiekarte mit Zeichen für Lohnendes: Trümmerfelder, bekannte Beute, die größten freien Welten mit Bonus, dazu ein roter Ring um eine eigene Welt unter Angriff. Die Schwelle wächst mit der eigenen Förderung; jede Sorte lässt sich unter der Karte ein- und ausblenden.
+- Nachrichten: nach links wischen löscht, „Rückgängig“ holt zurück.
+- Vier neue Erfolge für erfüllte Kontrakte und erreichte Dienstgrade.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.
@@ -74,14 +84,15 @@ Der Spielstand liegt nur auf dem Gerät (localStorage, Schlüssel `sternwerk:sav
 | `src/data.js` | Alle Spieldaten und Stellschrauben: Kosten, Werte, Tempo, Aufträge, Fraktionen. |
 | `src/engine.js` | Spielkern: Formeln, Bauschleifen, Zeitrechnung (auch Offline-Fortschritt), Speichern. |
 | `src/world.js` | Galaxie, KI-Gegner, Flotten, Kampf, Expeditionen, Händler, Aufträge. |
-| `src/world2.js` | Erweiterungen seit 1.4: Diplomatie, Eroberung, Invasion, Megaprojekte, Daueraufträge, Module, Veteranen, Ereignisse, Erfolge. Hängt sich über `E.hooks` ein. |
+| `src/world2.js` | Erweiterungen seit 1.4: Diplomatie, Eroberung, Invasion, Megaprojekte, Daueraufträge, Module, Veteranen, Ereignisse, Erfolge, seit 1.7 Laufbahn, Kontrakte, Wegweiser und die Zeichen der Karte. Hängt sich über `E.hooks` ein. |
 | `src/ui-core.js`, `src/ui-views.js`, `src/ui-sheets.js` | Oberfläche: Grundgerüst, Seiten, Blätter und Aktionen. |
 | `src/ui-werk.js` | Werksansicht: zeichnet Landschaft und Gebäude je nach Stufe, dazu alles, was sich bewegt. |
-| `src/ui-map.js` | Galaxiekarte: Sternenarm als Spirale, Flotten als bewegte Punkte, Bossflotte als roter Stern. |
+| `src/ui-map.js` | Galaxiekarte: Sternenarm als Spirale, Flotten als bewegte Punkte, Bossflotte als roter Stern, Zeichen für Lohnendes. |
 | `src/ui-orbit.js` | Systemansicht: Planeten auf Umlaufbahnen um ihre Sonne. |
 | `src/ui-sound.js` | Töne, im Browser erzeugt (keine Audiodateien). |
 | `src/ui-music.js` | Hintergrundmusik, ebenfalls im Browser erzeugt: Akkorde, Glockentöne, Grundton, bei Alarm und Kampf dichter. |
 | `src/ui-more.js` | Oberfläche der Erweiterungen seit 1.4: Seiten für Diplomatie, Megaprojekte und Erfolge, Blätter für Entscheidungen und Module. |
+| `src/ui-quest.js` | Oberfläche für Laufbahn, Kontrakte und Wegweiser: die Seite „Aufträge“, die Blätter dazu, der Streifen auf der Basis. Die Regeln stehen am Ende von `world2.js`. |
 | `src/ui-kampf.js` | Kampfanimation: berechnet aus einem Kampfbericht den Ablauf und spielt ihn ab. |
 | `src/models.js` | Modelle der Schiffe und Abwehranlagen als Vektorzeichnungen (eine Liste von Teilen je Modell). |
 | `src/ui-models.js` | Zeigt die Modelle: kleines Bild für Listen, große Ansicht im Blatt, Figuren für Kampf und Werksansicht. |

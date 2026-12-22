@@ -1112,4 +1112,229 @@ test('Belohnungen: passt sie ins Lager, und Abholen auf einem anderen Planeten',
   p.res.erz = cap.erz + 5000; E.advance(s, s.t + HOUR); assert.strictEqual(p.res.erz, cap.erz + 5000);
 });
 
+/* ================= Version 1.7: Laufbahn, Kontrakte, Wegweiser ================= */
+const CR = D.CAREER;
+test('Laufbahn: Verdienste, Beförderung mit Relikten, Vorteile der Dienstgrade', () => {
+  const s = E.newGame(T0, 31), p = rich(s, 5e6);
+  let c = E.career(s);
+  assert(c.lvl === 1 && c.title === 'Schürfer' && c.xp === 0 && c.need === CR.base && c.next.lvl === 2 && c.next.relikte === 2, JSON.stringify(c));
+  assert.strictEqual(E.gradeFloor(1), 0); assert.strictEqual(E.gradeFloor(2), 100); assert.strictEqual(E.gradeFloor(3), 215); assert.strictEqual(E.gradeFloor(30), 8990);
+  assert.strictEqual(E.gradeTitle(3), 'Schürfer'); assert.strictEqual(E.gradeTitle(4), 'Hauer'); assert.strictEqual(E.gradeTitle(30), 'Sternenmarschall');
+  /* ein Hauptauftrag bringt 30 Verdienste, der vierte hebt über die Schwelle von 100 */
+  Object.assign(p.bld, { solar: 3, erzmine: 2, silmine: 2 }); const r0 = s.relikte, m0 = s.msgs.length;
+  let r = E.claimMission(s, p); assert(r.ok && r.merit.xp === 30 && r.merit.ups.length === 0, JSON.stringify(r.merit));
+  assert(E.claimMission(s, p).ok && E.claimMission(s, p).ok); assert.strictEqual(E.career(s).lvl, 1); assert.strictEqual(s.msgs.length, m0);
+  r = E.claimMission(s, p);
+  assert(r.ok && r.merit.ups.length === 1 && r.merit.ups[0].lvl === 2 && r.merit.ups[0].relikte === 2, JSON.stringify(r.merit));
+  c = E.career(s); assert(c.lvl === 2 && c.xp === 120 && c.cur === 20 && c.need === 115, JSON.stringify(c));
+  assert.strictEqual(s.relikte, r0 + 2); assert(s.msgs.length === m0 + 1 && /Befördert: Dienstgrad 2, Schürfer/.test(s.msgs[0].title) && s.msgs[0].data.kind === 'rank' && s.msgs[0].body === 'Du erhältst 2 Relikte.', s.msgs[0].title + ' / ' + s.msgs[0].body);
+  s.q.xp = E.gradeFloor(5) - 1; s.q.lvl = 4; E.hooks.merit(s, 'daily'); assert.strictEqual(s.msgs[0].body, 'Du erhältst 3 Relikte. Neu von jetzt an: ein vierter Kontrakt.'); s.q.xp = 120; s.q.lvl = 2;
+  /* Tagesauftrag und Erfolg zählen auch */
+  E.advance(s, s.t + 1000); const d = s.daily.tasks[0]; s.stats[d.k] = (s.stats[d.k] || 0) + d.n;
+  r = E.claimDaily(s, p, 0); assert(r.ok && r.merit.xp === CR.merit.daily);
+  s.stats.won = 1; E.achCheck(s); r = E.achClaim(s, 's1'); assert(r.ok && r.merit.xp === CR.merit.ach * 1);
+  assert.strictEqual(E.career(s).xp, 120 + 8 + 5);
+  /* Vorteile: vierter Kontrakt ab 5, Flottenslots ab 8 und 16, Förderung ab 12, 20, 28, Expedition ab 24 */
+  Object.assign(p.bld, { erzmine: 8, solar: 14 });
+  const mine = () => E.rates(s, p, s.t).prod.erz - K.baseProd.erz;                 // der Vorteil gilt den Minen, nicht der Grundförderung
+  const slots0 = E.fleetSlots(s), prod0 = mine(); s.tech.astro = 1; const exp0 = E.expSlots(s);
+  const at = l => { s.q.xp = E.gradeFloor(l); s.q.lvl = l; };
+  at(4); assert.strictEqual(E.contractSlots(s), 3); at(5); assert.strictEqual(E.contractSlots(s), 4);
+  at(7); assert.strictEqual(E.fleetSlots(s), slots0); at(8); assert.strictEqual(E.fleetSlots(s), slots0 + 1); at(16); assert.strictEqual(E.fleetSlots(s), slots0 + 2);
+  at(11); assert.strictEqual(mine(), prod0); at(12); assert(Math.abs(mine() / prod0 - 1.02) < 1e-9, 'zwei Prozent: ' + mine() / prod0);
+  at(28); assert(Math.abs(mine() / prod0 - 1.10) < 1e-9, 'zusammen zehn Prozent');
+  at(23); assert.strictEqual(E.expSlots(s), exp0); at(24); assert.strictEqual(E.expSlots(s), exp0 + 1);
+  assert.strictEqual(E.career(s).perks.filter(x => x.on).length, 6);
+  /* über den höchsten Dienstgrad hinaus: je 800 Verdienste ein Ehrenzeichen */
+  at(30); let c30 = E.career(s); assert(c30.top && c30.need === CR.honor && c30.cur === 0 && c30.next.relikte === CR.honorRelics);
+  const r1 = s.relikte; const g = E.hooks.merit(s, 'mission'); assert.strictEqual(g.ups.length, 0);
+  s.q.xp += 2 * CR.honor; const g2 = E.hooks.merit(s, 'daily'); assert(g2.ups.length === 2 && g2.ups[1].honor === 2 && s.relikte === r1 + 2 * CR.honorRelics, JSON.stringify(g2));
+  c30 = E.career(s); assert(c30.lvl === 30 && c30.honor === 2 && c30.cur === 38, JSON.stringify(c30));
+  /* Erfolge zur Laufbahn */
+  const ach = id => E.achState(s).find(x => x.a.id === id);
+  assert(ach('n1').done && ach('n2').done && ach('n1').a.t === E.gradeTitle(10) && ach('n2').a.t === E.gradeTitle(22), 'Dienstgrad 30: beide Erfolge erreicht, benannt nach dem Titel des Dienstgrads');
+  assert(!ach('q1').done && ach('q1').cur === 0); s.stats.contracts = 10; assert(ach('q1').done && !ach('q2').done && ach('q2').cur === 10);
+  /* was ein Kontrakt bringt, richtet sich nach dem, was sein Ziel kostet: Ein billiger Ausbauschritt ist kein Geschenk */
+  const n2 = E.newGame(T0, 41); E.careerCheck(n2);
+  for (const x of E.contracts(n2)) {
+    const k = x.c.c; let cost = 0; for (let l = k[3] + 1; l <= k[2]; l++) cost += E.sum3(E.cost(D.BLD[k[1]], l));
+    assert(k[0] === 'bld' && x.c.r.erz + x.c.r.sil <= Math.max(200, 0.65 * cost) && !x.c.r.relikte && x.c.cost === undefined, 'höchstens die Hälfte der Kosten (' + cost + '): ' + JSON.stringify(x.c));
+  }
+  const cheap = E.contracts(n2).find(x => x.c.c[1] === 'solar'); assert(cheap && cheap.c.r.erz === 100 && cheap.c.r.sil === 100, 'Solarfeld 2 kostet fast nichts und bringt das Mindeste');
+});
+
+test('Laufbahn: Ältere Spielstände steigen mit ihren Aufträgen und Erfolgen ein, einmal und nicht doppelt', () => {
+  const s = E.newGame(T0, 32); rich(s, 1e6);
+  s.mission = 24; s.achSeen = { s1: 1, b1: 1 }; s.ach = { s1: 1, b1: 1 }; s.relikte = 10;
+  const old = JSON.parse(E.serialize(s)); delete old.q;                        // so sah ein Spielstand vor 1.7 aus
+  const b = E.deserialize(JSON.stringify(old));
+  const xp = 24 * CR.merit.mission + CR.merit.ach * (1 + 2);
+  assert.strictEqual(b.q.xp, xp); assert.strictEqual(b.q.lvl, 6, 'mit 735 Verdiensten Dienstgrad 6');
+  let rel = 0; for (let l = 2; l <= 6; l++) rel += E.gradeRelics(l);
+  assert.strictEqual(rel, 12); assert.strictEqual(b.relikte, 10 + rel); assert(/Laufbahn eröffnet: Dienstgrad 6, Hauer/.test(b.msgs[0].title) && /Kontrakte und Wegweiser\.$/.test(b.msgs[0].body), b.msgs[0].title + ' / ' + b.msgs[0].body);
+  /* was der alte Spielstand schon getan hat, ist als Wegweiser erfüllt, ohne einzelne Meldungen */
+  const old2 = JSON.parse(E.serialize(s)); delete old2.q; old2.stats.trades = 3; old2.stats.won = 9; old2.tpl = [{ id: 5, name: 'A', ships: { wespe: 1 } }]; old2.officers = { foerder: 1 };
+  const b2 = E.deserialize(JSON.stringify(old2)); b2._log = [];
+  assert(/3 Wegweiser hast du schon erfüllt/.test(b2.msgs[0].body), b2.msgs[0].body); assert.deepStrictEqual(Object.keys(b2.q.way).sort(), ['boerse', 'stab', 'vorlage']);
+  E.advance(b2, b2.t + 30e3); assert(!(b2._log || []).some(l => /Wegweiser erfüllt/.test(l.text)), 'keine Meldung je Wegweiser');
+  assert.strictEqual(E.wayList(b2).filter(x => x.st === 1).length, 3); assert(E.wayClaim(b2, 'stab').ok);
+  assert.strictEqual(b._fixed, undefined, 'ein fehlendes Feld ist kein Schaden');
+  /* noch einmal laden: nichts kommt doppelt */
+  const again = E.deserialize(E.serialize(b));
+  assert.strictEqual(again.relikte, b.relikte); assert.strictEqual(again.q.xp, xp); assert.strictEqual(again.msgs.length, b.msgs.length); assert.strictEqual(again._fixed, undefined);
+  /* beschädigt: wird wieder aufgebaut, aber ohne die Relikte ein zweites Mal */
+  const bad = JSON.parse(E.serialize(b)); bad.q = 'kaputt';
+  const fx = E.deserialize(JSON.stringify(bad)); assert(fx._fixed >= 1 && fx.q.lvl === 6 && fx.relikte === b.relikte, fx._fixed + ' ' + fx.relikte);
+  const bad2 = JSON.parse(E.serialize(b)); bad2.q.xp = 'viel'; bad2.q.lvl = 99; bad2.q.slots = [{ id: 1 }, null, 7]; bad2.q.way = { flagg: 5, gibtsnicht: 1, stab: 2 };
+  const fx2 = E.deserialize(JSON.stringify(bad2)); assert(fx2._fixed >= 4 && fx2.q.xp === xp && fx2.q.lvl === 6 && fx2.q.slots.length === 0 && fx2.q.way.stab === 2 && !fx2.q.way.flagg && !fx2.q.way.gibtsnicht, JSON.stringify(fx2.q));
+  E.advance(fx2, fx2.t + 60e3); assert(fx2.q.slots.length === 3, 'danach füllen sich die Kontrakte wieder (in diesem kahlen Stand gibt es nur drei Arten)');
+  Object.assign(fx2.planets[0].bld, { robo: 2, labor: 2 }); E.careerCheck(fx2); assert(fx2.q.slots.length === 4, 'ab Dienstgrad 5 sind es vier, sobald es genug Arten gibt');
+});
+
+test('Kontrakte: drei offene Ziele nach Stand des Spiels, abholen, nachrücken, tauschen', () => {
+  const s = E.newGame(T0, 33), p = rich(s, 5e6);
+  let calls = 0; const rand0 = E.rand; E.rand = () => { calls++; return rand0(); };
+  E.careerCheck(s);
+  E.rand = rand0; assert.strictEqual(calls, 0, 'Kontrakte würfeln mit eigenem Zufall, der des Spiels bleibt unberührt');
+  let cs = E.contracts(s);
+  assert.strictEqual(cs.length, 3); assert.strictEqual(new Set(cs.map(x => x.c.cat)).size, 3, 'drei verschiedene Arten');
+  assert(cs.every(x => !x.done && x.cur < x.need && x.frac === 0 && x.c.xp === CR.merit.tier[x.c.tier] && x.c.r.erz > 0 && x.c.t && x.c.d && x.c.who && x.c.go), JSON.stringify(cs));
+  assert.deepStrictEqual(cs.map(x => x.c.cat).sort(), ['lager', 'mine', 'strom'], 'ganz am Anfang gibt es nur Ausbauziele');
+  /* derselbe Spielstand bekommt dieselben Kontrakte */
+  const twin = E.newGame(T0, 33); E.careerCheck(twin); assert.deepStrictEqual(E.contracts(twin).map(x => x.c.t), cs.map(x => x.c.t));
+  /* erfüllen und abholen: Belohnung, Verdienste, ein neuer Kontrakt anderer Art rückt nach */
+  const i = cs.findIndex(x => x.c.cat === 'mine'), c = cs[i].c, erz0 = p.res.erz, cl0 = E.claimable(s);
+  assert(!E.contractClaim(s, p, i).ok, 'unerfüllt gibt es nichts');
+  p.bld[c.c[1]] = c.c[2] - 1; assert(E.contracts(s)[i].frac > 0 && E.contracts(s)[i].frac < 1 && !E.contracts(s)[i].done);
+  p.bld[c.c[1]] = c.c[2]; assert(E.contracts(s)[i].done); assert.strictEqual(E.claimable(s), cl0 + 1);
+  const r = E.contractClaim(s, p, i);
+  assert(r.ok && r.merit.xp === c.xp && r.r === c.r); assert.strictEqual(p.res.erz, erz0 + c.r.erz); assert.strictEqual(s.stats.contracts, 1);
+  cs = E.contracts(s); assert.strictEqual(cs.length, 3);
+  assert(cs[i].c.id !== c.id && cs[i].c.cat === 'mine' && cs[i].c.t !== c.t && !cs[i].done, 'ganz am Anfang gibt es nur drei Arten, also rückt an derselben Stelle ein neues Minenziel nach: ' + cs[i].c.t);
+  /* tauschen: einmal am Tag frei, danach ein Relikt. Am Anfang bleibt nur ein anderes Ziel derselben Art */
+  s.relikte = 1; let sw = E.swapInfo(s); assert(sw.free && sw.cost === 0);
+  const before = cs.map(x => x.c), j = cs.findIndex(x => x.c.cat === 'lager'), o = cs.findIndex(x => x.c.cat === 'strom'); let x = E.contractSwap(s, j);
+  assert(x.ok && x.paid === 0, JSON.stringify(x)); cs = E.contracts(s);
+  assert(cs[j].c.id !== before[j].id && cs[j].c.cat === 'lager' && cs[j].c.t !== before[j].t && cs[o].c.id === before[o].id, 'ein anderes Lager: ' + cs[j].c.t); assert.strictEqual(s.relikte, 1);
+  sw = E.swapInfo(s); assert(!sw.free && sw.cost === 1 && !sw.err);
+  /* wo es kein anderes Ziel gibt, kostet der Versuch nichts */
+  const nid = s.q.nid; x = E.contractSwap(s, o); assert(!x.ok && /keinen anderen/.test(x.err), 'außer dem Solarfeld gibt es noch kein Kraftwerk'); assert(s.relikte === 1 && s.q.nid === nid);
+  x = E.contractSwap(s, j); assert(x.ok && x.paid === 1); assert.strictEqual(s.relikte, 0);
+  assert(/Relikt/.test(E.contractSwap(s, j).err)); assert(!E.contractSwap(s, 9).ok);
+  /* mit mehr Auswahl bringt der Tausch eine andere Art */
+  const w = E.newGame(T0, 39), wp = rich(w, 5e7); Object.assign(wp.bld, { robo: 3, labor: 3, werft: 3, erzmine: 8, silmine: 8, he3: 6, solar: 12 }); w.tech.astro = 1; w.stats.won = 2;
+  E.careerCheck(w); const w0 = E.contracts(w).map(y => y.c.cat);
+  assert(E.contractSwap(w, 1).ok); const w1 = E.contracts(w).map(y => y.c.cat);
+  assert(w1[0] === w0[0] && w1[2] === w0[2] && w0.indexOf(w1[1]) < 0, w0 + ' → ' + w1);
+  E.advance(s, s.t + 25 * HOUR); assert(E.swapInfo(s).free, 'am nächsten Tag ist wieder ein Tausch frei');
+  /* Zuwachsziele zählen erst ab der Annahme */
+  const g = E.newGame(T0, 34), gp = rich(g, 5e7); Object.assign(gp.bld, { robo: 4, werft: 4, labor: 3 }); g.tech.antrieb = 2; g.tech.astro = 1; g.stats.won = 3; g.stats.built_wespe = 40; g.stats.looted = 9e5;
+  E.careerCheck(g);
+  for (let k = 0; k < 40 && !E.contracts(g).some(y => y.c.c[0] === 'statd'); k++) { g.relikte = 5; g.q.swap = ''; E.contractSwap(g, k % 3); }
+  const sd = E.contracts(g).find(y => y.c.c[0] === 'statd'); assert(sd && sd.cur === 0 && !sd.done, 'ein Zuwachsziel gefunden und bei null: ' + JSON.stringify(sd && sd.c));
+  g.stats[sd.c.c[1]] = (g.stats[sd.c.c[1]] || 0) + sd.need; assert(E.contracts(g).find(y => y.c.id === sd.c.id).done);
+  /* quer durch den Spielverlauf: nie ein Kontrakt, der schon bei der Vergabe erfüllt ist, nie zwei derselben Art, Belohnung wächst mit der Förderung */
+  const h = E.newGame(T0, 35), hp = rich(h, 5e9); const seen = {};
+  for (let step = 0; step < 300; step++) {
+    if (step === 20) Object.assign(hp.bld, { erzmine: 9, silmine: 8, he3: 6, solar: 12, robo: 3, labor: 3, werft: 2 });
+    if (step === 60) { Object.assign(hp.bld, { werft: 6, labor: 6 }); Object.assign(h.tech, { antrieb: 4, waffen: 3, astro: 2, spio: 2, computer: 3 }); h.stats.won = 9; h.stats.maxBeaten = 3; h.stats.recycledRuns = 2; h.mission = 20; }
+    if (step === 120) { h.flag = { st: 'ok', lvl: 2, name: 'Test', mod: {} }; hp.ships.flagg = 1; Object.assign(h.tech, { hyper: 3, energie: 8 }); hp.bld.erzmine = 22; }
+    E.careerCheck(h);
+    const list = E.contracts(h); assert(list.length >= 3 && new Set(list.map(y => y.c.cat)).size === list.length, 'Schritt ' + step + ': ' + list.map(y => y.c.cat));
+    for (const y of list) { seen[y.c.cat] = 1; assert(!y.done || y.c._old, 'Schritt ' + step + ': schon erfüllt vergeben: ' + JSON.stringify(y.c)); y.c._old = 1; }
+    /* den ersten erfüllen wir künstlich und holen ihn ab */
+    const y = list[step % list.length].c, k = y.c;
+    if (k[0] === 'bld') hp.bld[k[1]] = k[2]; else if (k[0] === 'tech') h.tech[k[1]] = k[2]; else if (k[0] === 'stat') h.stats[k[1]] = k[2]; else if (k[0] === 'statd') h.stats[k[1]] = (k[3] || 0) + k[2];
+    else if (k[0] === 'planets') { const np = I.makePlanet(h, 'Welt', 20 + h.planets.length, 3, h.t); h.planets.push(np); h.tech.astro += 2; } else if (k[0] === 'flag') h.flag.lvl = k[2]; else if (k[0] === 'points') hp.bld.erzmine += 3;
+    const done = E.contracts(h).findIndex(z => z.c.id === y.id && z.done);
+    if (done >= 0) assert(E.contractClaim(h, hp, done).ok);
+  }
+  assert(Object.keys(seen).length >= 12, 'viele Arten kamen vor: ' + Object.keys(seen).join(', '));
+  assert(h.q.lvl >= 10 && E.contractSlots(h) === 4 && E.contracts(h).length === 4, 'mit Dienstgrad ' + h.q.lvl + ' sind es vier Kontrakte');
+  const late = E.contracts(h)[0].c.r, early = cs[0].c.r; assert(late.erz > early.erz * 20, 'späte Belohnung ' + late.erz + ' gegen frühe ' + early.erz);
+});
+
+test('Wegweiser: erscheinen mit ihrer Funktion, bleiben erfüllt, bringen Relikte und Verdienste', () => {
+  const s = E.newGame(T0, 36), p = rich(s, 5e6);
+  assert.strictEqual(E.wayList(s).length, 0, 'am Anfang ist keiner zu sehen');
+  p.bld.werft = 4; let l = E.wayList(s); assert(l.length === 1 && l[0].w.id === 'flagg' && l[0].st === 0);
+  assert(!E.wayClaim(s, 'flagg').ok && !E.wayClaim(s, 'gibtsnicht').ok);
+  s.flag = { st: 'bau', lvl: 1, name: 'Probe', mod: {} }; assert.strictEqual(E.wayList(s)[0].st, 0, 'im Bau zählt es noch nicht');
+  s.flag.st = 'ok'; l = E.wayList(s); assert(l.find(x => x.w.id === 'flagg').st === 1 && l.some(x => x.w.id === 'modul' && x.st === 0));
+  const c0 = E.claimable(s), r0 = s.relikte, xp0 = s.q.xp;
+  assert(c0 >= 1);
+  const r = E.wayClaim(s, 'flagg'); assert(r.ok && r.relikte === 3 && r.merit.xp === CR.merit.way); assert.strictEqual(s.relikte, r0 + 3 + r.merit.ups.reduce((a, u) => a + u.relikte, 0)); assert.strictEqual(s.q.xp, xp0 + 15);
+  assert(/abgeholt/.test(E.wayClaim(s, 'flagg').err)); assert.strictEqual(E.wayList(s).find(x => x.w.id === 'flagg').st, 2); assert.strictEqual(E.claimable(s), c0 - 1);
+  /* einmal erfüllt bleibt erfüllt: Vorlage gespeichert und wieder gelöscht */
+  s.stats.won = 2; assert(E.wayList(s).some(x => x.w.id === 'vorlage' && x.st === 0));
+  s.tpl.push({ id: 1, name: 'A', ships: { wespe: 1 } }); E.careerCheck(s); s.tpl = [];
+  assert.strictEqual(E.wayList(s).find(x => x.w.id === 'vorlage').st, 1); assert(E.wayClaim(s, 'vorlage').ok);
+  /* die übrigen: jede Bedingung lässt sich erfüllen */
+  s.mission = 10; s.stats.won = 5; s.stats.colonies = 1; s.stats.raidsLost = 1; s.tech.hyper = 3; s.planets.push(I.makePlanet(s, 'Zwei', 9, 3, s.t));
+  E.advance(s, s.t + 1000);
+  l = E.wayList(s); assert.strictEqual(l.length, D.WAY.length, 'jetzt sind alle zu sehen: ' + l.map(x => x.w.id));
+  s.flag.mod = { waffe: { tier: 1 } }; s.officers = { foerder: 1 }; s.stats.trades = 1; s.plan = { k: 'ship', id: 'kreuzer' }; s.stats.orders = 1; s.dip.zinnober.gift = s.t; s.stats.collects = 1; s.stats.evaded = 1; s.mega.tor.end = s.t + 5 * HOUR; s.stats.conquered = 1;
+  E.noteBackup(s); assert.strictEqual(s.stats.backups, 1);
+  E.careerCheck(s);
+  l = E.wayList(s); assert(l.every(x => x.st >= 1), 'alle erfüllt: ' + l.filter(x => x.st < 1).map(x => x.w.id));
+  for (const x of l) if (x.st === 1) assert(E.wayClaim(s, x.w.id).ok, x.w.id);
+  assert(E.wayList(s).every(x => x.st === 2)); assert.strictEqual(Object.keys(s.q.way).length, D.WAY.length);
+  /* speichern und laden ändert nichts */
+  const j = E.serialize(s), b = E.deserialize(j); assert.strictEqual(b._fixed, undefined); assert.strictEqual(E.serialize(b), j);
+  /* Einsammeln zählt mit */
+  const g = E.newGame(T0, 37), gp = rich(g, 1e6); const g2 = I.makePlanet(g, 'Zwei', gp.sys, gp.pos + 1, g.t); g.planets.push(g2); g2.res = { erz: 5e4, sil: 5e4, he3: 5e4 }; g2.ships = { frachter: 2 }; g.tech.computer = 3;
+  assert(E.collect(g, gp).ok); assert.strictEqual(g.stats.collects, 1);
+});
+
+test('Aufträge der Imperien bringen Verdienste, und die Zahl am Auftragsknopf zählt alles Abholbare', () => {
+  const s = E.newGame(T0, 38), p = rich(s, 5e6); s.stats.won = 5;
+  E.advance(s, s.t + 1000); const xp0 = s.q.xp;
+  s.dip.zinnober.job = { type: 'lief', res: 'erz', amt: 1000, until: s.t + HOUR, r: { relikte: 1 } };
+  assert(E.dipDeliver(s, p, 'zinnober').ok); assert.strictEqual(s.q.xp, xp0 + CR.merit.dip);
+  const c0 = E.claimable(s);
+  const c = E.contracts(s)[0].c; if (c.c[0] === 'bld') p.bld[c.c[1]] = c.c[2]; else if (c.c[0] === 'tech') s.tech[c.c[1]] = c.c[2]; else s.stats[c.c[1]] = (c.c[3] || 0) + c.c[2];
+  assert.strictEqual(E.claimable(s), c0 + 1);
+});
+
+test('Galaxiekarte: Zeichen für lohnende Trümmer, bekannte Beute, die besten freien Welten und Angriffe', () => {
+  const s = E.newGame(T0, 777), p = rich(s, 1e5);
+  let m = E.mapMarks(s, s.t);
+  assert.strictEqual(m.min.trm, K.markTrmMin); assert.strictEqual(m.min.beute, K.markLootMin);
+  const deb = Object.keys(s.debris).filter(k => s.debris[k].erz + s.debris[k].sil >= K.markTrmMin);
+  assert.strictEqual(m.n.trm, deb.length); assert(m.n.trm >= 5, 'am Anfang liegen einige Trümmerfelder herum: ' + m.n.trm);
+  const dk = deb[0], dsys = +dk.split(':')[0]; assert(m.sys[dsys].trm >= s.debris[dk].erz + s.debris[dk].sil);
+  /* verlassene Außenposten sind bekannte Beute, auch bevor jemand dort war */
+  const wr = Object.keys(s.npc).filter(k => s.npc[k].k === 'wrack');
+  assert(wr.length >= 5 && m.n.beute === wr.length, wr.length + ' Außenposten, ' + m.n.beute + ' Zeichen');
+  assert(m.sys[+wr[0].split(':')[0]].beute > 10000);
+  /* ein Piratennest zählt erst mit Spähbericht, und nur wenn sich das Lager lohnt */
+  const nest = Object.keys(s.npc).find(k => s.npc[k].k === 'pirat' && !m.sys[+k.split(':')[0]]), nsys = +nest.split(':')[0];
+  s.npc[nest].spy = { t: s.t, lvl: 3, res: [900, 500, 100] }; assert(!(E.mapMarks(s, s.t).sys[nsys] || {}).beute, 'zu wenig zu holen');
+  s.npc[nest].spy = { t: s.t, lvl: 3, res: [9000, 5000, 1000] }; m = E.mapMarks(s, s.t);
+  assert.strictEqual(m.sys[nsys].beute, 7500, 'die Hälfte des Lagers ist zu holen'); assert.strictEqual(m.n.beute, wr.length + 1);
+  /* ein kleines Trümmerfeld bekommt kein Zeichen */
+  s.debris['50:2'] = { erz: 900, sil: 900 }; assert(!(E.mapMarks(s, s.t).sys[50] || {}).trm);
+  s.debris['50:2'] = { erz: 1500, sil: 900 }; assert.strictEqual(E.mapMarks(s, s.t).sys[50].trm, 2400);
+  /* mit der Förderung wächst, was sich lohnt */
+  Object.assign(p.bld, { erzmine: 24, silmine: 22, he3: 18, solar: 30, fusion: 14 }); p.res.he3 = 1e6;
+  const P = E._w.prodPerHour(s, s.t), m2 = E.mapMarks(s, s.t);
+  assert(Math.abs(m2.min.trm / ((P.erz + P.sil) / 6) - 1) < 0.06 && m2.min.trm > 10000 && m2.min.trm % 1000 === 0, 'zehn Minuten Förderung, glatt gerundet: ' + m2.min.trm);
+  assert(!(m2.sys[50] || {}).trm && m2.n.trm < m.n.trm && m2.n.beute < m.n.beute, 'Kleinkram fällt weg: ' + m2.n.trm + ' / ' + m2.n.beute);
+  /* die acht größten freien Welten mit Eigenschaft, höchstens eine je System, und keine besetzten */
+  assert.strictEqual(m.n.welt <= K.markWorlds && m.n.welt >= 5, true, 'Welten: ' + m.n.welt);
+  const worlds = Object.keys(m.sys).filter(k => m.sys[k].welt).map(k => m.sys[k].welt);
+  for (const w of worlds) { const t = E.target(s, w.sys, w.pos, s.t); assert(t.kind === 'frei' && t.info.trait === w.trait && w.trait !== 'weit' && t.info.fields === w.fields, JSON.stringify(w)); }
+  let bigger = 0; const least = Math.min.apply(null, worlds.map(w => w.fields));
+  for (let y = 1; y <= K.systems; y++) for (let pos = 1; pos <= K.positions; pos++) { const t = E.target(s, y, pos, s.t); if (t.kind === 'frei' && t.info.trait && t.info.trait !== 'weit' && t.info.fields > least) bigger++; }
+  assert(bigger <= K.markWorlds, 'keine größere bleibt außen vor: ' + bigger);
+  const w0 = worlds[0]; s.planets.push(I.makePlanet(s, 'Neu', w0.sys, w0.pos, s.t));
+  const m3 = E.mapMarks(s, s.t); assert(!Object.keys(m3.sys).some(k => m3.sys[k].welt && m3.sys[k].welt.sys === w0.sys && m3.sys[k].welt.pos === w0.pos), 'besiedelt: kein Zeichen mehr');
+  while (s.planets.length < K.maxPlanets) s.planets.push(I.makePlanet(s, 'X', 55, s.planets.length, s.t));
+  assert.strictEqual(E.mapMarks(s, s.t).n.welt, 0, 'ist das Reich voll, gibt es nichts mehr zu besiedeln');
+  /* Angriff auf eine eigene Welt */
+  assert.strictEqual(m.n.alarm, 0);
+  E._w.spawnRaid(s, s.t, { budget: 20000, target: s.planets[1], delay: 10 * MIN }); const tgt = s.planets[1];
+  const m4 = E.mapMarks(s, s.t); assert(m4.n.alarm === 1 && m4.sys[tgt.sys].alarm === true);
+});
+
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

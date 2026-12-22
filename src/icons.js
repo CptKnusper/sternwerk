@@ -100,6 +100,13 @@
     radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4M16.6 15.4l.01 0"/>',
     reparatur: '<path d="M15 4a5 5 0 00-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0020 9l-3 3-2.5-.5L14 9l3-3a5 5 0 00-2-2z"/>',
     skip: '<path d="M5 5l9 7-9 7zM18 5v14"/>',
-    weich: '<path d="M7 20V9.5a5 5 0 0110 0V16"/><path d="M13 12.5l4 4 4-4"/>'
+    weich: '<path d="M7 20V9.5a5 5 0 0110 0V16"/><path d="M13 12.5l4 4 4-4"/>',
+    /* Laufbahn, Kontrakte, Wegweiser, Nachrichten löschen */
+    laufbahn: '<path d="M5 9.500l7-4.500 7 4.500M5 14.500l7-4.500 7 4.500M5 19.500l7-4.500 7 4.500"/>',
+    kontrakt: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14.500h3.500"/><circle cx="15.500" cy="17" r="1.800"/>',
+    weg: '<path d="M12 21V3.500M12 5h6l2.500 2.500L18 10h-6M12 12H7l-2.500 2.500L7 17h5"/>',
+    tausch: '<path d="M4 8h15l-3.500-3.500M20 16H5l3.500 3.500"/>',
+    loeschen: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.500 10.500v6M13.500 10.500v6"/>',
+    beute: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>'
   };
 })(typeof self !== 'undefined' ? self : this);

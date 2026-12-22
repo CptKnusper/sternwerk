@@ -558,6 +558,60 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
+/* ---------- Version 1.7 ---------- */
+/* Laufbahn: Abzeichen in Wappenform mit dem Dienstgrad, daneben Titel und Balken */
+.lb-g { flex: none; width: 34px; height: 38px; display: grid; place-items: center; padding-bottom: 5px; background: var(--plate); color: var(--signal); font: 600 18px/1 var(--f-display);
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
+.lb-g.big { width: 46px; height: 52px; padding-bottom: 7px; font-size: 25px; }
+.row.lb { background: var(--deck); }
+.row.lb .pb { display: block; margin: 5px 0 3px; }
+.row.lb .sub { font-size: 14px; }
+.row.lb .tag { flex: none; }
+.lb-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.lb-head .ttl { font: 600 22px/1.15 var(--f-display); }
+.lb-perks { list-style: none; margin: 4px 0 0; padding: 0; }
+.lb-perks li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--hair); color: var(--mute); }
+.lb-perks li > .num { flex: none; width: 26px; height: 22px; display: grid; place-items: center; border-radius: 3px; background: var(--plate); font-weight: 600; font-size: 13.5px; }
+.lb-perks li.on { color: var(--ivory); } .lb-perks li.on > .num { background: var(--go); color: #0C2A1E; }
+.lb-perks li .ic { margin-left: auto; color: var(--go); }
+.sheet-body > p.fit { color: var(--go); }
+/* Kontrakte und Wegweiser: wie die Ausbauzeilen, aber mit Text, der umbrechen darf; erfüllt = gelber Streifen links */
+.row.con { align-items: flex-start; }
+.row.con > .btn { margin-top: 2px; }
+.row.con .rowb { align-items: flex-start; }
+.row.con .pb { display: block; }
+.row.con.rdy { background: var(--deck); box-shadow: inset 3px 0 0 var(--signal); }
+.c.mer { color: var(--go); } .c.mer .ic { color: var(--go); }
+.seg .tag { margin-left: 6px; padding: 0 6px; font-size: 12.5px; vertical-align: 1px; }
+/* Nachrichten: Zeile nach links wischen legt „Löschen“ frei, weit gezogen wird beim Loslassen gelöscht */
+.swr { position: relative; overflow: hidden; touch-action: pan-y; }
+.swr > .row { position: relative; z-index: 1; background: var(--hull); transition: transform .16s ease-out; }
+.swr.open > .row { transform: translateX(-92px); }
+.swr.drag > .row { transition: none; }
+.swr.gone { transition: height .17s ease-out; }
+.swr-del { position: absolute; inset: 0; display: flex; justify-content: flex-end; align-items: stretch; padding: 0; border: 0; background: var(--alarm); color: #2A0B03; font: 600 14px var(--f-body); }
+.swr-del span { width: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; transition: transform .12s ease-out; }
+.swr-del .ic { width: 19px; height: 19px; }
+.swr.far .swr-del span { transform: scale(1.18); }
+.toast.tap.long { animation-duration: 5.9s; }
+.tip { display: flex; align-items: center; gap: 8px; padding: 7px 16px; color: var(--mute); font-size: 14.5px; border-bottom: 1px solid var(--hair); }
+.tip .ic { width: 16px; height: 16px; }
+/* Karte: Auswahl der Zeichen und die Zeichen selbst (dieselben Formen zeichnet ui-map.js auf die Karte) */
+.mkf { padding: 8px 12px; border-bottom: 1px solid var(--hair); gap: 6px; }
+.mkf .chip { gap: 5px; padding: 0 9px 0 7px; }
+.mkf .chip b { font-weight: 600; color: var(--mute); }
+.mkf .chip[aria-pressed="true"] { background: var(--plate); color: var(--ivory); box-shadow: inset 0 0 0 1px var(--mute); font-weight: 500; }
+.mkf .chip[aria-pressed="true"] b { color: var(--ivory); }
+.mkf .chip[aria-pressed="false"] { color: var(--mute); }
+.mkf .chip[aria-pressed="false"] .mk { opacity: .45; }
+.mk { flex: none; width: 15px; height: 15px; }
+.mk-trm polygon { fill: var(--ivory); }
+.mk-beute rect { fill: var(--signal); } .mk-beute rect.cut { fill: var(--hull); }
+.mk-welt circle { fill: var(--go); } .mk-welt .ring { fill: none; stroke: var(--go); stroke-width: 1.2; }
+.lg .mk { width: 14px; height: 14px; }
+.lg .ring { width: 11px; height: 11px; border: 2px solid var(--alarm); }
+@media (prefers-reduced-motion: reduce) { .swr > .row, .swr.gone, .swr-del span { transition: none; } }
+
 </style>
 </head>
 <body>
@@ -652,6 +706,12 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 <symbol id="i-reparatur" viewBox="0 0 24 24"><path d="M15 4a5 5 0 00-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0020 9l-3 3-2.5-.5L14 9l3-3a5 5 0 00-2-2z"/></symbol>
 <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5l9 7-9 7zM18 5v14"/></symbol>
 <symbol id="i-weich" viewBox="0 0 24 24"><path d="M7 20V9.5a5 5 0 0110 0V16"/><path d="M13 12.5l4 4 4-4"/></symbol>
+<symbol id="i-laufbahn" viewBox="0 0 24 24"><path d="M5 9.500l7-4.500 7 4.500M5 14.500l7-4.500 7 4.500M5 19.500l7-4.500 7 4.500"/></symbol>
+<symbol id="i-kontrakt" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14.500h3.500"/><circle cx="15.500" cy="17" r="1.800"/></symbol>
+<symbol id="i-weg" viewBox="0 0 24 24"><path d="M12 21V3.500M12 5h6l2.500 2.500L18 10h-6M12 12H7l-2.500 2.500L7 17h5"/></symbol>
+<symbol id="i-tausch" viewBox="0 0 24 24"><path d="M4 8h15l-3.500-3.500M20 16H5l3.500 3.500"/></symbol>
+<symbol id="i-loeschen" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.500 10.500v6M13.500 10.500v6"/></symbol>
+<symbol id="i-beute" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></symbol>
 <symbol id="m-sonde" viewBox="0 0 200 64"><path class="m-ln" d="M92,32L70,32"/><path class="m-h2" d="M63,28.5h8v7h-8Z"/><path class="m-gl" d="M94,23L98,6L108,6L104,23Z"/><path class="m-gl" d="M94,41L98,58L108,58L104,41Z"/><path class="m-ln" d="M96,14.5L106,14.5M96,49.5L106,49.5M99,23L103,6M99,41L103,58"/><path class="m-h1" d="M91,28L95,23L105,23L109,28L109,36L105,41L95,41L91,36Z"/><path class="m-h3" d="M109,29L113,27.5L113,36.5L109,35Z"/><path class="m-h2" d="M117,19Q108,32 117,45L120.5,45Q112.5,32 120.5,19Z"/><path class="m-ln" d="M113,32L126,32"/><path class="m-li" d="M125.3,32a1.7,1.7 0 1 0 3.4,0a1.7,1.7 0 1 0 -3.4,0Z"/><path class="m-li" d="M97.6,32a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0Z"/><path class="m-bl" d="M62.7,27.6a1.3,1.3 0 1 0 2.6,0a1.3,1.3 0 1 0 -2.6,0Z"/></symbol>
 <symbol id="m-kurier" viewBox="0 0 200 64"><path class="m-ex" d="M42,30.700000000000003L24,34.2L42,37.7Z"/><path class="m-ln" d="M108,25.5L108,15M103,15L113,15"/><path class="m-h2" d="M64,25.5h62v5.5h-62Z"/><path class="m-c1" d="M70,31.5h23v13.5h-23Z"/><path class="m-c2" d="M95,31.5h23v13.5h-23Z"/><path class="m-ln" d="M77.7,31.5L77.7,45M85.3,31.5L85.3,45M102.7,31.5L102.7,45M110.3,31.5L110.3,45"/><path class="m-h1" d="M66,22L50,24L46,28L46,40.5L50,44.5L66,44.5Z"/><path class="m-h1" d="M156,36L151,28L141,24L124,24L124,43L147,43L154,40.5Z"/><path class="m-gl" d="M149.5,29.5L141,26.2L130,26.2L130,31.5L150.8,32.3Z"/><path class="m-ln" d="M124,35.5L153.5,36"/><path class="m-ac" d="M50,33.4h14v1.6h-14Z"/><path class="m-en" d="M41,28.5h5.5v11.5h-5.5Z"/><path class="m-li" d="M106.8,14.4a1.2,1.2 0 1 0 2.4,0a1.2,1.2 0 1 0 -2.4,0Z"/></symbol>
 <symbol id="m-wespe" viewBox="0 0 200 64"><path class="m-ex" d="M48,29.200000000000003L28,32.2L48,35.2Z"/><path class="m-gn" d="M140,33.6L162,33.6"/><path class="m-h2" d="M98,25.5L72,7L63,7L84,25.5Z"/><path class="m-h2" d="M95,37.5L80,51L73,51L84,38Z"/><path class="m-h1" d="M152,32.5L128,27L112,25L100,24.5L86,28L72,22.5L58,23.5L52,27.5L52,37L58,41L72,42L86,36.5L104,38.5L128,37Z"/><path class="m-ac" d="M61,23.3L64.5,23L64.5,41.6L61,41.2ZM67.5,22.8L71,22.6L71,42L67.5,41.8Z"/><path class="m-gl" d="M126,27.6L112,25.8L103,25.6L107,30L124,30.6Z"/><path class="m-ln" d="M86,28L86,36.5M112,25.2L110,38.4"/><path class="m-en" d="M47,28h5.5v8.5h-5.5Z"/><path class="m-li" d="M63.3,7.6a1.2,1.2 0 1 0 2.4,0a1.2,1.2 0 1 0 -2.4,0Z"/></symbol>
@@ -711,7 +771,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   'use strict';
   const D = {};
 
-  D.VERSION = '1.6.0';
+  D.VERSION = '1.7.0';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -736,6 +796,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     marketFee: 0.12,
     marketHours: 6, marketRefillH: 24, marketMin: 20000,   // Börse: Kontingent im Wert von so vielen Stunden Förderung, füllt sich in so vielen Stunden wieder, mindestens so viel (in Erz gerechnet)
     haulers: ['frachter', 'kurier'], collectMin: 2000,     // Leitstand: Diese Schiffe holen Rohstoffe ein; darunter lohnt der Flug nicht
+    markTrmMin: 2000, markTrmH: 1 / 6, markLootMin: 5000, markLootH: 0.5, markWorlds: 8,     // Zeichen auf der Karte: Trümmer ab zehn Minuten eigener Förderung, Beute ab einer halben Stunde, die acht größten freien besonderen Welten
     evadeMargin: 90e3, storeWarnH: 8, storeWarnFill: 0.5,  // Ausweichen: so lange nach dem Angriff zurück; Ratgeber: Lager, das weniger Stunden Förderung fasst und mindestens so voll ist, gilt als knapp
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
@@ -1169,6 +1230,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     { id: 'o1', g: 'Werk', t: 'Voller Stab', d: 'Bringe alle fünf Offiziere auf Rang 3.', k: ['officers', null, 15], r: 5 },
     { id: 'm1', g: 'Werk', t: 'Erste Etappe', d: 'Stelle eine Etappe eines Megaprojekts fertig.', k: ['mega', null, 1], r: 2 },
     { id: 'm2', g: 'Werk', t: 'Sternenbaumeister', d: 'Stelle zehn Etappen von Megaprojekten fertig.', k: ['mega', null, 10], r: 6 },
+    { id: 'q1', g: 'Werk', t: 'Unter Vertrag', d: 'Erfülle 10 Kontrakte.', k: ['stat', 'contracts', 10], r: 2 },
+    { id: 'q2', g: 'Werk', t: 'Vertragstreu', d: 'Erfülle 50 Kontrakte.', k: ['stat', 'contracts', 50], r: 5 },
+    { id: 'n1', g: 'Werk', t: 'Obersteiger', d: 'Erreiche Dienstgrad 10.', k: ['rank', null, 10], r: 3 },
+    { id: 'n2', g: 'Werk', t: 'Admiral', d: 'Erreiche Dienstgrad 22.', k: ['rank', null, 22], r: 8 },
     { id: 's1', g: 'Flotte', t: 'Erster Sieg', d: 'Gewinne einen Kampf.', k: ['stat', 'won', 1], r: 1 },
     { id: 's2', g: 'Flotte', t: 'Hundert Siege', d: 'Gewinne 100 Kämpfe.', k: ['stat', 'won', 100], r: 3 },
     { id: 's3', g: 'Flotte', t: 'Tausend Siege', d: 'Gewinne 1.000 Kämpfe.', k: ['stat', 'won', 1000], r: 6 },
@@ -1195,6 +1260,38 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     { id: 'y1', g: 'Sternenarm', t: 'Entscheider', d: 'Triff zehn Entscheidungen.', k: ['stat', 'stories', 10], r: 2 },
     { id: 'i1', g: 'Sternenarm', t: 'Erste Welle', d: 'Schlage eine Welle der Stillen zurück.', k: ['stat', 'invWaves', 1], r: 4 },
     { id: 'i2', g: 'Sternenarm', t: 'Der Sternenarm hält', d: 'Schlage die Invasion aus dem Tiefraum zurück.', k: ['inv', null, 1], r: 15 }
+  ];
+
+  /* ---------- Laufbahn: Verdienste, Dienstgrade, Kontrakte ----------
+     Für den nächsten Dienstgrad braucht es base + step × (Dienstgrad − 1) Verdienste, nach dem höchsten je honor ein Ehrenzeichen.
+     merit: Verdienste je Quelle (ach: je Relikt des Erfolgs, tier: je Schwierigkeit eines Kontrakts).
+     perks: dauerhafte Vorteile ab diesem Dienstgrad. hours: Belohnung eines Kontrakts in Stunden Förderung je Schwierigkeit,
+     aber nie mehr als der Anteil share dessen, was das Ziel selbst kostet (sonst wäre jeder billige Ausbauschritt ein Geschenk); floor: das Mindeste an Erz und Silikat. */
+  D.CAREER = {
+    max: 30, base: 100, step: 15, honor: 800, honorRelics: 3, contracts: 3, swapCost: 1,
+    titles: ['Schürfer', 'Hauer', 'Steiger', 'Obersteiger', 'Betriebsführer', 'Werksleiter', 'Kommodore', 'Admiral', 'Großadmiral', 'Sternenmarschall'],      // je drei Dienstgrade
+    merit: { mission: 30, daily: 8, way: 15, dip: 20, ach: 5, tier: [0, 15, 25, 40] },
+    hours: [0, 0.75, 1.5, 3], share: 0.5, floor: [100, 100],
+    perks: { 5: ['slot', 1], 8: ['fleet', 1], 12: ['mine', 0.02], 16: ['fleet', 1], 20: ['mine', 0.03], 24: ['exp', 1], 28: ['mine', 0.05] },
+    perkText: { slot: 'ein vierter Kontrakt', fleet: 'ein Flottenslot mehr', mine: '{n} % mehr Förderung in allen Minen', exp: 'eine Expedition mehr zugleich' }
+  };
+
+  /* ---------- Wegweiser: einmalige Aufträge, die zu leicht übersehenen Funktionen führen ----------
+     Wann einer erscheint und wann er erfüllt ist, steht in world2.js (WAY). go: wohin der Knopf „Zeigen“ führt. r: Relikte. */
+  D.WAY = [
+    { id: 'flagg',   t: 'Ein Flaggschiff',   d: 'Stelle dein Flaggschiff in Dienst. Es gibt nur eines, und es wächst mit dir bis Stufe 10.', r: 3, go: 'flag' },
+    { id: 'modul',   t: 'Erstes Modul',      d: 'Bau ein Modul ins Flaggschiff ein. Module liegen in den Trümmern von Bossflotten, bei fremden Wächtern im Tiefraum und bei den Stillen.', r: 2, go: 'flag' },
+    { id: 'stab',    t: 'Der Stab',          d: 'Heuere einen Offizier an. Jeder bringt einen dauerhaften Vorteil.', r: 2, go: 'offiziere' },
+    { id: 'boerse',  t: 'Rohstoffbörse',     d: 'Tausche an der Börse einen Rohstoff gegen einen anderen.', r: 1, go: 'haendler' },
+    { id: 'merk',    t: 'Bauplan merken',    d: 'Merke dir ein Ziel, für das noch etwas fehlt, zum Beispiel ein gesperrtes Schiff. Die fehlenden Schritte stehen dann bei Forschung und Gebäuden.', r: 1, go: 'werft' },
+    { id: 'vorlage', t: 'Flottenvorlage',    d: 'Speichere im Sendeblatt eine Auswahl als Vorlage. Beim nächsten Mal genügt ein Tipp.', r: 1, go: 'flotte' },
+    { id: 'dauer',   t: 'Dauerauftrag',      d: 'Lass eine Flotte von selbst immer wieder fliegen: im Sendeblatt „Als Dauerauftrag“.', r: 2, go: 'flotte' },
+    { id: 'gunst',   t: 'Gute Beziehungen',  d: 'Mach einem Imperium ein Geschenk. Ab „Wohlgesonnen“ kannst du einen Handelsvertrag schließen.', r: 2, go: 'diplomatie' },
+    { id: 'holen',   t: 'Leitstand',         d: 'Hol mit „Hierher holen“ die Rohstoffe deiner anderen Welten auf einen Planeten.', r: 1, go: 'imperium' },
+    { id: 'flucht',  t: 'Ausweichen',        d: 'Weiche bei einem Angriff mit Schiffen und Fracht aus. Die rote Leiste oben führt hin.', r: 2, go: 'basis' },
+    { id: 'mega',    t: 'Großbaustelle',     d: 'Beginne die erste Etappe eines Megaprojekts.', r: 3, go: 'mega' },
+    { id: 'tribut',  t: 'Fremde Welten',     d: 'Erobere eine Welt. Als Tributwelt zahlt sie laufend, als Kolonie gehört sie dir.', r: 3, go: 'galaxie' },
+    { id: 'sicher',  t: 'Sicherung',         d: 'Sichere deinen Spielstand als Text. Er liegt sonst nur auf diesem Gerät.', r: 2, go: 'einstellungen' }
   ];
 
   return D;
@@ -2773,7 +2870,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const st = E.missionState(s);
     if (!st || !st.done) return fail('Der Auftrag ist noch nicht erfüllt');
     give(s, p, st.m.r); s.mission++; s._dirty = true;
-    return ok({ r: st.m.r });
+    return ok({ r: st.m.r, merit: E.hooks.merit ? E.hooks.merit(s, 'mission') : null });
   };
   function dayKey(now) { const d = new Date(now); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function needOk(s, need) {
@@ -2807,7 +2904,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const st = E.dailyState(s)[idx];
     if (!st || !st.done || st.t.claimed) return fail('Noch nicht erfüllt');
     give(s, p, st.r); st.t.claimed = true; s._dirty = true;
-    return ok({ r: st.r });
+    return ok({ r: st.r, merit: E.hooks.merit ? E.hooks.merit(s, 'daily') : null });
   };
   E.claimable = function (s) {
     const m = E.missionState(s);
@@ -2816,7 +2913,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 
   /* Interna für die Erweiterungen in world2.js */
   E._w = { key: key, coord: coord, copy: copy, nonZero: nonZero, fmt: fmt, lootText: lootText, back: back, removeFleet: removeFleet, takeLoot: takeLoot, trimCargo: trimCargo,
-    cargoSum: cargoSum, spawnRaid: spawnRaid, fleetForBudget: fleetForBudget, prodPerHour: prodPerHour, niceRound: niceRound, give: give, touchNpc: touchNpc };
+    cargoSum: cargoSum, spawnRaid: spawnRaid, fleetForBudget: fleetForBudget, prodPerHour: prodPerHour, niceRound: niceRound, give: give, touchNpc: touchNpc, dayKey: dayKey };
 
   /* ================= Laufende Pflege (nach jedem Zeitschritt) ================= */
   E.hooks.housekeeping = function (s, now) {
@@ -2876,6 +2973,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (s.story === undefined) s.story = null;
     if (s.inv === undefined) s.inv = null;
     if (!s.dipT) s.dipT = s.t;
+    if (!s.q) s.q = newCareer(s, true);
     return s;
   }
   E.hooks.ensure = ensure;
@@ -2895,6 +2993,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (s.story != null && !(isO(s.story) && D.STORIES.some(x => x.id === s.story.id) && fin(s.story.until))) { s.story = null; n++; }
     if (s.inv != null && !(isO(s.inv) && Array.isArray(s.inv.nodes) && typeof s.inv.st === 'string')) { s.inv = null; n++; }
     if (s.plan != null && !(isO(s.plan) && typeof s.plan.k === 'string' && typeof s.plan.id === 'string')) { delete s.plan; n++; }
+    n += fixCareer(s, isO, fin);
     ensure(s);
     return n;
   };
@@ -3055,6 +3154,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     W.give(s, s.planets[0], j.r);
     d.job = null; d.jobAt = T + rnd(D.DIP.jobGapMin[0], D.DIP.jobGapMin[1]) * MIN;
     stat(s, 'dipJobs');
+    gainMerit(s, D.CAREER.merit.dip);
     addRep(s, f, D.DIP.jobRep);
     msg(s, 'ereignis', 'Auftrag erfüllt: ' + F.name, F.name + ' ist zufrieden. Ansehen +' + D.DIP.jobRep + ', dazu ' + (j.r.relikte === 1 ? '1 Relikt' : j.r.relikte + ' Relikte') +
       (j.r.erz ? ' und ' + W.lootText({ erz: j.r.erz, sil: j.r.sil || 0, he3: 0 }) + ' für die Heimatwelt' : '') + '.');
@@ -3450,6 +3550,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       case 'cap': return s.stats['cap_' + k[1]] ? 1 : 0;
       case 'won': return s.won ? 1 : 0;
       case 'inv': return s.inv && s.inv.st === 'done' ? 1 : 0;
+      case 'rank': return s.q ? s.q.lvl : 1;
     }
     return 0;
   }
@@ -3463,7 +3564,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!a || !ensure(s).achSeen[id]) return fail('Noch nicht erreicht');
     if (s.ach[id]) return fail('Schon abgeholt');
     s.ach[id] = 1; s.relikte += a.r; s._dirty = true;
-    return ok({ relikte: a.r });
+    return ok({ relikte: a.r, merit: gainMerit(s, D.CAREER.merit.ach * a.r) });
   };
   function achTick(s, now) {
     if ((s._achT || 0) > now) return;
@@ -3512,6 +3613,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       msg(s, 'system', 'Signale aus dem Tiefraum', 'Seit die Schwarze Werft gefallen ist, fangen deine Antennen etwas auf, das keine Sprache ist. Es kommt von jenseits des Sternenarms, und es kommt näher.');
     }
     achTick(s, now);
+    careerTick(s, now);
   };
   E.hooks.shift = function (s, d) {
     if (!s.dip) return;
@@ -3636,6 +3738,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       const res = E.sendFleet(s, r.p, { to: [target.sys, target.pos], m: 'transport', ships: r.ships, cargo: r.cargo });
       if (res.ok) { sent++; total += r.total; }
     }
+    if (sent) stat(s, 'collects');
     return sent ? ok({ sent: sent, total: total, last: plan.last }) : fail('Die Transporte konnten nicht starten');
   };
 
@@ -3669,6 +3772,388 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     s.fleets.push(f); stat(s, 'evaded'); s._dirty = true;
     return ok({ fleet: f, plan: o });
   };
+
+  /* ================= Galaxiekarte: Zeichen für Lohnendes =================
+     Je System, was auf der Karte ein Zeichen bekommt:
+     trm    Trümmerfelder ab lohnender Größe (Summe Erz und Silikat)
+     beute  bekannte Beute: verlassene Außenposten und ausgespähte Ziele, deren Lager sich lohnen
+     welt   die größten freien Welten mit besonderer Eigenschaft (nur solange überhaupt noch eine Kolonie möglich ist)
+     alarm  eigene Welten, auf die ein Angriff zuläuft
+     Was sich lohnt, wächst mit der eigenen Förderung: Wer 200.000 je Stunde fördert, fliegt für 3.000 nicht mehr los. */
+  E.mapMarks = function (s, now) {
+    ensure(s);
+    const P = W.prodPerHour(s, now), sys = {}, n = { trm: 0, beute: 0, welt: 0, alarm: 0 }, at = k => sys[k] || (sys[k] = {});
+    const minT = Math.max(K.markTrmMin, W.niceRound((P.erz + P.sil) * K.markTrmH)), minB = Math.max(K.markLootMin, W.niceRound((P.erz + P.sil + P.he3) * K.markLootH));
+    for (const k in s.debris) {
+      const d = s.debris[k], v = d.erz + d.sil;
+      if (v >= minT) { const o = at(+k.split(':')[0]); o.trm = (o.trm || 0) + v; n.trm++; }
+    }
+    for (const k in s.npc) {
+      const x = s.npc[k];
+      if (x.v) continue;
+      let v = 0;
+      if (x.k === 'wrack') v = sum3(x.r || E.npcTemplate('pirat', E.npcLvl(s, x, now)).res.map(r => r * 1.5));      // niemand zu Hause: alles ist zu holen
+      else if (x.spy && Array.isArray(x.spy.res)) v = sum3(x.spy.res) * K.lootShare;
+      if (v >= minB) { const o = at(+k.split(':')[0]); o.beute = (o.beute || 0) + Math.floor(v); n.beute++; }
+    }
+    if (s.planets.length < K.maxPlanets) {
+      const best = [];
+      for (let y = 1; y <= K.systems; y++) for (let pos = 1; pos <= K.positions; pos++) {
+        if (s.npc[W.key(y, pos)] || E.planetAt(s, y, pos)) continue;
+        const info = E.slotInfo(s, y, pos);
+        if (info.trait && info.trait !== 'weit') best.push({ sys: y, pos: pos, fields: info.fields, trait: info.trait, typeName: info.typeName });
+      }
+      best.sort((a, b) => b.fields - a.fields || a.sys - b.sys);
+      for (const b of best.slice(0, K.markWorlds)) { const o = at(b.sys); if (!o.welt) { o.welt = b; n.welt++; } }
+    }
+    for (const p of s.planets) if (E.raidsOn(s, p).length) { at(p.sys).alarm = true; n.alarm++; }
+    return { sys: sys, n: n, min: { trm: minT, beute: minB } };
+  };
+
+  /* ================= Laufbahn, Kontrakte, Wegweiser =================
+     Die Laufbahn sammelt Verdienste aus allem, was sich abholen lässt: Hauptaufträge, Tagesaufträge, Kontrakte, Wegweiser,
+     Aufträge der Imperien und Erfolge. Jeder Dienstgrad bringt Relikte, einige einen dauerhaften Vorteil (D.CAREER.perks).
+     Kontrakte sind Ziele ohne Frist, zugeschnitten auf den Stand des Spiels. Ist einer abgeholt, rückt ein neuer nach.
+     Wegweiser sind einmalige Aufträge, die zu Funktionen führen, die man leicht übersieht.
+     Gewürfelt wird mit einem eigenen Zufallsgeber aus der Kennzahl des Spielstands und einer laufenden Nummer: So bleibt E.rand
+     unberührt (Kämpfe und Ereignisse verlaufen wie ohne Kontrakte), und derselbe Spielstand bekommt dieselben Kontrakte. */
+  const CR = D.CAREER;
+  const floorXp = l => (l - 1) * CR.base + CR.step * (l - 1) * (l - 2) / 2;      // Verdienste, mit denen Dienstgrad l beginnt
+  const gradeOf = xp => { let l = 1; while (l < CR.max && xp >= floorXp(l + 1)) l++; return l; };
+  const gradeRelics = l => 2 + Math.floor(l / 5);
+  E.gradeTitle = l => CR.titles[Math.min(CR.titles.length - 1, Math.floor((Math.max(1, l) - 1) / 3))];
+  E.gradeRelics = gradeRelics;
+  E.gradeFloor = floorXp;
+  E.perkText = pk => (pk ? CR.perkText[pk[0]].replace('{n}', Math.round(pk[1] * 100)) : '');
+  const perkSum = (s, kind) => { let v = 0; const l = s.q ? s.q.lvl : 1; for (const g in CR.perks) if (+g <= l && CR.perks[g][0] === kind) v += CR.perks[g][1]; return v; };
+  E.perkSum = perkSum;
+  /* Spielstände aus älteren Versionen steigen nicht bei null ein: Erfüllte Hauptaufträge und abgeholte Erfolge zählen nach.
+     reward: die Relikte der übersprungenen Dienstgrade gleich auszahlen (nur beim ersten Anlegen, nicht beim Reparieren). */
+  function newCareer(s, reward) {
+    let xp = (s.mission || 0) * CR.merit.mission;
+    for (const a of D.ACH) if (s.ach && s.ach[a.id]) xp += CR.merit.ach * a.r;
+    const q = { xp: xp, lvl: gradeOf(xp), honor: 0, slots: [], way: {}, swap: '', nid: 1 };
+    let done = 0;                                          // Wegweiser, die ein älterer Spielstand längst erfüllt hat: still vormerken statt jeden einzeln zu melden
+    for (const w of D.WAY) { let hit = false; try { hit = !!WAY[w.id][1](s); } catch (e) { hit = false; } if (hit) { q.way[w.id] = 1; done++; } }
+    if (reward && q.lvl > 1) {
+      let rel = 0;
+      for (let l = 2; l <= q.lvl; l++) rel += gradeRelics(l);
+      s.relikte = (s.relikte || 0) + rel;
+      msg(s, 'system', 'Laufbahn eröffnet: Dienstgrad ' + q.lvl + ', ' + E.gradeTitle(q.lvl),
+        'Für deine erfüllten Hauptaufträge und Erfolge steigst du gleich als ' + E.gradeTitle(q.lvl) + ' ein und erhältst ' + rel + ' Relikte. Ab jetzt bringt alles, was du abholst, Verdienste. Unter Mehr, Aufträge stehen dazu Kontrakte und Wegweiser' +
+        (done ? ': ' + done + (done === 1 ? ' Wegweiser hast du schon erfüllt, die Belohnung wartet dort.' : ' Wegweiser hast du schon erfüllt, die Belohnungen warten dort.') : '.'), { kind: 'rank' });
+    }
+    return q;
+  }
+  function fixCareer(s, isO, fin) {
+    const q = s.q;
+    if (q == null) return 0;
+    if (!isO(q)) { s.q = newCareer(s, false); return 1; }
+    let n = 0;
+    if (!(fin(q.xp) && q.xp >= 0)) { q.xp = newCareer(s, false).xp; n++; }
+    if (q.lvl !== gradeOf(q.xp)) { q.lvl = gradeOf(q.xp); n++; }
+    if (!(fin(q.honor) && q.honor >= 0)) { q.honor = 0; n++; }
+    if (!(fin(q.nid) && q.nid >= 1)) { q.nid = 1; n++; }
+    if (typeof q.swap !== 'string') { q.swap = ''; n++; }
+    if (!isO(q.way)) { q.way = {}; n++; }
+    for (const id in q.way) if (!(D.WAY.some(w => w.id === id) && (q.way[id] === 1 || q.way[id] === 2))) { delete q.way[id]; n++; }
+    if (!Array.isArray(q.slots)) { q.slots = []; n++; }
+    const ok1 = c => isO(c) && fin(c.id) && typeof c.cat === 'string' && !!GEN[c.cat] && typeof c.t === 'string' && typeof c.d === 'string' && typeof c.who === 'string' && typeof c.go === 'string' &&
+      Array.isArray(c.c) && typeof c.c[0] === 'string' && fin(c.c[2]) &&
+      (c.tier === 1 || c.tier === 2 || c.tier === 3) && fin(c.xp) && isO(c.r) && ['erz', 'sil', 'he3', 'relikte'].every(k => c.r[k] == null || (fin(c.r[k]) && c.r[k] >= 0));
+    const slots = q.slots.filter(ok1); n += q.slots.length - slots.length; q.slots = slots;
+    return n;
+  }
+  function gainMerit(s, n) {
+    const q = ensure(s).q, ups = [];
+    n = Math.max(0, Math.round(n || 0));
+    q.xp += n;
+    while (q.lvl < CR.max && q.xp >= floorXp(q.lvl + 1)) {
+      q.lvl++;
+      const rel = gradeRelics(q.lvl), pk = CR.perks[q.lvl] || null;
+      s.relikte += rel;
+      ups.push({ lvl: q.lvl, title: E.gradeTitle(q.lvl), relikte: rel, perk: pk });
+      msg(s, 'system', 'Befördert: Dienstgrad ' + q.lvl + ', ' + E.gradeTitle(q.lvl), 'Du erhältst ' + rel + ' Relikte.' + (pk ? ' Neu von jetzt an: ' + E.perkText(pk) + '.' : ''), { kind: 'rank' });
+    }
+    if (q.lvl >= CR.max) {                               // darüber hinaus: je CR.honor Verdienste ein Ehrenzeichen
+      const h = Math.floor((q.xp - floorXp(CR.max)) / CR.honor);
+      while (q.honor < h) {
+        q.honor++; s.relikte += CR.honorRelics;
+        ups.push({ lvl: q.lvl, title: E.gradeTitle(q.lvl), relikte: CR.honorRelics, perk: null, honor: q.honor });
+        msg(s, 'system', 'Ehrenzeichen Nr. ' + q.honor, 'Mehr als den höchsten Dienstgrad gibt es nicht, aber deine Verdienste zählen weiter: ' + CR.honorRelics + ' Relikte.', { kind: 'rank' });
+      }
+    }
+    s._dirty = true;
+    return { xp: n, ups: ups };
+  }
+  E.hooks.merit = (s, kind) => gainMerit(s, CR.merit[kind] || 0);
+  E.career = function (s) {
+    const q = ensure(s).q, top = q.lvl >= CR.max;
+    const from = top ? floorXp(CR.max) + q.honor * CR.honor : floorXp(q.lvl), need = top ? CR.honor : floorXp(q.lvl + 1) - floorXp(q.lvl);
+    const perks = [];
+    for (const g in CR.perks) perks.push({ lvl: +g, text: E.perkText(CR.perks[g]), on: +g <= q.lvl });
+    return { lvl: q.lvl, title: E.gradeTitle(q.lvl), xp: q.xp, cur: clamp(q.xp - from, 0, need), need: need, top: top, honor: q.honor, perks: perks,
+      next: top ? { lvl: q.lvl, title: E.gradeTitle(q.lvl), relikte: CR.honorRelics, perk: null } : { lvl: q.lvl + 1, title: E.gradeTitle(q.lvl + 1), relikte: gradeRelics(q.lvl + 1), perk: CR.perks[q.lvl + 1] || null } };
+  };
+  /* Die dauerhaften Vorteile greifen an denselben Stellen ein wie Megaprojekte und Forschung */
+  const fleetSlots0 = E.fleetSlots, mod1 = E.hooks.mod, expSlots1 = E.hooks.expSlots;
+  E.fleetSlots = s => fleetSlots0(s) + perkSum(s, 'fleet');
+  E.hooks.mod = (s, key) => mod1(s, key) * (key === 'mine' ? 1 + perkSum(s, 'mine') : 1);
+  E.hooks.expSlots = s => expSlots1(s) + perkSum(s, 'exp');
+
+  /* ---------- Kontrakte ---------- */
+  const mxBld = (s, id) => s.planets.reduce((m, p) => Math.max(m, p.bld[id] || 0), 0);
+  const ART = { erzmine: 'die Erzmine', silmine: 'das Silikatwerk', he3: 'den He-3-Sammler', solar: 'das Solarfeld', fusion: 'den Fusionsmeiler', erzlager: 'das Erzlager', sillager: 'das Silikatlager', he3tank: 'den He-3-Tank',
+    robo: 'die Montagehalle', werft: 'die Raumwerft', labor: 'das Forschungslabor' };
+  const PLUR = { wespe: 'Wespen', falke: 'Falken', korvette: 'Korvetten', kreuzer: 'Kreuzer', belagerer: 'Belagerer', dread: 'Dreadnoughts', titan: 'Titanen',
+    flak: 'Flakbatterien', pulslaser: 'Pulslaser', railgun: 'Railguns', ionen: 'Ionenwerfer', plasma: 'Plasmabastionen' };
+  const NICE = [3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 80, 100];
+  const niceCount = x => { let b = NICE[0]; for (const n of NICE) if (n <= x) b = n; return b; };
+  const niceUp = x => { const m = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(10, x))) - 2)); return Math.ceil(x / m) * m; };      // auf drei Stellen aufgerundet
+  const lvlCost = (def, from, to) => { let v = 0; for (let l = from + 1; l <= to; l++) v += sum3(E.cost(def, l)); return v; };      // was die Stufen from+1 bis to zusammen kosten
+  const megaOpen = s => D.MEGA.order.some(id => { const m = s.mega[id]; return m.lvl > 0 || m.end > 0 || s.planets.some(p => !E.reqMissing(s, p, D.MEGA[id].req).length); });
+  const unlocked = (s, kind, id) => s.planets.some(p => !E.unitInfo(s, p, kind, id).locked);
+  const hourAll = s => { const P = W.prodPerHour(s, s.t); return P.erz + P.sil + P.he3; };
+  /* Stückzahl, die in hours Stunden Förderung zu bezahlen ist; das teuerste freigeschaltete Stück, von dem wenigstens drei drin sind */
+  function unitGoal(s, kind, order, hours) {
+    const budget = hourAll(s) * hours;
+    let last = null;
+    for (const id of order) {
+      if (!unlocked(s, kind, id)) continue;
+      last = id;
+      const n = budget / sum3(E.unitDef(kind, id).cost);
+      if (n >= 3) { const k = niceCount(Math.min(100, n)); return { id: id, n: k, cost: k * sum3(E.unitDef(kind, id).cost) }; }
+    }
+    return last ? { id: last, n: 3, cost: 3 * sum3(E.unitDef(kind, last).cost) } : null;
+  }
+  /* Je Art: [Gewicht, Erzeuger]. Der Erzeuger liefert null, wenn das Ziel gerade nicht passt. cost: was das Ziel selbst kostet (begrenzt die Belohnung).
+     c = Bedingung: ['bld',id,Stufe,Stand] | ['tech',id,Stufe,Stand] | ['stat',Schlüssel,Wert,Stand] | ['statd',Schlüssel,Zuwachs,Stand] | ['planets',null,Anzahl,Stand] | ['points',null,Wert,Stand] | ['flag',null,Stufe,Stand]
+     go: wohin „Zeigen“ in der Oberfläche führt (ui-quest.js). */
+  const GEN = {
+    mine: [14, (s, R) => {
+      const ids = ['erzmine', 'silmine', 'he3'], lv = ids.map(id => mxBld(s, id)), low = Math.min.apply(null, lv);
+      const id = R() < 0.6 ? ids[lv.indexOf(low)] : ids[Math.floor(R() * 3)], cur = mxBld(s, id), need = cur + (cur < 6 ? 3 : cur < 14 ? 2 : 1);
+      return { tier: cur >= 14 ? 2 : 1, who: 'Schürfergilde', t: D.BLD[id].name + ' auf Stufe ' + need, d: 'Bring ' + ART[id] + ' auf einem deiner Planeten auf Stufe ' + need + '.', c: ['bld', id, need, cur], go: 'gebaeude', cost: lvlCost(D.BLD[id], cur, need) };
+    }],
+    strom: [6, (s, R) => {
+      const id = mxBld(s, 'fusion') > 0 && R() < 0.4 ? 'fusion' : 'solar', cur = mxBld(s, id), need = cur + (cur < 16 ? 2 : 1);
+      return { tier: cur >= 16 ? 2 : 1, who: 'Schürfergilde', t: D.BLD[id].name + ' auf Stufe ' + need, d: 'Bring ' + ART[id] + ' auf einem deiner Planeten auf Stufe ' + need + '.', c: ['bld', id, need, cur], go: 'gebaeude', cost: lvlCost(D.BLD[id], cur, need) };
+    }],
+    lager: [5, (s, R) => {
+      const ids = ['erzlager', 'sillager', 'he3tank'], lv = ids.map(id => mxBld(s, id)), id = R() < 0.6 ? ids[lv.indexOf(Math.min.apply(null, lv))] : ids[Math.floor(R() * 3)], cur = mxBld(s, id), need = cur + (cur < 3 ? 2 : 1);
+      return { tier: 1, who: 'Schürfergilde', t: D.BLD[id].name + ' auf Stufe ' + need, d: 'Bring ' + ART[id] + ' auf einem deiner Planeten auf Stufe ' + need + '. Volle Lager halten die Förderung an.', c: ['bld', id, need, cur], go: 'gebaeude', cost: lvlCost(D.BLD[id], cur, need) };
+    }],
+    werk: [8, (s, R) => {
+      const ids = ['robo', 'labor', 'werft'].filter(id => mxBld(s, id) >= 1);
+      if (!ids.length) return null;
+      const id = ids[Math.floor(R() * ids.length)], cur = mxBld(s, id), need = cur + 1;
+      return { tier: cur >= 8 ? 2 : 1, who: 'Werftgilde', t: D.BLD[id].name + ' auf Stufe ' + need, d: 'Bring ' + ART[id] + ' auf einem deiner Planeten auf Stufe ' + need + '.', c: ['bld', id, need, cur], go: 'gebaeude', cost: lvlCost(D.BLD[id], cur, need) };
+    }],
+    tech: [14, (s, R) => {
+      const lab = s.planets.reduce((a, p) => ((p.bld.labor || 0) > (a.bld.labor || 0) ? p : a), s.planets[0]);
+      const ids = D.TECH_ORDER.filter(id => !E.researchInfo(s, lab, id).locked && !(D.TECH[id].max && (s.tech[id] || 0) >= D.TECH[id].max));
+      if (!ids.length) return null;
+      const id = ids[Math.floor(R() * ids.length)], cur = s.tech[id] || 0, need = cur + 1;
+      return { tier: need >= 8 ? 2 : 1, who: 'Akademie', t: D.TECH[id].name + ' Stufe ' + need, d: 'Erforsche ' + D.TECH[id].name + ' bis Stufe ' + need + '.', c: ['tech', id, need, cur], go: 'forschung', cost: lvlCost(D.TECH[id], cur, need) };
+    }],
+    schiffe: [12, s => {
+      const g = unitGoal(s, 's', ['titan', 'dread', 'belagerer', 'kreuzer', 'korvette', 'falke', 'wespe'], 1.5);
+      if (!g) return null;
+      return { tier: 2, who: 'Werftgilde', t: g.n + ' ' + PLUR[g.id], d: 'Bau ' + g.n + ' ' + PLUR[g.id] + '. Es zählt, was ab jetzt vom Stapel läuft.', c: ['statd', 'built_' + g.id, g.n, s.stats['built_' + g.id] || 0], go: 'werft', cost: g.cost };
+    }],
+    abwehr: [6, s => {
+      const g = unitGoal(s, 'd', ['plasma', 'ionen', 'railgun', 'pulslaser', 'flak'], 1);
+      if (!g) return null;
+      return { tier: 1, who: 'Heimatschutz', t: g.n + ' ' + PLUR[g.id], d: 'Bau ' + g.n + ' ' + PLUR[g.id] + '. Es zählt, was ab jetzt fertig wird.', c: ['statd', 'built_' + g.id, g.n, s.stats['built_' + g.id] || 0], go: 'abwehr', cost: g.cost };
+    }],
+    jagd: [10, s => {
+      const mb = s.stats.maxBeaten || 0;
+      if (!(s.stats.won >= 1)) return null;
+      let top = 0;
+      for (const k in s.npc) { const n = s.npc[k]; if (n.k === 'pirat' && !n.v) top = Math.max(top, E.npcLvl(s, n, s.t)); }
+      if (top <= mb) return null;
+      return { tier: 2, who: 'Kopfgeldbüro', t: 'Piratennest der Stufe ' + (mb + 1), d: 'Besiege ein Piratennest der Stufe ' + (mb + 1) + ' oder höher. Je weiter von deiner Heimatwelt, desto stärker sind sie.', c: ['stat', 'maxBeaten', mb + 1, mb], go: 'galaxie' };
+    }],
+    beute: [8, s => {
+      if (!(s.stats.won >= 1)) return null;
+      const need = W.niceRound(Math.max(5000, hourAll(s) * 2));
+      return { tier: 2, who: 'Kopfgeldbüro', t: 'Beutezug', d: 'Erbeute bei Angriffen ' + fmt(need) + ' Rohstoffe.', c: ['statd', 'looted', need, s.stats.looted || 0], go: 'galaxie' };
+    }],
+    bergung: [6, s => {
+      if (!(s.stats.recycledRuns >= 1)) return null;
+      const P = W.prodPerHour(s, s.t), need = W.niceRound(Math.max(3000, P.erz + P.sil));
+      return { tier: 1, who: 'Bergungsring', t: 'Schrott ist Gold', d: 'Birg ' + fmt(need) + ' Rohstoffe aus Trümmerfeldern.', c: ['statd', 'recycled', need, s.stats.recycled || 0], go: 'galaxie' };
+    }],
+    tiefraum: [6, s => {
+      if (!(s.tech.astro >= 1)) return null;
+      const n = E.expSlots(s) >= 2 ? 5 : 3;
+      return { tier: n > 3 ? 2 : 1, who: 'Kartografen', t: n + ' Expeditionen', d: 'Schick ' + n + ' Expeditionen in den Tiefraum.', c: ['statd', 'expeditions', n, s.stats.expeditions || 0], go: 'galaxie' };
+    }],
+    welt: [5, s => {
+      const n = s.planets.length;
+      if (n >= E.maxPlanets(s)) return null;
+      return { tier: 3, who: 'Kartografen', t: 'Eine weitere Welt', d: 'Gründe eine Kolonie oder erobere eine Welt, bis dir ' + (n + 1) + ' Planeten gehören.', c: ['planets', null, n + 1, n], go: 'galaxie' };
+    }],
+    punkte: [8, s => {
+      const pts = E.points(s);
+      if (pts < 100) return null;
+      const need = niceUp(pts + Math.max(40, hourAll(s) * 3 / 1000));
+      return { tier: 2, who: 'Schürfergilde', t: 'Wachstum', d: 'Erreiche ' + fmt(need) + ' Punkte. Punkte bringt alles, was du baust und erforschst.', c: ['points', null, need, pts], go: 'gebaeude' };
+    }],
+    mega: [5, s => {
+      if (!megaOpen(s) || D.MEGA.order.every(id => s.mega[id].lvl >= D.MEGA.max)) return null;
+      return { tier: 3, who: 'Baumeisterloge', t: 'Eine Etappe', d: 'Stelle eine Etappe eines Megaprojekts fertig.', c: ['statd', 'megaStages', 1, s.stats.megaStages || 0], go: 'mega' };
+    }],
+    boss: [5, s => {
+      if (!s.boss) return null;
+      return { tier: 3, who: 'Kopfgeldbüro', t: 'Bossjagd', d: 'Zerschlage eine Bossflotte. Auf der Karte zieht sie als roter Zackenstern den Arm entlang.', c: ['statd', 'bossKills', 1, s.stats.bossKills || 0], go: 'galaxie' };
+    }],
+    flagg: [5, s => {
+      const F = s.flag;
+      if (!F || F.st !== 'ok' || F.lvl >= D.FLAG.max) return null;
+      return { tier: 2, who: 'Werftgilde', t: 'Flaggschiff Stufe ' + (F.lvl + 1), d: 'Rüste dein Flaggschiff auf Stufe ' + (F.lvl + 1) + ' auf.', c: ['flag', null, F.lvl + 1, F.lvl], go: 'flag', cost: sum3(E.flagCost(F.lvl + 1)) };
+    }],
+    gunst: [5, s => {
+      if (!(s.stats.won >= 5)) return null;
+      return { tier: 2, who: 'Gesandtschaft', t: 'Im Auftrag der Imperien', d: 'Erfülle einen Auftrag eines Imperiums. Sie stehen unter Mehr, Diplomatie.', c: ['statd', 'dipJobs', 1, s.stats.dipJobs || 0], go: 'diplomatie' };
+    }]
+  };
+  function conCur(s, c) {
+    switch (c[0]) {
+      case 'bld': return mxBld(s, c[1]);
+      case 'tech': return s.tech[c[1]] || 0;
+      case 'stat': return s.stats[c[1]] || 0;
+      case 'statd': return (s.stats[c[1]] || 0) - (c[3] || 0);
+      case 'planets': return s.planets.length;
+      case 'points': return E.points(s);
+      case 'flag': return s.flag && s.flag.st !== 'bau' ? s.flag.lvl : 0;
+    }
+    return 0;
+  }
+  /* So viele Stunden Förderung, wie die Schwierigkeit hergibt; kostet das Ziel selbst etwas, dann höchstens der Anteil CR.share davon */
+  function conReward(s, tier, cost) {
+    const P = W.prodPerHour(s, s.t), h = CR.hours[tier];
+    const full = [Math.max(600 * tier, P.erz * h), Math.max(400 * tier, P.sil * h), tier >= 2 ? Math.max(150 * tier, P.he3 * h * 0.5) : 0];
+    const f = cost == null ? 1 : clamp(CR.share * cost / sum3(full), 0, 1);
+    const r = { erz: W.niceRound(Math.max(CR.floor[0], full[0] * f)), sil: W.niceRound(Math.max(CR.floor[1], full[1] * f)) };
+    if (tier >= 2) { r.he3 = W.niceRound(full[2] * f); r.relikte = tier - 1; }
+    return r;
+  }
+  const conSlots = s => CR.contracts + perkSum(s, 'slot');
+  E.contractSlots = conSlots;
+  /* avoid: Arten, die nicht in Frage kommen (die der übrigen Plätze). old: ein Kontrakt, dessen Ziel nicht wiederkommen darf (beim Tauschen);
+     dann wird so oft neu gewürfelt, dass ein anderes Ziel derselben Art (eine andere Mine, eine andere Technik) praktisch sicher gefunden wird, wenn es eines gibt. */
+  function rollContract(s, avoid, old) {
+    const q = s.q;
+    for (let k = 0; k < (old ? 24 : 1); k++) {
+      const R = I.mulberry((((s.seed | 0) ^ 0x2545f491) + (q.nid + k * 131) * 7919) | 0), cands = [];
+      let total = 0;
+      for (const cat in GEN) {
+        if (avoid.indexOf(cat) >= 0) continue;
+        const o = GEN[cat][1](s, R);
+        if (o && !(old && o.t === old.t)) { o.cat = cat; cands.push(o); total += GEN[cat][0]; }
+      }
+      if (!cands.length) continue;
+      let x = R() * total, o = cands[cands.length - 1];
+      for (const c of cands) { x -= GEN[c.cat][0]; if (x < 0) { o = c; break; } }
+      o.id = q.nid++; o.r = conReward(s, o.tier, o.cost); o.xp = CR.merit.tier[o.tier]; delete o.cost;
+      for (const c of cands) delete c.cost;
+      return o;
+    }
+    return null;
+  }
+  const otherCats = (q, idx) => q.slots.filter((x, i) => i !== idx).map(x => x.cat);
+  function fillContracts(s) {
+    const q = s.q, n = conSlots(s);
+    let guard = 0;
+    while (q.slots.length < n && guard++ < 8) {
+      const c = rollContract(s, q.slots.map(x => x.cat));
+      if (!c) break;
+      q.slots.push(c); s._dirty = true;
+    }
+  }
+  E.contracts = function (s) {
+    return ensure(s).q.slots.map(c => {
+      const need = c.c[2], cur = c.ok ? need : conCur(s, c.c), base = c.c[0] === 'statd' ? 0 : (c.c[3] || 0), done = cur >= need;
+      return { c: c, cur: clamp(cur, 0, need), need: need, steps: need - base, frac: done ? 1 : clamp((cur - base) / Math.max(1, need - base), 0, 1), done: done };
+    });
+  };
+  E.swapInfo = function (s) {
+    const free = ensure(s).q.swap !== W.dayKey(s.t);
+    return { free: free, cost: free ? 0 : CR.swapCost, err: !free && s.relikte < CR.swapCost ? 'Dafür fehlt ein Relikt' : null };
+  };
+  E.contractSwap = function (s, idx) {
+    const q = ensure(s).q, i = E.swapInfo(s);
+    if (!q.slots[idx]) return fail('Diesen Kontrakt gibt es nicht mehr');
+    if (i.err) return fail(i.err);
+    const old = q.slots[idx], others = otherCats(q, idx);
+    const n = rollContract(s, others.concat(old.cat)) || rollContract(s, others, old);      // lieber eine andere Art, sonst dieselbe mit anderem Ziel
+    if (!n) return fail('Gerade gibt es keinen anderen Kontrakt');
+    if (i.free) q.swap = W.dayKey(s.t); else s.relikte -= i.cost;
+    q.slots[idx] = n; s._dirty = true;
+    return ok({ c: n, paid: i.cost });
+  };
+  E.contractClaim = function (s, p, idx) {
+    const st = E.contracts(s)[idx];
+    if (!st || !st.done) return fail('Der Kontrakt ist noch nicht erfüllt');
+    const q = s.q, c = st.c;
+    W.give(s, p, c.r); stat(s, 'contracts');
+    const others = otherCats(q, idx);
+    const n = rollContract(s, others.concat(c.cat)) || rollContract(s, others);      // nach Möglichkeit nicht gleich wieder dieselbe Art
+    if (n) q.slots[idx] = n; else q.slots.splice(idx, 1);
+    const m = gainMerit(s, c.xp);
+    fillContracts(s);                                         // eine Beförderung kann einen weiteren Platz gebracht haben
+    return ok({ r: c.r, merit: m });
+  };
+
+  /* ---------- Wegweiser ---------- */
+  const offN = s => D.OFFICER_ORDER.reduce((n, id) => n + E.officer(s, id), 0);
+  /* je Wegweiser: [wann er erscheint, wann er erfüllt ist] */
+  const WAY = {
+    flagg:   [s => mxBld(s, 'werft') >= 4 || !!s.flag, s => !!s.flag && s.flag.st !== 'bau'],
+    modul:   [s => !!s.flag && s.flag.st !== 'bau', s => !!(s.flag && s.flag.mod && Object.keys(s.flag.mod).length)],
+    stab:    [s => s.mission >= 8, s => offN(s) > 0],
+    boerse:  [s => s.mission >= 6, s => s.stats.trades > 0],
+    merk:    [s => s.mission >= 9, s => !!s.plan],
+    vorlage: [s => s.stats.won >= 2, s => s.tpl.length > 0],
+    dauer:   [s => s.stats.won >= 4, s => s.stats.orders > 0 || s.orders.length > 0],
+    gunst:   [s => s.stats.won >= 5, s => s.stats.pacts > 0 || D.DIP.order.some(f => s.dip[f].gift > 0)],
+    holen:   [s => s.planets.length >= 2, s => s.stats.collects > 0],
+    flucht:  [s => (s.stats.raidsRepelled || 0) + (s.stats.raidsLost || 0) > 0, s => s.stats.evaded > 0],
+    mega:    [s => megaOpen(s), s => s.stats.megaStages > 0 || D.MEGA.order.some(id => s.mega[id].end > 0 || s.mega[id].lvl > 0)],
+    tribut:  [s => s.stats.colonies >= 1 && s.stats.won >= 5, s => s.stats.conquered > 0],
+    sicher:  [s => s.mission >= 10, s => s.stats.backups > 0]
+  };
+  /* Alle sichtbaren Wegweiser mit Stand: 0 offen, 1 erfüllt (Belohnung wartet), 2 abgeholt */
+  E.wayList = function (s) {
+    const q = ensure(s).q, out = [];
+    for (const w of D.WAY) {
+      const st = q.way[w.id] || (WAY[w.id][1](s) ? 1 : 0);
+      if (st || WAY[w.id][0](s)) out.push({ w: w, st: st });
+    }
+    return out;
+  };
+  E.wayClaim = function (s, id) {
+    const q = ensure(s).q, w = D.WAY.find(x => x.id === id);
+    if (!w) return fail('Diesen Wegweiser gibt es nicht');
+    if (q.way[id] === 2) return fail('Schon abgeholt');
+    if (!(q.way[id] === 1 || WAY[id][1](s))) return fail('Noch nicht erfüllt');
+    q.way[id] = 2; s.relikte += w.r; s._dirty = true;
+    return ok({ relikte: w.r, merit: gainMerit(s, CR.merit.way) });
+  };
+  E.noteBackup = function (s) { stat(s, 'backups'); s._dirty = true; };      // die Oberfläche meldet, dass der Spielstand als Text gesichert wurde
+  function careerTick(s, now) {
+    const q = s.q;
+    if ((s._wayT || 0) <= now) {                          // was einmal erfüllt war, bleibt es, auch wenn die Vorlage später gelöscht wird oder eine Welt verloren geht
+      s._wayT = now + 5000;
+      for (const w of D.WAY) if (!q.way[w.id] && WAY[w.id][1](s)) { q.way[w.id] = 1; s._dirty = true; log(s, 'erfolg', 'Wegweiser erfüllt: ' + w.t); }
+      for (const c of q.slots) if (!c.ok && conCur(s, c.c) >= c.c[2]) { c.ok = 1; s._dirty = true; log(s, 'erfolg', 'Kontrakt erfüllt: ' + c.t); }
+    }
+    if (q.slots.length < conSlots(s) && (s._conT || 0) <= now) { s._conT = now + 30000; fillContracts(s); }
+  }
+  E.careerCheck = s => { s._wayT = 0; s._conT = 0; careerTick(ensure(s), s.t); };
+  const claimable0 = E.claimable;
+  E.claimable = s => claimable0(s) + E.contracts(s).filter(x => x.done).length + E.wayList(s).filter(x => x.st === 1).length;
 
   return E;
 });
@@ -4041,7 +4526,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   const E = window.SW, D = E.D, K = D.K;
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
-  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null };
+  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null, qtab: 'auf', swOpen: null };
   /* Spielstand, stündliche Sicherung, ältere Sicherung (etwa ein Tag), deren Zeitstempel, ein Stand, der sich nicht laden ließ, und das Fehlerprotokoll */
   const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup', BAK2_KEY = 'sternwerk:backup2', BAK_T = 'sternwerk:backup:t', BROKEN_KEY = 'sternwerk:kaputt', ERR_KEY = 'sternwerk:fehler';
 
@@ -4224,15 +4709,18 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   };
 
   /* ---------- Meldungen ---------- */
-  U.toast = function (text, bad, msgId) {
-    const box = $('#toasts');
+  /* msgId: Meldung führt mit „Ansehen“ zu dieser Nachricht. act: { a: Aktion, label: Beschriftung }, etwa „Rückgängig“; so eine Meldung bleibt länger stehen. */
+  U.toast = function (text, bad, msgId, act) {
+    const box = $('#toasts'), tap = !!(msgId || act);
     while (box.children.length >= 2) box.removeChild(box.firstChild);
-    const el = document.createElement(msgId ? 'button' : 'div');
-    el.className = 'toast' + (bad ? ' bad' : '') + (msgId ? ' tap' : ''); el.textContent = text; el.setAttribute('role', 'status');
-    if (msgId) { el.dataset.a = 'msg'; el.dataset.id = msgId; el.insertAdjacentHTML('beforeend', '<span>Ansehen</span>'); }
+    const el = document.createElement(tap ? 'button' : 'div');
+    el.className = 'toast' + (bad ? ' bad' : '') + (tap ? ' tap' : '') + (act ? ' long' : ''); el.textContent = text; el.setAttribute('role', 'status');
+    if (act) { el.dataset.a = act.a; el.insertAdjacentHTML('beforeend', '<span>' + esc(act.label) + '</span>'); }
+    else if (msgId) { el.dataset.a = 'msg'; el.dataset.id = msgId; el.insertAdjacentHTML('beforeend', '<span>Ansehen</span>'); }
     box.appendChild(el);
     U.placeToasts();
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, msgId ? 4900 : 3000);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, act ? 6000 : msgId ? 4900 : 3000);
+    return el;
   };
   /* Meldungen stehen unten: über der Tableiste, bei offenem Blatt über dessen Fußzeile.
      So verdecken sie weder den Planetenwechsel noch die Schaltflächen, um die es gerade geht. Einfache Meldungen lassen Tipps durch. */
@@ -4250,10 +4738,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       if (l.co && l.type === 'kampf' && U.mapFlash) U.mapFlash(l.co[0], /Niederlage|Geplündert/.test(l.text));
       if (l.bld && U.werkDone) U.werkDone(l.pid, l.bld);
     }
-    const sighted = l => { const m = l.id && l.type === 'ereignis' ? U.S.msgs.find(x => x.id === l.id) : null; return !!(m && m.data && m.data.kind === 'boss'); };
-    for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', (l.type === 'kampf' || sighted(l)) && !U.ui.sheet ? l.id : 0);
+    const kindOf = l => { const m = l.id ? U.S.msgs.find(x => x.id === l.id) : null; return m && m.data ? m.data.kind : ''; };
+    const sighted = l => l.type === 'ereignis' && kindOf(l) === 'boss', rank = l => kindOf(l) === 'rank';      // Bossflotte gesichtet, Beförderung: Die Meldung führt zur Nachricht
+    for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', (l.type === 'kampf' || sighted(l) || rank(l)) && !U.ui.sheet ? l.id : 0);
     const has = t => log.some(l => l.type === t);         // ein Ton je Takt, das Wichtigste zuerst
-    if (log.length && U.sfx) U.sfx(has('alarm') ? 'alarm' : has('kampf') ? 'report' : log.some(sighted) ? 'sonar' : has('erfolg') ? 'coin' : has('forschung') ? 'tech' : has('bau') ? 'done' : '');
+    if (log.length && U.sfx) U.sfx(has('alarm') ? 'alarm' : has('kampf') ? 'report' : log.some(rank) ? 'rank' : log.some(sighted) ? 'sonar' : has('erfolg') ? 'coin' : has('forschung') ? 'tech' : has('bau') ? 'done' : '');
     return log;
   }
 
@@ -4313,8 +4802,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   U.renderTabs = function () {
     const S = U.S, ui = U.ui, m = E.missionState(S);
     if (S.boss && ui.view === 'galaxie') ui.bossSeen = S.boss.id;                  // neue Bossflotte: Punkt an der Galaxie, bis man hingesehen hat
-    const pips = { basis: (m && m.done) || S.story ? 'ok' : '', flotte: U.hostile().length ? 'bad' : '', galaxie: S.boss && ui.bossSeen !== S.boss.id ? 'ok' : '',
-      mehr: (S.trader || E.dailyState(S).some(x => x.done && !x.t.claimed) || E.achOpen(S)) ? 'ok' : '' };
+    const wait = E.claimable(S) - (m && m.done ? 1 : 0);                           // Kontrakte, Tagesaufträge und Wegweiser, die abgeholt werden wollen (der Hauptauftrag zählt zur Basis)
+    const pips = { basis: (m && m.done) || S.story || (!m && wait > 0 && E.contracts(S).some(x => x.done)) ? 'ok' : '', flotte: U.hostile().length ? 'bad' : '', galaxie: S.boss && ui.bossSeen !== S.boss.id ? 'ok' : '',
+      mehr: (S.trader || wait > 0 || E.achOpen(S)) ? 'ok' : '' };
     const html = [['basis', 'Basis'], ['ausbau', 'Ausbau'], ['flotte', 'Flotte'], ['galaxie', 'Galaxie'], ['mehr', 'Mehr']].map(t =>
       '<button data-a="tab" data-v="' + t[0] + '"' + (ui.view === t[0] ? ' aria-current="page"' : '') + '>' + ic('t_' + t[0]) + t[1] +
       (pips[t[0]] ? '<i class="pip' + (pips[t[0]] === 'bad' ? ' bad' : '') + '"></i>' : '') + '</button>').join('');
@@ -4324,11 +4814,12 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   /* ---------- Zeichnen: Ansicht, Blatt, laufende Werte ---------- */
   const typing = root => { const a = document.activeElement; return a && root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
   U.renderMain = function (force) {
-    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
+    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter, ui.qtab].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
     if (U._view !== key && ui.uopen) { ui.qty[ui.uopen] = ''; ui.uopen = null; }                           // andere Seite: die offene Werftzeile klappt zu
+    if (U._view !== key) ui.swOpen = null;                                                                 // und eine aufgewischte Nachricht auch
     const main = $('#main'), html = U.views[U.ui.view]();
     if (html === U._main && !force) return;
-    if (!force && typing(main)) return;              // nicht unter den Fingern neu zeichnen
+    if (!force && (typing(main) || U.dragging)) return;      // nicht unter den Fingern neu zeichnen
     const top = U._view === key ? main.scrollTop : 0;
     U._main = html; U._view = key;
     main.innerHTML = html;
@@ -4585,6 +5076,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     done: (t, out) => chord(t, out, [523, 784], 0.13, 0.26, 0.45),                                              // Bau fertig
     tech: (t, out) => chord(t, out, [659, 784, 1047], 0.1, 0.24, 0.4, 'sine'),                                  // Forschung fertig
     coin: (t, out) => chord(t, out, [1319, 1760], 0.07, 0.18, 0.3, 'sine'),                                     // Belohnung
+    rank: (t, out) => { chord(t, out, [392, 523, 659, 784], 0.09, 0.3, 0.36); tone(t + 0.4, { f: 1047, d: 0.6, type: 'triangle', v: 0.34, out: out }); },   // Beförderung: Aufgang mit gehaltenem Schlusston
     launch: (t, out) => { rush(t, { d: 0.7, f: 260, f2: 2400, q: 1.2, type: 'bandpass', v: 0.5, a: 0.15, out: out }); tone(t, { f: 70, f2: 140, d: 0.6, type: 'sawtooth', v: 0.12, a: 0.1, out: out }); },
     alarm: (t, out) => { for (let i = 0; i < 2; i++) { tone(t + i * 0.36, { f: 587, d: 0.16, type: 'square', v: 0.16, out: out }); tone(t + i * 0.36 + 0.17, { f: 440, d: 0.16, type: 'square', v: 0.16, out: out }); } },
     sonar: (t, out) => { tone(t, { f: 932, d: 0.55, v: 0.3, out: out }); tone(t + 0.3, { f: 932, d: 0.6, v: 0.1, out: out }); },                                  // Bossflotte gesichtet: Echolot mit Nachhall
@@ -4701,7 +5193,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 (function () {
   'use strict';
   const U = window.SWUI, E = U.E, D = U.D, K = D.K, N = K.systems, TAU = Math.PI * 2;
-  const C = { ivory: '240,233,216', amber: '242,177,58', red: '243,118,90', mute: '156,180,186', violet: '200,182,246' };
+  const C = { ivory: '240,233,216', amber: '242,177,58', red: '243,118,90', mute: '156,180,186', violet: '200,182,246', green: '134,214,176' };
   const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   U.mapFlashes = [];                                    // {sys, t, bad}: kurzes Aufblitzen, wenn irgendwo gekämpft wurde
 
@@ -4745,7 +5237,34 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const e = P(hi); g.lineTo(e[0], e[1]);
   }
 
-  let labels = [];                                      // Flächen der Gebietsnamen, damit andere Beschriftung ausweicht
+  /* Zeichen für Lohnendes neben einem System. Dieselben Formen gibt U.markSvg für die Auswahl unter der Karte und die Erklärung aus,
+     damit dort genau das steht, was auf der Karte zu sehen ist. Maße um den Mittelpunkt, etwa 10 Punkt groß. */
+  const SHARDS = [[-4.6, -1.4, -1.6, -4.6, 0.7, -1.9, -2.3, 1], [1.9, -4.1, 4.9, -2.3, 3.5, 0.8, 1.1, -0.9], [-1.7, 2.3, 1.6, 1.2, 3.3, 4.3, -0.5, 4.7]];      // drei Bruchstücke
+  const CRATE = [-4.2, -3.4, 8.4, 6.8], LID = [-4.2, -1.1, 8.4, 1.1], LATCH = [-0.9, -1.1, 1.8, 2.6];                                                    // Kiste mit Deckel und Schloss
+  const GLYPH = ['trm', 'beute', 'welt'];
+  function glyph(g, kind, x, y) {
+    g.fillStyle = 'rgba(14,34,43,.9)'; g.beginPath(); g.arc(x, y, 7.2, 0, TAU); g.fill();
+    if (kind === 'trm') {
+      g.fillStyle = 'rgb(' + C.ivory + ')';
+      for (const s of SHARDS) { g.beginPath(); g.moveTo(x + s[0], y + s[1]); for (let i = 2; i < s.length; i += 2) g.lineTo(x + s[i], y + s[i + 1]); g.closePath(); g.fill(); }
+    } else if (kind === 'beute') {
+      g.fillStyle = 'rgb(' + C.amber + ')'; g.fillRect(x + CRATE[0], y + CRATE[1], CRATE[2], CRATE[3]);
+      g.fillStyle = '#0E222B'; g.fillRect(x + LID[0], y + LID[1], LID[2], LID[3]); g.fillRect(x + LATCH[0], y + LATCH[1], LATCH[2], LATCH[3]);
+    } else {
+      g.fillStyle = 'rgb(' + C.green + ')'; g.beginPath(); g.arc(x, y, 2.9, 0, TAU); g.fill();
+      g.strokeStyle = 'rgb(' + C.green + ')'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, 5.9, 1.9, -0.4, 0, TAU); g.stroke();
+    }
+  }
+  U.markSvg = function (kind) {
+    const pts = s => { let o = ''; for (let i = 0; i < s.length; i += 2) o += (i ? ' ' : '') + s[i] + ',' + s[i + 1]; return o; };
+    const rect = (r, cls) => '<rect x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '"' + (cls ? ' class="' + cls + '"' : '') + '/>';
+    return '<svg class="mk mk-' + kind + '" viewBox="-7 -7 14 14" aria-hidden="true">' +
+      (kind === 'trm' ? SHARDS.map(s => '<polygon points="' + pts(s) + '"/>').join('')
+        : kind === 'beute' ? rect(CRATE) + rect(LID, 'cut') + rect(LATCH, 'cut')
+          : '<circle r="2.9"/><ellipse rx="5.9" ry="1.9" transform="rotate(-23)" class="ring"/>') + '</svg>';
+  };
+
+  let labels = [], markBoxes = [];                      // Flächen der Gebietsnamen und der Zeichen, damit andere Beschriftung ausweicht
   function drawBase(cv) {
     const S = U.S, c = prep(cv);
     if (!c) return;
@@ -4802,7 +5321,19 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     }
     labels.push([core[0] - 10, core[1] - 10, 20, 20]);  // auch der Kern selbst bleibt frei von fremder Beschriftung
     g.font = '500 10.5px "Barlow Semi Condensed", sans-serif'; g.fillStyle = 'rgba(' + C.mute + ',.85)';
-    for (const i of [1, 10, 20, 30, 40, 50]) { const q = out(i, -13); g.fillText(String(i), q[0], q[1]); }
+    const NUMBERED = [1, 10, 20, 30, 40, 50];
+    for (const i of NUMBERED) { const q = out(i, -13); g.fillText(String(i), q[0], q[1]); }
+    /* Zeichen für Lohnendes: außen am Arm neben dem System, mehrere hintereinander. Stünde eines auf einem Gebietsnamen oder über dem Rand, wandern alle nach innen. */
+    const M = U.marks ? U.marks().sys : {};
+    markBoxes = [];
+    for (const k in M) {
+      const sy = +k, kinds = GLYPH.filter(m => M[k][m] && U.markOn(m));
+      if (!kinds.length) continue;
+      const bad = at => at[0] < 8 || at[0] > w - 8 || at[1] < 8 || at[1] > h - 8 || labels.some(r => at[0] + 7 > r[0] && at[0] - 7 < r[0] + r[2] && at[1] + 7 > r[1] && at[1] - 7 < r[1] + r[3]);
+      const spot = (j, side) => out(sy, side * (14 + j * 11.5 + (side < 0 && NUMBERED.indexOf(sy) >= 0 ? 13 : 0)));
+      const side = kinds.some((m, j) => bad(spot(j, 1))) ? -1 : 1;
+      kinds.forEach((m, j) => { const at = spot(j, side); glyph(g, m, at[0], at[1]); markBoxes.push([at[0] - 6, at[1] - 6, 12, 12]); });
+    }
     const s = P(U.ui.gsys);                             // gewähltes System
     g.strokeStyle = 'rgb(' + C.ivory + ')'; g.lineWidth = 1.6; g.beginPath(); g.arc(s[0], s[1], 9.5, 0, TAU); g.stroke();
   }
@@ -4820,7 +5351,13 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!c) return;
     const g = c.g, P = c.P, core = P(N), still = calm();
     g.lineCap = 'round';
-    const tags = [];
+    const tags = [], hit = {};
+    for (const f of S.fleets) if (f.own === 'n' && f.st === 'hin' && f.tpid != null) hit[f.to[0]] = 1;
+    for (const k in hit) {                              // eigene Welt, auf die ein Angriff zuläuft: roter Ring, der sich zusammenzieht
+      const q = P(+k), u = still ? 0.5 : 1 - (now % 1400) / 1400;
+      g.strokeStyle = 'rgba(' + C.red + ',' + (0.35 + 0.6 * (1 - u)).toFixed(2) + ')'; g.lineWidth = 2;
+      g.beginPath(); g.arc(q[0], q[1], 9 + u * 9, 0, TAU); g.stroke();
+    }
     for (const f of S.fleets) {
       const hostile = f.own === 'n', b = f.to[0], a = f.from ? f.from[0] : Math.min(N, b + 3);
       const col = hostile ? (f.src === 'inv' ? C.violet : C.red) : f.st === 'rueck' ? C.ivory : C.amber;
@@ -4860,7 +5397,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       const q = mk.q, tw = g.measureText(mk.n).width + 8, hw = tw / 2;
       const cx = Math.max(hw + 2, Math.min(c.w - hw - 2, q[0])), side = q[1] > core[1] ? -24 : 24, beside = (q[0] > core[0] ? -1 : 1) * (hw + 15);
       const free = at => at[0] >= hw + 2 && at[0] <= c.w - hw - 2 && at[1] > 9 && at[1] < c.h - 9 &&
-        !labels.concat(used).some(r => at[0] - hw < r[0] + r[2] && at[0] + hw > r[0] && at[1] - 8 < r[1] + r[3] && at[1] + 8 > r[1]);
+        !labels.concat(markBoxes, used).some(r => at[0] - hw < r[0] + r[2] && at[0] + hw > r[0] && at[1] - 8 < r[1] + r[3] && at[1] + 8 > r[1]);
       // zuerst zur Mitte hin (die Flugzeiten stehen außen), dann gegenüber, dann daneben, dann weiter weg
       const at = [[cx, q[1] + side], [cx, q[1] - side], [q[0] + beside, q[1]], [q[0] - beside, q[1]], [cx, q[1] + side * 1.8], [cx, q[1] - side * 1.8]].find(free) ||
         [cx, Math.max(9, Math.min(c.h - 9, q[1] + side))];
@@ -5851,7 +6388,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   }
   function missionCard() {
     const S = U.S, m = E.missionState(S);
-    if (!m) return '<div class="card"><h3>Alle Aufträge erledigt</h3><p>Der Sternenarm gehört dir. Tagesaufträge findest du weiter unter „Mehr“.</p></div>';
+    if (!m) return U.qx.topCard();                    // die Auftragskette ist durch: Dann steht hier der Kontrakt, der am weitesten ist
     return '<div class="card' + (m.done ? ' act' : '') + '"><div class="card-h"><h3>' + m.m.t + '</h3><span class="k">Auftrag ' + (m.idx + 1) + ' von ' + m.total + '</span></div><p>' + m.m.d + '</p>' +
       (m.need > 1 ? '<div class="pb go"><b style="width:' + Math.round(m.cur / m.need * 100) + '%"></b></div>' : '') +
       '<div class="foot">' + U.gain(m.m.r) + (m.done ? '<button class="btn" data-a="claim">Belohnung abholen</button>'
@@ -5912,7 +6449,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     h += U.x.basis();
     const pi = E.planInfo(S, p);
     if (pi) h += notice(pi.done ? '' : 'plain', 'merk', 'Bauplan: ' + pi.name, U.planText(pi, p), 'data-a="planGo"', '');
-    h += missionCard();
+    h += missionCard() + U.qx.basis();
+    const fr = flagRow(p);                             // das Flaggschiff gehört auf die Basis: Vorher fand man es nur unter „Flotte“ zwischen den Schiffen
+    if (fr) h += '<div class="grp">Flaggschiff</div>' + fr;
     if (S.trader) h += notice('', 'haendler', 'Wanderhändler angedockt', 'Er bleibt noch ' + cd(S.trader.until) + '.', 'data-a="go" data-v="haendler"', 'Angebote');
     const q = queueRows(p, ['bld', 'tech', 'unit']);
     if (q) h += '<div class="grp">In Arbeit</div>' + q;
@@ -6212,18 +6751,44 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       '<div class="sys"><b>System ' + sys + '</b><small>' + zone(sys) + '</small></div>' +
       '<button class="nav-b" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>';
   }
+  /* Zeichen der Karte für Lohnendes: Welche zu sehen sind, wählt man unter der Karte. Die Wahl steht im Spielstand.
+     Freie Welten sind von selbst nur zu sehen, solange gerade eine Kolonie möglich ist. */
+  const MARKS = [['trm', 'Trümmer', 'Trümmerfelder, für die sich der Flug lohnt'], ['beute', 'Beute', 'bekannte Beute: verlassene Außenposten und ausgespähte Lager'], ['welt', 'Freie Welten', 'die größten freien Welten mit Bonus']];
+  U.markOn = function (kind) {
+    const S = U.S, m = S.settings.marks;
+    if (m && typeof m === 'object' && typeof m[kind] === 'boolean') return m[kind];
+    return kind === 'welt' ? S.planets.length < E.maxPlanets(S) : true;
+  };
+  U.marks = function () {                               // je Stand des Spiels einmal rechnen: Seite und Karte fragen im selben Takt
+    const S = U.S;
+    if (!U._marks || U._marks.s !== S || U._marks.t !== S.t) U._marks = { s: S, t: S.t, v: E.mapMarks(S, S.t) };
+    return U._marks.v;
+  };
+  function markLine(sys) {                              // was die Zeichen am gewählten System bedeuten
+    const mk = U.marks().sys[sys] || {}, out = [];
+    if (mk.trm && U.markOn('trm')) out.push('Trümmer mit ' + num(mk.trm) + ' Rohstoffen');
+    if (mk.beute && U.markOn('beute')) out.push('Beute bis ' + num(mk.beute));
+    if (mk.welt && U.markOn('welt')) out.push(mk.welt.typeName + ' auf Platz ' + mk.welt.pos + ' mit ' + mk.welt.fields + ' Feldern, ' + D.TRAIT[mk.welt.trait].text);
+    return out.length ? '<span class="sub fit">Lohnt sich: ' + out.join(', ') + '</span>' : '';
+  }
   function mapView() {
-    const S = U.S, sys = U.ui.gsys, own = S.fleets.filter(f => f.own === 'p'), foes = U.hostile();
+    const S = U.S, sys = U.ui.gsys, own = S.fleets.filter(f => f.own === 'p'), foes = U.hostile(), M = U.marks();
     let h = '<button class="gmap" id="gmap" data-a="mapTap" aria-label="Karte des Sternenarms mit 60 Systemen. Gewählt ist System ' + sys + '. Antippen wählt ein System."><canvas id="mapCv"></canvas><canvas id="mapFx"></canvas></button>' +
+      '<div class="chips mkf" role="group" aria-label="Zeichen auf der Karte">' + MARKS.filter(c => c[0] !== 'welt' || S.planets.length < K.maxPlanets).map(c =>
+        '<button class="chip sm" data-a="mapMark" data-v="' + c[0] + '" aria-pressed="' + U.markOn(c[0]) + '" aria-label="' + c[1] + ' zeigen: ' + c[2] + ', ' + M.n[c[0]] + ' auf der Karte">' + U.markSvg(c[0]) + c[1] +
+        (M.n[c[0]] ? '<b class="num">' + M.n[c[0]] + '</b>' : '') + '</button>').join('') + '</div>' +
       '<button class="row tap cmp" data-a="gview" data-v="system"><span class="pos num">' + sys + '</span><span class="grow"><span class="ttl">Planeten in System ' + sys + '</span>' +
-      '<span class="sub">' + systemSummary(sys) + '</span></span>' + ic('chev', 'go') + '</button>';
+      '<span class="sub">' + systemSummary(sys) + '</span>' + markLine(sys) + '</span>' + ic('chev', 'go') + '</button>';
     if (S.boss) h += bossRow(S.boss, true);
     if (S.inv) for (const n of S.inv.nodes) h += bossRow(n, true);
     for (const f of foes) h += raidCard(f);
     if (own.length) h += '<div class="grp">Unterwegs</div>' + own.map(fleetRow).join('');
     h += '<div class="sec" style="padding-top:12px"><button class="chip sm" data-a="legend" aria-expanded="' + !!U.ui.legend + '">' + (U.ui.legend ? 'Zeichen ausblenden' : 'Zeichen der Karte erklären') + '</button>' +
       (U.ui.legend ? '<ul class="lg" style="margin-top:10px"><li><i class="d own"></i>deine Welten</li><li><i class="d pir"></i>Piraten</li><li><i class="d emp"></i>Imperium</li><li><i class="d cap"></i>Hauptwelt</li>' +
-      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d boss"></i>Bossflotte</li>' + (S.inv && S.inv.nodes.length ? '<li><i class="d boss inv"></i>Schwarm der Stillen</li>' : '') + '</ul>' : '') + '</div>';
+      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d ring"></i>deine Welt wird angegriffen</li><li><i class="d boss"></i>Bossflotte</li>' +
+      (S.inv && S.inv.nodes.length ? '<li><i class="d boss inv"></i>Schwarm der Stillen</li>' : '') +
+      '<li>' + U.markSvg('trm') + 'Trümmerfeld, das den Flug lohnt</li><li>' + U.markSvg('beute') + 'bekannte Beute</li><li>' + U.markSvg('welt') + 'große freie Welt mit Bonus</li></ul>' +
+      '<p class="note" style="margin-top:8px">Was sich lohnt, wächst mit deiner Förderung: Trümmer ab ' + num(M.min.trm) + ', Beute ab ' + num(M.min.beute) + ' Rohstoffen.</p>' : '') + '</div>';
     return h;
   }
   V.galaxie = function () {
@@ -6256,22 +6821,16 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!list.length) return { head: head, body: '<p class="empty">Hier ist noch nichts eingegangen.</p>' };
     const cap = U.ui.msgAll ? list.length : 40;
     let h = '';
-    for (const m of list.slice(0, cap)) h += '<button class="row tap cmp q' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span></span>' +
-      '<span class="when">' + U.clock(m.t) + '</span></button>';
+    /* Jede Zeile lässt sich nach links wischen (ui-sheets.js): Dahinter liegt „Löschen“. Solange die Zeile zu ist, bleibt der Knopf dahinter auch für Vorleser verborgen;
+       „Nachricht löschen“ steht für alle, die nicht wischen, im geöffneten Blatt. */
+    for (const m of list.slice(0, cap)) h += '<div class="swr' + (U.ui.swOpen === m.id ? ' open' : '') + '" data-sw="' + m.id + '">' +
+      '<button class="swr-del" data-a="delMsg" data-id="' + m.id + '" tabindex="-1" aria-hidden="' + (U.ui.swOpen !== m.id) + '" aria-label="Nachricht löschen: ' + esc(m.title) + '"><span>' + ic('loeschen') + 'Löschen</span></button>' +
+      '<button class="row tap cmp q' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span></span>' +
+      '<span class="when">' + U.clock(m.t) + '</span></button></div>';
     if (list.length > cap) h += '<div class="act-row"><button class="btn ghost" data-a="msgAll">' + (list.length - cap) + ' ältere zeigen</button></div>';
-    return { head: head, body: h };
+    return { head: head, body: (S.settings.swiped ? '' : '<p class="tip">' + ic('loeschen') + 'Nach links wischen löscht eine Nachricht.</p>') + h };
   };
-  MORE.auftraege = function () {
-    const S = U.S;
-    let h = missionCard() + '<div class="grp">Tagesaufträge, um Mitternacht gibt es drei neue</div>';
-    E.dailyState(S).forEach((d, i) => {
-      h += '<div class="row cmp"><span class="ico sm">' + ic(d.t.claimed ? 'check' : 'auftrag') + '</span><div class="grow"><div class="ttl">' + d.t.t + '</div>' +
-        (d.t.claimed ? '<div class="sub">Belohnung abgeholt</div>' : '<div class="meta">' + U.gain(d.r) + '<span class="t num">' + d.cur + ' von ' + d.t.n + '</span></div><div class="pb go"><b style="width:' + Math.round(d.cur / d.t.n * 100) + '%"></b></div>') + '</div>' +
-        (d.done && !d.t.claimed ? '<button class="btn sm" data-a="claimDaily" data-i="' + i + '">Abholen</button>' : '') + '</div>';
-    });
-    if (S.planets.length > 1) h += '<div class="sec"><p class="note">Belohnungen gehen ins Lager von ' + esc(U.cur().name) + '.</p></div>';
-    return h;
-  };
+  /* Die Seite „Aufträge“ (Laufbahn, Kontrakte, Tagesaufträge, Wegweiser) steht in ui-quest.js */
   MORE.haendler = function () {
     const S = U.S, p = U.cur(), mk = U.ui.market;
     let h = '<div class="grp">Wanderhändler</div><div class="sec" style="padding-top:8px">';
@@ -6384,12 +6943,13 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       sec('Forschung', 'Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager des gewählten Planeten, das Tempo bestimmt das Labor dort. Der Baum hat drei Äste: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet über dem Baum um.') +
       sec('Ausbau, Werft und Abwehr', 'In den Listen stehen je Zeile Stufe, Kosten und Dauer. Ein Tipp auf die Zeile öffnet die Einzelheiten: bei Gebäuden und Technologien, was die nächste Stufe bringt, bei Schiffen und Abwehranlagen das Modell mit allen Werten. Schiffe und Abwehr baust du gleich in der Liste: „+“ zählt ein Stück dazu, „max“ nimmt alles, was das Lager hergibt, darunter erscheinen Stückzahl, Summe und der Knopf zum Bauen. Die kleine Zahl am Bild ist dein Bestand. Abwehr bleibt am Boden und schützt nur ihren Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.') +
       sec('Offiziere', 'Unter Mehr, Offiziere heuerst du fünf Fachleute mit Relikten an und beförderst sie bis Rang 3. Ihre Boni gelten dauerhaft und für alle Planeten.') +
-      sec('Flaggschiff', 'Unter Flotte stellst du ab Raumwerft 5 ein einziges Flaggschiff in Dienst und rüstest es bis Stufe ' + D.FLAG.max + ' auf. Jede Stufe hebt Angriff, Schild und Hülle um ein Viertel, und alle Schiffe derselben Flotte schießen je Stufe 3 % stärker, solange es im Gefecht steht. Fällt es, wird es geborgen und steht nach kurzer Zeit wieder auf der Heimatwelt, die Stufe bleibt.') +
+      sec('Flaggschiff', 'Auf der Basis und unter Flotte steht ab Raumwerft 3 die Zeile „Flaggschiff“ mit dem, was dafür noch fehlt. Ab Raumwerft 5 stellst du ein einziges Flaggschiff in Dienst und rüstest es bis Stufe ' + D.FLAG.max + ' auf. Jede Stufe hebt Angriff, Schild und Hülle um ein Viertel, und alle Schiffe derselben Flotte schießen je Stufe 3 % stärker, solange es im Gefecht steht. Fällt es, wird es geborgen und steht nach kurzer Zeit wieder auf der Heimatwelt, die Stufe bleibt.') +
       sec('Bossflotten', 'Ab und zu zieht ein starker Piratenverband durch den Sternenarm. Die Karte zeigt ihn als roten Stern. Er wandert alle paar Minuten ein System weiter und verschwindet nach etwa ' + D.BOSS.lifeH + ' Stunden. Schäden bleiben zwischen deinen Angriffen bestehen, du kannst ihn also in mehreren Wellen zermürben. Wer ihn zerschlägt, bekommt seine Ladung und Relikte.') +
       sec('Bauplan', 'Fehlt dir für ein Schiff, eine Abwehranlage, ein Gebäude oder eine Technologie noch etwas, tippe an der gesperrten Zeile auf „merken“. Im Forschungsbaum tippst du die Technologie an und wählst „Als Bauplan merken“. Unter Ausbau steht dann oben dein Bauplan mit allem, was dafür fehlt, bis zum Grund aufgelöst: Braucht eine fehlende Technologie selbst ein höheres Labor, steht das Labor mit drin. Unter Forschung und Gebäude stehen die fehlenden Stufen mit dem Knopf zum Beginnen; was schon läuft, findest du in der Schleife darunter. Ein Punkt am Reiter zeigt, wo noch etwas fehlt (gelb: lässt sich jetzt beginnen), und im Forschungsbaum tragen die betroffenen Technologien eine gelbe Ecke. Gebäude zählen auf dem Planeten, den du gerade gewählt hast. Ist alles erreicht, meldet sich das Spiel. Gemerkt wird immer ein Ziel; ein neues ersetzt das alte, das Kreuz löst es.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist. Unter Flotte stehen oben die Flotten unterwegs, darunter die Schiffe auf dem gewählten Planeten.') +
       sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder unter Flotte auf die Zeile, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
       sec('Galaxie', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Dort kreisen sie um ihre Sonne, und ein Tipp auf einen Planeten öffnet ihn als Ziel. Die Leiste mit den Pfeilen bleibt beim Scrollen oben stehen: Die Pfeile wechseln zum Nachbarsystem, Wischen nach links oder rechts tut dasselbe. Der Streifen darunter ist der ganze Sternenarm, Striche sind Gegner, gelbe Punkte deine Welten; Tippen oder Ziehen springt dorthin, das Haus daneben zurück zum gewählten Planeten. Besetzte Plätze stehen als Zeilen in der Liste, freie als kleine Felder mit Platz und Feldzahl. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
+      sec('Zeichen auf der Karte', 'Neben manchen Systemen stehen kleine Zeichen für das, was sich dort lohnt: helle Bruchstücke für ein Trümmerfeld, eine gelbe Kiste für bekannte Beute (verlassene Außenposten und Lager, die du ausgespäht hast), ein grüner Planet für eine der ' + K.markWorlds + ' größten freien Welten mit Bonus. Was sich lohnt, wächst mit deiner Förderung: Kleinkram verschwindet von der Karte. Unter der Karte blendest du jede Sorte ein und aus, die Zahl daneben sagt, wie viele es gibt. Freie Welten erscheinen von selbst, solange du eine Kolonie gründen kannst. Tippe ein System an, dann steht in der Zeile darunter, was genau dort lohnt. Ein roter Ring um eine deiner Welten heißt: Dort läuft ein Angriff an.') +
       sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück. Jeder Kampfbericht spielt die Schlacht Runde für Runde ab.') +
       sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +
       sec('Kolonien', 'Astrokartografie erlaubt weitere Planeten. Schick ein Siedlerschiff auf einen freien Platz. Innen ist es heiß (viel Solarenergie), außen kalt (viel Helium-3), in der Mitte gibt es die meisten Felder.') +
@@ -6398,8 +6958,12 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       sec('Empfehlung beim Ausbau', 'Unter Ausbau, Gebäude steht oben die Stufe, die ihre Kosten am schnellsten wieder einspielt. Gerechnet wird mit der ganzen Förderung des Planeten, also auch mit dem Strom, den eine Mine braucht oder ein Kraftwerk liefert. Würde die nächste Mine den Strom knapp machen, steht zuerst das Kraftwerk da, gerechnet mit der Mine zusammen. Wer der Empfehlung folgt, hat nie zu wenig Energie. Ist ein Lager halb voll und fasst weniger als acht Stunden Förderung, steht es als zweite Zeile dabei. Im Blatt jeder Mine und jedes Kraftwerks steht die Rechnung für die nächste Stufe.') +
       sec('Imperium', 'Unter Mehr, Imperium hat jeder Planet eine Karte mit Lager, Bauschleife und Empfehlung. „Ausbauen“ beginnt die empfohlene Stufe gleich dort, „Gebäude“ öffnet die ganze Liste des Planeten, ohne dass du ihn wechselst. „Hierher holen“ schickt von allen anderen Planeten die Frachter und Kuriere voll beladen los; sie liefern ab und kehren leer zurück. Ein Tipp auf den Namen wechselt zum Planeten.') +
       sec('Handel', 'Unter Mehr, Handel tauschst du an der Rohstoffbörse einen Rohstoff gegen einen anderen. Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Sie nimmt höchstens den Wert von ' + K.marketHours + ' Stunden deiner Förderung ab; das Kontingent füllt sich binnen eines Tages wieder. Der Wanderhändler kommt alle paar Stunden vorbei und bietet feste Geschäfte an, jedes einmal.') +
-      sec('Meldungen', 'Kurze Meldungen erscheinen unten über der Tableiste und verschwinden von selbst. Sie verdecken keine Schaltfläche: Was darunter liegt, lässt sich weiter antippen. Nur Meldungen mit „Ansehen“ sind selbst ein Knopf und öffnen den Bericht.') +
-      sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge. Damit schließt du laufende Bauten und Forschungen sofort ab oder kaufst beim Wanderhändler ein.');
+      sec('Laufbahn', 'Alles, was du abholst, bringt Verdienste: Hauptaufträge, Kontrakte, Tagesaufträge, Wegweiser, Aufträge der Imperien und Erfolge. Mit genug Verdiensten steigst du einen Dienstgrad auf, vom Schürfer bis zum Sternenmarschall, ' + D.CAREER.max + ' Stufen. Jeder Dienstgrad bringt Relikte, einige einen bleibenden Vorteil: einen vierten Kontrakt, weitere Flottenslots, mehr Förderung, eine Expedition mehr. Der Streifen auf der Basis zeigt, wie weit es bis zum nächsten ist. Unter Mehr, Aufträge öffnet ein Tipp darauf die ganze Laufbahn.') +
+      sec('Kontrakte', 'Unter Mehr, Aufträge stehen immer drei Kontrakte, ab Dienstgrad 5 vier. Sie richten sich nach deinem Stand: eine Mine ausbauen, forschen, Schiffe bauen, ein stärkeres Piratennest schlagen, Trümmer bergen. Eine Frist gibt es nicht. Für jeden abgeholten rückt ein neuer nach. Die Belohnung wächst mit deiner Förderung, ist aber nie höher als die Hälfte dessen, was das Ziel selbst kostet. Passt dir ein Kontrakt nicht, tippe ihn an und tausche ihn: einmal am Tag frei, danach für ein Relikt. Ist die Auftragskette durch, steht auf der Basis der Kontrakt, der am weitesten ist.') +
+      sec('Wegweiser', 'Der dritte Reiter unter Mehr, Aufträge. Wegweiser sind einmalige Aufgaben, die zu Dingen führen, die man leicht übersieht: Flaggschiff, Module, Offiziere, Flottenvorlagen, Daueraufträge, Diplomatie, Megaprojekte, die Sicherung des Spielstands. Sie erscheinen, sobald dein Werk so weit ist. „Zeigen“ führt an die richtige Stelle. Hast du etwas davon schon getan, wartet die Belohnung bereits.') +
+      sec('Meldungen', 'Kurze Meldungen erscheinen unten über der Tableiste und verschwinden von selbst. Sie verdecken keine Schaltfläche: Was darunter liegt, lässt sich weiter antippen. Nur Meldungen mit „Ansehen“ oder „Rückgängig“ sind selbst ein Knopf.') +
+      sec('Nachrichten löschen', 'Wisch eine Nachricht in der Liste nach links: Ein kurzer Zug legt „Löschen“ frei, ein weiter Zug löscht beim Loslassen sofort. Ein paar Sekunden lang holt „Rückgängig“ sie zurück. Wer nicht wischen mag, findet „Nachricht löschen“ auch im geöffneten Bericht.') +
+      sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge, Kontrakte und jeden neuen Dienstgrad. Damit schließt du laufende Bauten und Forschungen sofort ab, heuerst Offiziere an oder kaufst beim Wanderhändler ein.');
   };
   U.MORE = MORE;
   U.helpSec = (t, d) => '<details class="hlp"><summary>' + t + '</summary><p class="note textblock">' + d + '</p></details>';
@@ -6416,7 +6980,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       (n === true ? '<i class="pip"></i>' : n ? '<span class="tag mid">' + n + '</span>' : '') + '</button>';
     return '<div class="tiles">' +
       item('nachrichten', 'funk', 'Kampf- und Spähberichte, Ereignisse', un ? (un > 99 ? '99+' : un) : 0, un + ' ungelesen') +
-      item('auftraege', 'auftrag', 'Auftragskette und drei Tagesaufträge', cl, cl + ' Belohnungen abholbereit') +
+      item('auftraege', 'auftrag', 'Laufbahn, Auftragskette, Kontrakte, Tagesaufträge und Wegweiser', cl, cl + ' Belohnungen abholbereit') +
       item('haendler', 'haendler', 'Rohstoffe tauschen, Angebote des Wanderhändlers', !!S.trader, 'Der Wanderhändler ist da') +
       item('offiziere', 'offizier', 'Für Relikte anheuern: dauerhafte Boni', D.OFFICER_ORDER.some(id => E.officerInfo(S, id).can), 'Du kannst jemanden anheuern oder befördern') +
       item('diplomatie', 'diplomatie', 'Ansehen, Aufträge und Verträge mit den drei Imperien', D.DIP.order.some(f => S.dip && S.dip[f] && S.dip[f].job), 'Ein Auftrag wartet') +
@@ -6965,15 +7529,22 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   };
   A.prodOpen = () => { U.ui.sheet = { type: 'prod' }; };
   A.legend = () => { U.ui.legend = !U.ui.legend; };
+  A.mapMark = d => {                                  // Zeichen der Karte ein- und ausblenden; die Wahl bleibt im Spielstand
+    const S = U.S, m = S.settings.marks && typeof S.settings.marks === 'object' ? S.settings.marks : (S.settings.marks = {});
+    if (['trm', 'beute', 'welt'].indexOf(d.v) >= 0) { m[d.v] = !U.markOn(d.v); U.save(); }
+  };
   A.msgAll = () => { U.ui.msgAll = true; };
   /* Belohnung abholen: Sie geht ins Lager des gewählten Planeten. Passt sie dort nicht hinein, fragt ein Blatt, wohin damit. */
+  /* what: 'mission', 'daily' (i = Platz in der Liste) oder 'con' (i = Nummer des Kontrakts) */
+  const conIdx = id => E.contracts(U.S).findIndex(x => x.c.id === id);
   const rewardOf = sh => {
     if (sh.what === 'daily') { const d = E.dailyState(U.S)[sh.i]; return d && d.done && !d.t.claimed ? d.r : null; }
+    if (sh.what === 'con') { const x = E.contracts(U.S)[conIdx(sh.i)]; return x && x.done ? x.c.r : null; }
     const m = E.missionState(U.S); return m && m.done ? m.m.r : null;
   };
   function claimAt(what, i, p) {
-    const r = what === 'daily' ? E.claimDaily(U.S, p, i) : E.claimMission(U.S, p);
-    if (say(r)) { U.toast('Belohnung im Lager von ' + p.name); U.sfx('coin'); }
+    const r = what === 'daily' ? E.claimDaily(U.S, p, i) : what === 'con' ? E.contractClaim(U.S, p, conIdx(i)) : E.claimMission(U.S, p);
+    if (say(r)) { U.toast('Belohnung im Lager von ' + p.name + U.meritText(r.merit)); U.meritSfx(r.merit); U.save(); }
     return !!(r && r.ok);
   }
   function claimAsk(what, i) {
@@ -6981,6 +7552,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (r && !E.rewardFit(U.S, p, r).ok) U.ui.sheet = { type: 'claim', what: what, i: i };
     else claimAt(what, i, p);
   }
+  U.claimAsk = claimAsk;
   A.claim = () => claimAsk('mission', 0);
   A.claimDaily = d => claimAsk('daily', +d.i);
   A.claimAt = d => { const sh = U.ui.sheet, p = E.planet(U.S, +d.pid); if (sh && sh.type === 'claim' && p && claimAt(sh.what, sh.i, p)) U.ui.sheet = null; };
@@ -7070,7 +7642,27 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };
   A.readAll = () => { for (const m of U.S.msgs) m.read = true; };
-  A.delMsg = d => { U.S.msgs = U.S.msgs.filter(m => m.id !== +d.id); U.ui.sheet = null; };
+  /* Nachricht löschen, mit kurzer Frist zum Zurückholen: Wer wischt, löscht auch einmal die falsche. */
+  U.undos = [];
+  U.delMsg = function (id) {
+    const S = U.S, i = S.msgs.findIndex(m => m.id === id), now = Date.now();
+    if (i < 0) return false;
+    const m = S.msgs.splice(i, 1)[0];
+    U.undos = U.undos.filter(u => now - u.t < 20000).slice(-5); U.undos.push({ m: m, t: now });
+    if (U.ui.swOpen === id) U.ui.swOpen = null;
+    U.toast('Nachricht gelöscht', false, 0, { a: 'undoMsg', label: 'Rückgängig' }).dataset.id = id;
+    return true;
+  };
+  A.delMsg = d => { U.delMsg(+d.id); U.ui.sheet = null; };
+  A.undoMsg = (d, el) => {
+    const S = U.S, k = U.undos.findIndex(u => u.m.id === +d.id), u = k >= 0 ? U.undos.splice(k, 1)[0] : null;
+    if (u && !S.msgs.some(m => m.id === u.m.id)) {      // zurück an ihren Platz: Die Liste ist nach Nummer geordnet, die neueste zuerst
+      let i = S.msgs.findIndex(m => m.id < u.m.id);
+      if (i < 0) i = S.msgs.length;
+      S.msgs.splice(i, 0, u.m);
+    }
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  };
 
   A.market = d => { U.ui.market[d.w] = d.v; if (d.w === 'from') U.ui.qty.market = ''; };
   A.marketPct = d => { const p = U.cur(), from = U.ui.market.from; U.ui.qty.market = String(Math.min(Math.floor(p.res[from] * Number(d.v) / 100), E.marketInfo(U.S, from, U.S.t).max)) || ''; };   // nie mehr, als die Börse gerade abnimmt
@@ -7086,6 +7678,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const ta = U.$('#f-backup'), text = U.ui.sheet.text;
     const fallback = () => { if (ta) { ta.focus(); ta.select(); } U.toast('Text ist markiert. Jetzt kopieren.'); };
     try { navigator.clipboard.writeText(text).then(() => U.toast('Sicherung kopiert'), fallback); } catch (e) { fallback(); }
+    E.noteBackup(U.S);                               // zählt für den Wegweiser „Sicherung“
   };
   A.restore = () => { U.ui.sheet = { type: 'restore', value: '' }; };
   A.rescueOk = () => { U.rescue = null; U.ui.sheet = U.S.intro ? { type: 'welcome' } : null; };
@@ -7114,6 +7707,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   U.bind = function () {
     document.addEventListener('click', e => {
       const el = e.target.closest('[data-a]');
+      if (U.noClick) { U.noClick = false; return; }               // dieser Tipp gehört zu einem Wischer über eine Nachricht oder hat nur eine aufgewischte Zeile zugeklappt
       if (!el || el.disabled) return;
       if (U.swiped && Date.now() - U.swiped < 350) return;       // der Tipp am Ende eines Wischers zählt nicht
       const a = el.dataset.a;
@@ -7150,15 +7744,62 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       const r = arm.getBoundingClientRect(), sys = Math.max(1, Math.min(K.systems, Math.ceil((e.clientX - r.left) / r.width * K.systems)));
       if (sys !== U.ui.gsys) { U.ui.gsys = sys; U.renderMain(true); }
     };
+    /* Nachrichten: nach links wischen. Kurz gezogen bleibt „Löschen“ stehen, weit gezogen wird beim Loslassen gelöscht.
+       Die Zeile folgt dem Finger, deshalb zeichnet die Seite währenddessen nicht neu (U.dragging). Senkrecht scrollt die Liste wie immer. */
+    const SW_OPEN = 92, SW_FAR = 0.55;
+    let sr = null;
+    const swReset = () => { if (sr && sr.lock) { sr.row.style.transform = ''; sr.w.classList.remove('drag', 'far'); } sr = null; U.dragging = false; };
+    const swDown = e => {
+      const open = U.$('.swr.open'), t = e.target.closest ? e.target : null;
+      U.noClick = false; U.dragging = false; sr = null;                          // jede neue Berührung zählt wieder; nur der Tipp, der zu dieser hier gehört, kann entfallen
+      if (open && !(t && t.closest('.swr-del') && open.contains(t))) {            // woanders hingetippt: Die offene Zeile klappt zu. In der Liste passiert sonst nichts, Tableiste und Kopf reagieren wie immer.
+        open.classList.remove('open'); U.ui.swOpen = null; U.noClick = !!(t && t.closest('#main')); return;
+      }
+      const w = !U.ui.sheet && !open && t ? t.closest('.swr') : null;
+      if (w && e.isPrimary !== false) sr = { w: w, row: w.lastElementChild, x: e.clientX, y: e.clientY, lock: false, id: +w.dataset.sw, pos: 0, width: 0 };
+    };
+    const swMove = e => {
+      if (!sr) return;
+      const dx = e.clientX - sr.x, dy = e.clientY - sr.y;
+      if (!sr.lock) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { sr = null; return; }
+        if (dx > -8 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+        sr.lock = true; sr.width = sr.w.offsetWidth; sr.w.classList.add('drag'); U.dragging = true;
+      }
+      sr.pos = Math.max(-sr.width, Math.min(0, dx));
+      sr.row.style.transform = 'translateX(' + sr.pos + 'px)';
+      sr.w.classList.toggle('far', sr.pos < -SW_FAR * sr.width);
+    };
+    const swUp = () => {
+      const s0 = sr; sr = null;
+      if (!s0 || !s0.lock) return;
+      U.noClick = true;                                                          // der Tipp, den manche Geräte am Ende eines Zugs melden, zählt nicht
+      s0.w.classList.remove('drag');
+      if (s0.pos < -SW_OPEN / 2 && !U.S.settings.swiped) { U.S.settings.swiped = true; U.save(); }      // der Hinweis über der Liste hat seinen Dienst getan
+      if (s0.pos < -SW_FAR * s0.width) {                                         // weit gezogen: Zeile fährt hinaus, die Lücke schließt sich, dann ist die Nachricht weg
+        const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const done = () => { U.dragging = false; try { U.delMsg(s0.id); U.sfx('tap'); U.renderAll(true); } catch (err) { U.fail(err, 'Wischen'); } };
+        if (calm) { done(); return; }
+        s0.w.style.height = s0.w.offsetHeight + 'px'; s0.w.classList.add('gone'); s0.row.style.transform = 'translateX(-100%)';
+        requestAnimationFrame(() => { s0.w.style.height = '0px'; });
+        setTimeout(done, 190);
+        return;
+      }
+      const open = s0.pos < -SW_OPEN / 2;
+      s0.row.style.transform = ''; s0.w.classList.remove('far'); s0.w.classList.toggle('open', open);
+      U.ui.swOpen = open ? s0.id : null; U.dragging = false;
+    };
     /* Systemansicht: waagrecht wischen wechselt zum Nachbarsystem (nur klar waagrechte, zügige Züge; senkrecht scrollt wie immer) */
     let sw = null;
     document.addEventListener('pointerdown', e => {
+      swDown(e);
       if (e.target.closest && e.target.closest('#arm')) { drag = true; pickSys(e); return; }
       sw = !U.ui.sheet && e.target.closest && e.target.closest('.swp') ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
     });
-    document.addEventListener('pointermove', e => { if (drag) pickSys(e); });
+    document.addEventListener('pointermove', e => { if (drag) pickSys(e); swMove(e); });
     document.addEventListener('pointerup', e => {
       drag = false;
+      swUp();
       if (!sw) return;
       const dx = e.clientX - sw.x, dy = e.clientY - sw.y, quick = Date.now() - sw.t < 700;
       sw = null;
@@ -7167,7 +7808,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
         if (sys !== U.ui.gsys) { U.ui.gsys = sys; U.swiped = Date.now(); U.renderAll(true); }
       }
     });
-    document.addEventListener('pointercancel', () => { drag = false; sw = null; });
+    document.addEventListener('pointercancel', () => { drag = false; sw = null; swReset(); });
   };
 })();
 
@@ -7297,7 +7938,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return { head: head, body: h + '<div class="sec"><p class="note">' + done + ' von ' + st.length + ' Erfolgen erreicht. Jeder bringt Relikte.</p></div>' };
   };
   A.achTab = d => { U.ui.ach = d.v; };
-  A.achClaim = d => { const r = E.achClaim(U.S, d.id); if (say(r)) { U.toast('+' + r.relikte + (r.relikte === 1 ? ' Relikt' : ' Relikte')); U.sfx('coin'); U.save(); } };
+  A.achClaim = d => { const r = E.achClaim(U.S, d.id); if (say(r)) { U.toast('+' + r.relikte + (r.relikte === 1 ? ' Relikt' : ' Relikte') + U.meritText(r.merit)); U.meritSfx(r.merit); U.save(); } };
 
   /* ================= Ereignisse mit Entscheidung ================= */
   SH.story = function () {
@@ -7503,6 +8144,166 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       sec('Invasion', 'Wenn die Schwarze Werft gefallen ist, fallen die Stillen in fünf Wellen aus dem Tiefraum ein. Ihre Schwärme stehen in Violett auf der Karte, schicken Verbände gegen deine Welten und behalten Schäden wie Bossflotten. Nach der letzten Welle fördern alle Minen dauerhaft 10 % mehr.') +
       sec('Erfolge und Musik', 'Unter Mehr, Erfolge holst du Relikte für erreichte Ziele ab. Die Musik entsteht im Gerät. Naht ein Angreifer, kommt ein Puls dazu, der mit der Nähe schneller wird; läuft ein Kampfbericht, treibt eine schnelle Figur. In den Einstellungen schaltest du sie getrennt von den Tönen ab. Am iPhone bleibt beides stumm, solange der Stummschalter an ist.');
   };
+})();
+
+/* ===== ui-quest.js ===== */
+/* Sternwerk – Oberfläche für Laufbahn, Kontrakte und Wegweiser (seit Version 1.7):
+   die Seite „Aufträge“ unter „Mehr“, die Blätter dazu und die Bausteine für die Basis (U.qx). Die Regeln stehen in world2.js. */
+(function () {
+  'use strict';
+  const U = window.SWUI, E = U.E, D = U.D, ic = U.ic, esc = U.esc, num = U.num, MORE = U.MORE, SH = U.sheets, A = U.actions, Q = U.qx = {};
+  const CR = D.CAREER, hasIcon = id => !!document.getElementById('i-' + id);      // die Symbole stehen als Sprite im Dokument
+  const say = r => { if (r && !r.ok) U.toast(r.err, true); return r && r.ok; };
+  const relic = n => '<span class="c c-relikte">' + ic('relikte') + n + '</span>';
+  const merit = n => '<span class="c mer" title="Verdienste">' + ic('laufbahn') + '+' + n + '<span class="vh"> Verdienste</span></span>';
+  const pct = f => Math.round(Math.max(0, Math.min(1, f)) * 100);
+  const relText = n => n + (n === 1 ? ' Relikt' : ' Relikte');
+  U.meritText = m => (m && m.xp ? ', +' + m.xp + ' Verdienste' : '');
+  U.meritSfx = () => U.sfx('coin');                    // eine Beförderung meldet sich im nächsten Takt selbst, mit eigener Meldung und eigenem Ton
+
+  /* ---------- Wohin „Zeigen“ führt ---------- */
+  const jump = (view, sub) => () => { U.ui.view = view; U.ui.more = null; if (sub) U.ui.sub = sub; };
+  const more = v => () => { U.ui.view = 'mehr'; U.ui.more = v; };
+  const GO = {
+    gebaeude: ['Zu den Gebäuden', jump('ausbau', 'gebaeude')], forschung: ['Zur Forschung', jump('ausbau', 'forschung')], werft: ['Zur Werft', jump('ausbau', 'werft')], abwehr: ['Zur Abwehr', jump('ausbau', 'abwehr')],
+    galaxie: ['Zur Karte', () => { U.ui.view = 'galaxie'; U.ui.more = null; U.ui.gview = 'karte'; }], flotte: ['Zur Flotte', jump('flotte')], basis: ['Zur Basis', jump('basis')],
+    flag: ['Zum Flaggschiff', () => { U.ui.view = 'flotte'; U.ui.more = null; U.ui.sheet = { type: 'flag' }; }],
+    mega: ['Zu den Megaprojekten', more('mega')], diplomatie: ['Zur Diplomatie', more('diplomatie')], offiziere: ['Zu den Offizieren', more('offiziere')], haendler: ['Zur Börse', more('haendler')],
+    imperium: ['Zum Leitstand', more('imperium')], einstellungen: ['Zu den Einstellungen', more('einstellungen')]
+  };
+  const goOf = key => GO[key] || GO.basis;
+  A.questGo = d => { U.ui.sheet = null; goOf(d.v)[1](); };
+
+  /* ---------- Laufbahn ---------- */
+  /* Der Streifen: Abzeichen mit dem Dienstgrad, Titel, Balken bis zum nächsten. Auf der Basis führt er zur Seite „Aufträge“, dort zum Blatt mit allen Dienstgraden.
+     what: für Vorleser, was der Tipp tut (der Streifen selbst nennt den Stand). */
+  function strip(act, what, extra) {
+    const c = E.career(U.S);
+    return '<button class="row tap cmp lb" ' + act + '><span class="lb-g num" aria-hidden="true">' + c.lvl + '</span><span class="grow"><span class="ttl">' + c.title + ' <span class="lv">Dienstgrad ' + c.lvl + (c.honor ? ', ' + c.honor + ' Ehrenzeichen' : '') + '</span></span>' +
+      '<span class="pb go"><b style="width:' + pct(c.cur / c.need) + '%"></b></span><span class="sub num">' + num(c.cur) + ' von ' + num(c.need) + ' Verdiensten' + (c.top ? ' bis zum nächsten Ehrenzeichen' : '') + '<span class="vh">. ' + what + '</span></span></span>' + (extra || '') + ic('chev', 'go') + '</button>';
+  }
+  Q.basis = function () {
+    const S = U.S, m = E.missionState(S), n = E.claimable(S) - (m && m.done ? 1 : 0);       // der Hauptauftrag hat auf der Basis seine eigene Karte
+    return strip('data-a="go" data-v="auftraege"', 'Aufträge öffnen', n > 0 ? '<span class="tag mid">' + n + (n === 1 ? ' Belohnung' : ' Belohnungen') + '</span>' : '');
+  };
+  const perkRow = p => '<li class="' + (p.on ? 'on' : '') + '"><span class="num">' + p.lvl + '</span>' + p.text + (p.on ? ic('check') : '') + '</li>';
+  SH.career = function () {
+    const S = U.S, c = E.career(S), M = CR.merit;
+    let h = '<div class="lb-head"><span class="lb-g big num" aria-hidden="true">' + c.lvl + '</span><div class="grow"><div class="ttl">' + c.title + '</div><div class="mute">Dienstgrad ' + c.lvl + ' von ' + CR.max + (c.honor ? ', ' + c.honor + ' Ehrenzeichen' : '') + '</div></div></div>' +
+      '<div class="pb go"><b style="width:' + pct(c.cur / c.need) + '%"></b></div><p class="num" style="margin-top:6px">' + num(c.cur) + ' von ' + num(c.need) + ' Verdiensten</p>';
+    h += '<h3>' + (c.top ? 'Nächstes Ehrenzeichen' : 'Dienstgrad ' + c.next.lvl + (c.next.title !== c.title ? ': ' + c.next.title : '')) + '</h3><div class="meta">' + relic(c.next.relikte) + (c.next.perk ? '<span>' + E.perkText(c.next.perk) + '</span>' : '') + '</div>' +
+      (c.top ? '<p class="note" style="margin-top:6px">Höher geht es nicht. Deine Verdienste zählen weiter: alle ' + num(CR.honor) + ' gibt es ein Ehrenzeichen.</p>' : '');
+    h += '<h3>Vorteile der Laufbahn</h3><ul class="lb-perks">' + c.perks.map(perkRow).join('') + '</ul>';
+    h += '<h3>Verdienste gibt es für</h3><div class="sum one">' +
+      [['Hauptauftrag', M.mission], ['Kontrakt, je nach Aufwand', M.tier[1] + ' bis ' + M.tier[3]], ['Auftrag eines Imperiums', M.dip], ['Wegweiser', M.way], ['Tagesauftrag', M.daily], ['Erfolg, je Relikt der Belohnung', M.ach]]
+        .map(r => '<div><span>' + r[0] + '</span><span>' + r[1] + '</span></div>').join('') + '</div>';
+    h += '<h3>Dienstgrade</h3><p class="note">' + CR.titles.map((t, i) => t + ' ab ' + (i * 3 + 1)).join(', ') + '. Jeder Dienstgrad bringt Relikte, mit der Zeit mehr.</p>';
+    return { title: 'Laufbahn', body: h };
+  };
+  A.career = () => { U.ui.sheet = { type: 'career' }; };
+
+  /* ---------- Kontrakte ---------- */
+  const CICON = { jagd: 'ziel', beute: 'beute', bergung: 'truemmer', tiefraum: 'tief', welt: 'siedler', punkte: 'rang', mega: 'mega', boss: 'boss', flagg: 'flagg', gunst: 'diplomatie' };
+  function conIcon(c) {
+    const k = c.c, id = k[0] === 'bld' || k[0] === 'tech' ? k[1] : k[0] === 'statd' && String(k[1]).indexOf('built_') === 0 ? String(k[1]).slice(6) : '';
+    return id && /^[a-z0-9_]+$/.test(id) && hasIcon(id) ? id : CICON[c.cat] || 'kontrakt';
+  }
+  /* Balken und Zähler nur, wo es etwas zu zählen gibt: Ein Ziel, das mit einem Schritt erreicht ist (eine Stufe, ein Sieg), ist offen oder erfüllt. */
+  const counts = x => x.steps > 1;
+  const progress = x => (counts(x) ? '<span class="pb go"><b style="width:' + pct(x.frac) + '%"></b></span>' : '');
+  const lvlNow = x => (x.cur > 0 ? 'jetzt Stufe ' + x.cur : x.c.c[0] === 'bld' ? 'noch nicht gebaut' : 'noch nicht erforscht');
+  const count = x => (!counts(x) ? '' : '<span class="t num">' + (x.c.c[0] === 'bld' || x.c.c[0] === 'tech' ? lvlNow(x) : U.short(x.cur) + ' von ' + U.short(x.need)) + '</span>');
+  function conRow(x) {
+    const c = x.c;
+    return '<div class="row cmp con' + (x.done ? ' rdy' : '') + '"><button class="rowb" data-a="contract" data-id="' + c.id + '"><span class="ico sm">' + ic(conIcon(c)) + '</span><span class="grow"><span class="ttl">' + esc(c.t) + '</span>' +
+      '<span class="sub">' + esc(c.d) + '</span><span class="meta">' + U.gain(c.r) + merit(c.xp) + (x.done ? '' : count(x)) + '</span>' + (x.done ? '' : progress(x)) + '</span></button>' +
+      (x.done ? '<button class="btn sm" data-a="claimCon" data-id="' + c.id + '">Abholen</button>' : '<button class="btn ghost sm" data-a="questGo" data-v="' + esc(c.go) + '" aria-label="' + goOf(c.go)[0] + '">Zeigen</button>') + '</div>';
+  }
+  /* Karte für die Basis, wenn die Auftragskette durch ist: der Kontrakt, der am weitesten ist */
+  Q.topCard = function () {
+    const list = E.contracts(U.S).slice().sort((a, b) => (b.done ? 2 : b.frac) - (a.done ? 2 : a.frac)), x = list[0];
+    if (!x) return '';
+    const c = x.c;
+    return '<div class="card' + (x.done ? ' act' : '') + '"><div class="card-h"><h3>' + esc(c.t) + '</h3><span class="k">Kontrakt</span></div><p>' + esc(c.d) + '</p>' + (x.done || !counts(x) ? '' : '<div class="pb go"><b style="width:' + pct(x.frac) + '%"></b></div>') +
+      '<div class="foot">' + U.gain(c.r) + merit(c.xp) + (x.done ? '<button class="btn" data-a="claimCon" data-id="' + c.id + '">Belohnung abholen</button>'
+        : count(x).replace('class="t num"', 'class="mute num"') + '<button class="btn ghost sm" data-a="questGo" data-v="' + esc(c.go) + '">' + goOf(c.go)[0] + '</button>') + '</div></div>';
+  };
+  SH.contract = function (sh) {
+    const S = U.S, x = E.contracts(S).find(y => y.c.id === sh.id);
+    if (!x) return null;
+    const c = x.c, sw = E.swapInfo(S);
+    const body = '<p>' + esc(c.d) + '</p><p class="note" style="margin-top:4px">Auftraggeber: ' + esc(c.who) + '</p>' +
+      (x.done ? '<p class="fit" style="margin-top:10px">Erfüllt. Die Belohnung wartet.</p>' : !counts(x) ? ''
+        : '<div class="pb go" style="margin-top:12px"><b style="width:' + pct(x.frac) + '%"></b></div><p class="num" style="margin-top:6px">' + (c.c[0] === 'bld' || c.c[0] === 'tech' ? (x.cur > 0 ? 'Jetzt Stufe ' + x.cur : c.c[0] === 'bld' ? 'Noch nicht gebaut' : 'Noch nicht erforscht') + ', Ziel ist Stufe ' + x.need : num(x.cur) + ' von ' + num(x.need)) + '</p>') +
+      '<h3>Belohnung</h3><div class="meta">' + U.gain(c.r) + merit(c.xp) + '</div>' +
+      (x.done ? '' : '<p class="note" style="margin-top:14px">Passt dir der Kontrakt nicht, tausch ihn gegen einen anderen. ' + (sw.free ? 'Ein Tausch am Tag ist frei.' : 'Der freie Tausch für heute ist verbraucht, jeder weitere kostet ' + relText(CR.swapCost) + '.') + '</p>');
+    const foot = x.done ? '<button class="btn wide" data-a="claimCon" data-id="' + c.id + '">Belohnung abholen</button>'
+      : '<button class="btn wide" data-a="questGo" data-v="' + esc(c.go) + '">' + goOf(c.go)[0] + '</button>' +
+        '<button class="btn ghost wide" data-a="swapCon" data-id="' + c.id + '"' + (sw.err ? ' disabled' : '') + '>' + ic('tausch') + (sw.free ? 'Tauschen' : 'Tauschen für ' + relText(sw.cost)) + '</button>';
+    return { title: esc(c.t), body: body, foot: foot };
+  };
+  const idx = id => E.contracts(U.S).findIndex(x => x.c.id === +id);
+  A.contract = d => { U.ui.sheet = { type: 'contract', id: +d.id }; };
+  A.claimCon = d => { U.ui.sheet = null; U.claimAsk('con', +d.id); };
+  A.swapCon = d => {
+    const i = idx(d.id), r = i >= 0 ? E.contractSwap(U.S, i) : { ok: false, err: 'Diesen Kontrakt gibt es nicht mehr' };
+    if (say(r)) { U.ui.sheet = { type: 'contract', id: r.c.id }; U.toast('Neuer Kontrakt: ' + r.c.t); U.sfx('tap'); U.save(); }
+  };
+
+  /* ---------- Wegweiser ---------- */
+  const WICON = { flagg: 'flagg', modul: 'modul', stab: 'offizier', boerse: 'haendler', merk: 'merk', vorlage: 'vorlage', dauer: 'dauer', gunst: 'diplomatie', holen: 'imperium', flucht: 'weich', mega: 'mega', tribut: 'ziel', sicher: 'zahnrad' };
+  function wayRow(x) {
+    const w = x.w;
+    if (x.st === 2) return '<div class="row cmp q ach got"><span class="ico sm">' + ic('check') + '</span><div class="grow"><div class="ttl">' + w.t + '</div></div><span class="mute">erledigt</span></div>';
+    return '<div class="row cmp con' + (x.st === 1 ? ' rdy' : '') + '"><span class="ico sm">' + ic(WICON[w.id] || 'weg') + '</span><div class="grow"><div class="ttl">' + w.t + '</div><div class="sub">' + w.d + '</div>' +
+      '<div class="meta">' + relic(w.r) + merit(CR.merit.way) + '</div></div>' +
+      (x.st === 1 ? '<button class="btn sm" data-a="claimWay" data-id="' + w.id + '">Abholen</button>' : '<button class="btn ghost sm" data-a="questGo" data-v="' + w.go + '" aria-label="' + goOf(w.go)[0] + '">Zeigen</button>') + '</div>';
+  }
+  A.claimWay = d => {
+    const r = E.wayClaim(U.S, d.id);
+    if (say(r)) { U.toast('+' + relText(r.relikte) + U.meritText(r.merit)); U.meritSfx(r.merit); U.save(); }
+  };
+
+  /* ---------- Seite „Aufträge“ ---------- */
+  const TABS = [['auf', 'Aufträge'], ['tag', 'Täglich'], ['weg', 'Wegweiser']];
+  function dailyRows() {
+    const S = U.S;
+    let h = '';
+    E.dailyState(S).forEach((d, i) => {
+      h += '<div class="row cmp"><span class="ico sm">' + ic(d.t.claimed ? 'check' : 'auftrag') + '</span><div class="grow"><div class="ttl">' + d.t.t + '</div>' +
+        (d.t.claimed ? '<div class="sub">Belohnung abgeholt</div>' : '<div class="meta">' + U.gain(d.r) + merit(CR.merit.daily) + '<span class="t num">' + d.cur + ' von ' + d.t.n + '</span></div><div class="pb go"><b style="width:' + Math.round(d.cur / d.t.n * 100) + '%"></b></div>') + '</div>' +
+        (d.done && !d.t.claimed ? '<button class="btn sm" data-a="claimDaily" data-i="' + i + '">Abholen</button>' : '') + '</div>';
+    });
+    return h;
+  }
+  MORE.auftraege = function () {
+    const S = U.S, tab = TABS.some(t => t[0] === U.ui.qtab) ? U.ui.qtab : 'auf', ms = E.missionState(S), cs = E.contracts(S), ways = E.wayList(S), daily = E.dailyState(S);
+    const open = { auf: (ms && ms.done ? 1 : 0) + cs.filter(x => x.done).length, tag: daily.filter(d => d.done && !d.t.claimed).length, weg: ways.filter(x => x.st === 1).length };
+    const head = '<div class="seg nw" role="tablist">' + TABS.map(t => '<button role="tab" data-a="qtab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '"' + (open[t[0]] ? ' aria-label="' + t[1] + ', ' + open[t[0]] + ' abholbereit"' : '') + '>' + t[1] +
+      (open[t[0]] ? '<span class="tag mid">' + open[t[0]] + '</span>' : '') + '</button>').join('') + '</div>';
+    const dest = S.planets.length > 1 ? '<div class="sec"><p class="note">Rohstoffe gehen ins Lager von ' + esc(U.cur().name) + '.</p></div>' : '';
+    let h = strip('data-a="career"', 'Laufbahn ansehen');
+    if (tab === 'auf') {
+      h += (ms ? U.missionCard() : '') + '<div class="grp">Kontrakte' + (cs.length ? ', ' + cs.length + ' offen' : '') + '</div>' +
+        (cs.length ? cs.map(conRow).join('') : '<p class="empty">Gleich kommen neue herein.</p>') +
+        '<div class="sec"><p class="note">Für jeden abgeholten Kontrakt rückt ein neuer nach. Antippen zeigt Einzelheiten, dort lässt er sich auch tauschen. Die grünen Winkel sind Verdienste für deine Laufbahn.</p></div>' + dest;
+    } else if (tab === 'tag') {
+      h += '<div class="grp">Tagesaufträge, um Mitternacht gibt es drei neue</div>' + dailyRows() + dest;
+    } else {
+      const rdy = ways.filter(x => x.st === 1), todo = ways.filter(x => x.st === 0), got = ways.filter(x => x.st === 2);
+      if (rdy.length) h += '<div class="grp">Erfüllt, Belohnung wartet</div>' + rdy.map(wayRow).join('');
+      if (todo.length) h += '<div class="grp">Schon ausprobiert?</div>' + todo.map(wayRow).join('');
+      if (!rdy.length && !todo.length) h += '<p class="empty">' + (got.length ? 'Alle Wegweiser bis hierher sind erledigt.' : 'Noch ist keiner da.') + ' Neue erscheinen, sobald dein Werk so weit ist.</p>';
+      if (got.length) h += '<div class="grp">Erledigt, ' + got.length + ' von ' + D.WAY.length + '</div>' + got.map(wayRow).join('');
+      h += '<div class="sec"><p class="note">Wegweiser führen zu Dingen, die man leicht übersieht. Jeder zählt einmal.</p></div>';
+    }
+    return { head: head, body: h };
+  };
+  A.qtab = d => { U.ui.qtab = d.v; };
+
+  /* Nachricht über eine Beförderung: führt zur Laufbahn */
+  const foot0 = U.x.msgFoot;
+  U.x.msgFoot = d => foot0(d) + (d && d.kind === 'rank' ? '<button class="btn wide" data-a="career">Laufbahn ansehen</button>' : '');
 })();
 
 /* ===== ui-music.js ===== */

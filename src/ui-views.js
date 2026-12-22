@@ -80,7 +80,7 @@
   }
   function missionCard() {
     const S = U.S, m = E.missionState(S);
-    if (!m) return '<div class="card"><h3>Alle Aufträge erledigt</h3><p>Der Sternenarm gehört dir. Tagesaufträge findest du weiter unter „Mehr“.</p></div>';
+    if (!m) return U.qx.topCard();                    // die Auftragskette ist durch: Dann steht hier der Kontrakt, der am weitesten ist
     return '<div class="card' + (m.done ? ' act' : '') + '"><div class="card-h"><h3>' + m.m.t + '</h3><span class="k">Auftrag ' + (m.idx + 1) + ' von ' + m.total + '</span></div><p>' + m.m.d + '</p>' +
       (m.need > 1 ? '<div class="pb go"><b style="width:' + Math.round(m.cur / m.need * 100) + '%"></b></div>' : '') +
       '<div class="foot">' + U.gain(m.m.r) + (m.done ? '<button class="btn" data-a="claim">Belohnung abholen</button>'
@@ -141,7 +141,9 @@
     h += U.x.basis();
     const pi = E.planInfo(S, p);
     if (pi) h += notice(pi.done ? '' : 'plain', 'merk', 'Bauplan: ' + pi.name, U.planText(pi, p), 'data-a="planGo"', '');
-    h += missionCard();
+    h += missionCard() + U.qx.basis();
+    const fr = flagRow(p);                             // das Flaggschiff gehört auf die Basis: Vorher fand man es nur unter „Flotte“ zwischen den Schiffen
+    if (fr) h += '<div class="grp">Flaggschiff</div>' + fr;
     if (S.trader) h += notice('', 'haendler', 'Wanderhändler angedockt', 'Er bleibt noch ' + cd(S.trader.until) + '.', 'data-a="go" data-v="haendler"', 'Angebote');
     const q = queueRows(p, ['bld', 'tech', 'unit']);
     if (q) h += '<div class="grp">In Arbeit</div>' + q;
@@ -441,18 +443,44 @@
       '<div class="sys"><b>System ' + sys + '</b><small>' + zone(sys) + '</small></div>' +
       '<button class="nav-b" data-a="gsys" data-d="1" aria-label="Nächstes System"' + (sys >= K.systems ? ' disabled' : '') + '>' + ic('chev') + '</button></div>';
   }
+  /* Zeichen der Karte für Lohnendes: Welche zu sehen sind, wählt man unter der Karte. Die Wahl steht im Spielstand.
+     Freie Welten sind von selbst nur zu sehen, solange gerade eine Kolonie möglich ist. */
+  const MARKS = [['trm', 'Trümmer', 'Trümmerfelder, für die sich der Flug lohnt'], ['beute', 'Beute', 'bekannte Beute: verlassene Außenposten und ausgespähte Lager'], ['welt', 'Freie Welten', 'die größten freien Welten mit Bonus']];
+  U.markOn = function (kind) {
+    const S = U.S, m = S.settings.marks;
+    if (m && typeof m === 'object' && typeof m[kind] === 'boolean') return m[kind];
+    return kind === 'welt' ? S.planets.length < E.maxPlanets(S) : true;
+  };
+  U.marks = function () {                               // je Stand des Spiels einmal rechnen: Seite und Karte fragen im selben Takt
+    const S = U.S;
+    if (!U._marks || U._marks.s !== S || U._marks.t !== S.t) U._marks = { s: S, t: S.t, v: E.mapMarks(S, S.t) };
+    return U._marks.v;
+  };
+  function markLine(sys) {                              // was die Zeichen am gewählten System bedeuten
+    const mk = U.marks().sys[sys] || {}, out = [];
+    if (mk.trm && U.markOn('trm')) out.push('Trümmer mit ' + num(mk.trm) + ' Rohstoffen');
+    if (mk.beute && U.markOn('beute')) out.push('Beute bis ' + num(mk.beute));
+    if (mk.welt && U.markOn('welt')) out.push(mk.welt.typeName + ' auf Platz ' + mk.welt.pos + ' mit ' + mk.welt.fields + ' Feldern, ' + D.TRAIT[mk.welt.trait].text);
+    return out.length ? '<span class="sub fit">Lohnt sich: ' + out.join(', ') + '</span>' : '';
+  }
   function mapView() {
-    const S = U.S, sys = U.ui.gsys, own = S.fleets.filter(f => f.own === 'p'), foes = U.hostile();
+    const S = U.S, sys = U.ui.gsys, own = S.fleets.filter(f => f.own === 'p'), foes = U.hostile(), M = U.marks();
     let h = '<button class="gmap" id="gmap" data-a="mapTap" aria-label="Karte des Sternenarms mit 60 Systemen. Gewählt ist System ' + sys + '. Antippen wählt ein System."><canvas id="mapCv"></canvas><canvas id="mapFx"></canvas></button>' +
+      '<div class="chips mkf" role="group" aria-label="Zeichen auf der Karte">' + MARKS.filter(c => c[0] !== 'welt' || S.planets.length < K.maxPlanets).map(c =>
+        '<button class="chip sm" data-a="mapMark" data-v="' + c[0] + '" aria-pressed="' + U.markOn(c[0]) + '" aria-label="' + c[1] + ' zeigen: ' + c[2] + ', ' + M.n[c[0]] + ' auf der Karte">' + U.markSvg(c[0]) + c[1] +
+        (M.n[c[0]] ? '<b class="num">' + M.n[c[0]] + '</b>' : '') + '</button>').join('') + '</div>' +
       '<button class="row tap cmp" data-a="gview" data-v="system"><span class="pos num">' + sys + '</span><span class="grow"><span class="ttl">Planeten in System ' + sys + '</span>' +
-      '<span class="sub">' + systemSummary(sys) + '</span></span>' + ic('chev', 'go') + '</button>';
+      '<span class="sub">' + systemSummary(sys) + '</span>' + markLine(sys) + '</span>' + ic('chev', 'go') + '</button>';
     if (S.boss) h += bossRow(S.boss, true);
     if (S.inv) for (const n of S.inv.nodes) h += bossRow(n, true);
     for (const f of foes) h += raidCard(f);
     if (own.length) h += '<div class="grp">Unterwegs</div>' + own.map(fleetRow).join('');
     h += '<div class="sec" style="padding-top:12px"><button class="chip sm" data-a="legend" aria-expanded="' + !!U.ui.legend + '">' + (U.ui.legend ? 'Zeichen ausblenden' : 'Zeichen der Karte erklären') + '</button>' +
       (U.ui.legend ? '<ul class="lg" style="margin-top:10px"><li><i class="d own"></i>deine Welten</li><li><i class="d pir"></i>Piraten</li><li><i class="d emp"></i>Imperium</li><li><i class="d cap"></i>Hauptwelt</li>' +
-      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d boss"></i>Bossflotte</li>' + (S.inv && S.inv.nodes.length ? '<li><i class="d boss inv"></i>Schwarm der Stillen</li>' : '') + '</ul>' : '') + '</div>';
+      '<li><i class="d f1"></i>Hinflug</li><li><i class="d f2"></i>Rückflug</li><li><i class="d f3"></i>Angriff auf dich</li><li><i class="d ring"></i>deine Welt wird angegriffen</li><li><i class="d boss"></i>Bossflotte</li>' +
+      (S.inv && S.inv.nodes.length ? '<li><i class="d boss inv"></i>Schwarm der Stillen</li>' : '') +
+      '<li>' + U.markSvg('trm') + 'Trümmerfeld, das den Flug lohnt</li><li>' + U.markSvg('beute') + 'bekannte Beute</li><li>' + U.markSvg('welt') + 'große freie Welt mit Bonus</li></ul>' +
+      '<p class="note" style="margin-top:8px">Was sich lohnt, wächst mit deiner Förderung: Trümmer ab ' + num(M.min.trm) + ', Beute ab ' + num(M.min.beute) + ' Rohstoffen.</p>' : '') + '</div>';
     return h;
   }
   V.galaxie = function () {
@@ -485,22 +513,16 @@
     if (!list.length) return { head: head, body: '<p class="empty">Hier ist noch nichts eingegangen.</p>' };
     const cap = U.ui.msgAll ? list.length : 40;
     let h = '';
-    for (const m of list.slice(0, cap)) h += '<button class="row tap cmp q' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span></span>' +
-      '<span class="when">' + U.clock(m.t) + '</span></button>';
+    /* Jede Zeile lässt sich nach links wischen (ui-sheets.js): Dahinter liegt „Löschen“. Solange die Zeile zu ist, bleibt der Knopf dahinter auch für Vorleser verborgen;
+       „Nachricht löschen“ steht für alle, die nicht wischen, im geöffneten Blatt. */
+    for (const m of list.slice(0, cap)) h += '<div class="swr' + (U.ui.swOpen === m.id ? ' open' : '') + '" data-sw="' + m.id + '">' +
+      '<button class="swr-del" data-a="delMsg" data-id="' + m.id + '" tabindex="-1" aria-hidden="' + (U.ui.swOpen !== m.id) + '" aria-label="Nachricht löschen: ' + esc(m.title) + '"><span>' + ic('loeschen') + 'Löschen</span></button>' +
+      '<button class="row tap cmp q' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span></span>' +
+      '<span class="when">' + U.clock(m.t) + '</span></button></div>';
     if (list.length > cap) h += '<div class="act-row"><button class="btn ghost" data-a="msgAll">' + (list.length - cap) + ' ältere zeigen</button></div>';
-    return { head: head, body: h };
+    return { head: head, body: (S.settings.swiped ? '' : '<p class="tip">' + ic('loeschen') + 'Nach links wischen löscht eine Nachricht.</p>') + h };
   };
-  MORE.auftraege = function () {
-    const S = U.S;
-    let h = missionCard() + '<div class="grp">Tagesaufträge, um Mitternacht gibt es drei neue</div>';
-    E.dailyState(S).forEach((d, i) => {
-      h += '<div class="row cmp"><span class="ico sm">' + ic(d.t.claimed ? 'check' : 'auftrag') + '</span><div class="grow"><div class="ttl">' + d.t.t + '</div>' +
-        (d.t.claimed ? '<div class="sub">Belohnung abgeholt</div>' : '<div class="meta">' + U.gain(d.r) + '<span class="t num">' + d.cur + ' von ' + d.t.n + '</span></div><div class="pb go"><b style="width:' + Math.round(d.cur / d.t.n * 100) + '%"></b></div>') + '</div>' +
-        (d.done && !d.t.claimed ? '<button class="btn sm" data-a="claimDaily" data-i="' + i + '">Abholen</button>' : '') + '</div>';
-    });
-    if (S.planets.length > 1) h += '<div class="sec"><p class="note">Belohnungen gehen ins Lager von ' + esc(U.cur().name) + '.</p></div>';
-    return h;
-  };
+  /* Die Seite „Aufträge“ (Laufbahn, Kontrakte, Tagesaufträge, Wegweiser) steht in ui-quest.js */
   MORE.haendler = function () {
     const S = U.S, p = U.cur(), mk = U.ui.market;
     let h = '<div class="grp">Wanderhändler</div><div class="sec" style="padding-top:8px">';
@@ -613,12 +635,13 @@
       sec('Forschung', 'Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager des gewählten Planeten, das Tempo bestimmt das Labor dort. Der Baum hat drei Äste: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet über dem Baum um.') +
       sec('Ausbau, Werft und Abwehr', 'In den Listen stehen je Zeile Stufe, Kosten und Dauer. Ein Tipp auf die Zeile öffnet die Einzelheiten: bei Gebäuden und Technologien, was die nächste Stufe bringt, bei Schiffen und Abwehranlagen das Modell mit allen Werten. Schiffe und Abwehr baust du gleich in der Liste: „+“ zählt ein Stück dazu, „max“ nimmt alles, was das Lager hergibt, darunter erscheinen Stückzahl, Summe und der Knopf zum Bauen. Die kleine Zahl am Bild ist dein Bestand. Abwehr bleibt am Boden und schützt nur ihren Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.') +
       sec('Offiziere', 'Unter Mehr, Offiziere heuerst du fünf Fachleute mit Relikten an und beförderst sie bis Rang 3. Ihre Boni gelten dauerhaft und für alle Planeten.') +
-      sec('Flaggschiff', 'Unter Flotte stellst du ab Raumwerft 5 ein einziges Flaggschiff in Dienst und rüstest es bis Stufe ' + D.FLAG.max + ' auf. Jede Stufe hebt Angriff, Schild und Hülle um ein Viertel, und alle Schiffe derselben Flotte schießen je Stufe 3 % stärker, solange es im Gefecht steht. Fällt es, wird es geborgen und steht nach kurzer Zeit wieder auf der Heimatwelt, die Stufe bleibt.') +
+      sec('Flaggschiff', 'Auf der Basis und unter Flotte steht ab Raumwerft 3 die Zeile „Flaggschiff“ mit dem, was dafür noch fehlt. Ab Raumwerft 5 stellst du ein einziges Flaggschiff in Dienst und rüstest es bis Stufe ' + D.FLAG.max + ' auf. Jede Stufe hebt Angriff, Schild und Hülle um ein Viertel, und alle Schiffe derselben Flotte schießen je Stufe 3 % stärker, solange es im Gefecht steht. Fällt es, wird es geborgen und steht nach kurzer Zeit wieder auf der Heimatwelt, die Stufe bleibt.') +
       sec('Bossflotten', 'Ab und zu zieht ein starker Piratenverband durch den Sternenarm. Die Karte zeigt ihn als roten Stern. Er wandert alle paar Minuten ein System weiter und verschwindet nach etwa ' + D.BOSS.lifeH + ' Stunden. Schäden bleiben zwischen deinen Angriffen bestehen, du kannst ihn also in mehreren Wellen zermürben. Wer ihn zerschlägt, bekommt seine Ladung und Relikte.') +
       sec('Bauplan', 'Fehlt dir für ein Schiff, eine Abwehranlage, ein Gebäude oder eine Technologie noch etwas, tippe an der gesperrten Zeile auf „merken“. Im Forschungsbaum tippst du die Technologie an und wählst „Als Bauplan merken“. Unter Ausbau steht dann oben dein Bauplan mit allem, was dafür fehlt, bis zum Grund aufgelöst: Braucht eine fehlende Technologie selbst ein höheres Labor, steht das Labor mit drin. Unter Forschung und Gebäude stehen die fehlenden Stufen mit dem Knopf zum Beginnen; was schon läuft, findest du in der Schleife darunter. Ein Punkt am Reiter zeigt, wo noch etwas fehlt (gelb: lässt sich jetzt beginnen), und im Forschungsbaum tragen die betroffenen Technologien eine gelbe Ecke. Gebäude zählen auf dem Planeten, den du gerade gewählt hast. Ist alles erreicht, meldet sich das Spiel. Gemerkt wird immer ein Ziel; ein neues ersetzt das alte, das Kreuz löst es.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist. Unter Flotte stehen oben die Flotten unterwegs, darunter die Schiffe auf dem gewählten Planeten.') +
       sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder unter Flotte auf die Zeile, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
       sec('Galaxie', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Dort kreisen sie um ihre Sonne, und ein Tipp auf einen Planeten öffnet ihn als Ziel. Die Leiste mit den Pfeilen bleibt beim Scrollen oben stehen: Die Pfeile wechseln zum Nachbarsystem, Wischen nach links oder rechts tut dasselbe. Der Streifen darunter ist der ganze Sternenarm, Striche sind Gegner, gelbe Punkte deine Welten; Tippen oder Ziehen springt dorthin, das Haus daneben zurück zum gewählten Planeten. Besetzte Plätze stehen als Zeilen in der Liste, freie als kleine Felder mit Platz und Feldzahl. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
+      sec('Zeichen auf der Karte', 'Neben manchen Systemen stehen kleine Zeichen für das, was sich dort lohnt: helle Bruchstücke für ein Trümmerfeld, eine gelbe Kiste für bekannte Beute (verlassene Außenposten und Lager, die du ausgespäht hast), ein grüner Planet für eine der ' + K.markWorlds + ' größten freien Welten mit Bonus. Was sich lohnt, wächst mit deiner Förderung: Kleinkram verschwindet von der Karte. Unter der Karte blendest du jede Sorte ein und aus, die Zahl daneben sagt, wie viele es gibt. Freie Welten erscheinen von selbst, solange du eine Kolonie gründen kannst. Tippe ein System an, dann steht in der Zeile darunter, was genau dort lohnt. Ein roter Ring um eine deiner Welten heißt: Dort läuft ein Angriff an.') +
       sec('Kampf', 'Bis zu sechs Runden. Jede Einheit feuert pro Runde auf ein zufälliges Ziel, Schilde laden sich jede Runde neu auf. Gewinnt der Angreifer, nimmt er bis zur Hälfte der Rohstoffe mit, soweit der Laderaum reicht. 30 % der zerstörten Schiffe bleiben als Trümmerfeld zurück. Jeder Kampfbericht spielt die Schlacht Runde für Runde ab.') +
       sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +
       sec('Kolonien', 'Astrokartografie erlaubt weitere Planeten. Schick ein Siedlerschiff auf einen freien Platz. Innen ist es heiß (viel Solarenergie), außen kalt (viel Helium-3), in der Mitte gibt es die meisten Felder.') +
@@ -627,8 +650,12 @@
       sec('Empfehlung beim Ausbau', 'Unter Ausbau, Gebäude steht oben die Stufe, die ihre Kosten am schnellsten wieder einspielt. Gerechnet wird mit der ganzen Förderung des Planeten, also auch mit dem Strom, den eine Mine braucht oder ein Kraftwerk liefert. Würde die nächste Mine den Strom knapp machen, steht zuerst das Kraftwerk da, gerechnet mit der Mine zusammen. Wer der Empfehlung folgt, hat nie zu wenig Energie. Ist ein Lager halb voll und fasst weniger als acht Stunden Förderung, steht es als zweite Zeile dabei. Im Blatt jeder Mine und jedes Kraftwerks steht die Rechnung für die nächste Stufe.') +
       sec('Imperium', 'Unter Mehr, Imperium hat jeder Planet eine Karte mit Lager, Bauschleife und Empfehlung. „Ausbauen“ beginnt die empfohlene Stufe gleich dort, „Gebäude“ öffnet die ganze Liste des Planeten, ohne dass du ihn wechselst. „Hierher holen“ schickt von allen anderen Planeten die Frachter und Kuriere voll beladen los; sie liefern ab und kehren leer zurück. Ein Tipp auf den Namen wechselt zum Planeten.') +
       sec('Handel', 'Unter Mehr, Handel tauschst du an der Rohstoffbörse einen Rohstoff gegen einen anderen. Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Sie nimmt höchstens den Wert von ' + K.marketHours + ' Stunden deiner Förderung ab; das Kontingent füllt sich binnen eines Tages wieder. Der Wanderhändler kommt alle paar Stunden vorbei und bietet feste Geschäfte an, jedes einmal.') +
-      sec('Meldungen', 'Kurze Meldungen erscheinen unten über der Tableiste und verschwinden von selbst. Sie verdecken keine Schaltfläche: Was darunter liegt, lässt sich weiter antippen. Nur Meldungen mit „Ansehen“ sind selbst ein Knopf und öffnen den Bericht.') +
-      sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge. Damit schließt du laufende Bauten und Forschungen sofort ab oder kaufst beim Wanderhändler ein.');
+      sec('Laufbahn', 'Alles, was du abholst, bringt Verdienste: Hauptaufträge, Kontrakte, Tagesaufträge, Wegweiser, Aufträge der Imperien und Erfolge. Mit genug Verdiensten steigst du einen Dienstgrad auf, vom Schürfer bis zum Sternenmarschall, ' + D.CAREER.max + ' Stufen. Jeder Dienstgrad bringt Relikte, einige einen bleibenden Vorteil: einen vierten Kontrakt, weitere Flottenslots, mehr Förderung, eine Expedition mehr. Der Streifen auf der Basis zeigt, wie weit es bis zum nächsten ist. Unter Mehr, Aufträge öffnet ein Tipp darauf die ganze Laufbahn.') +
+      sec('Kontrakte', 'Unter Mehr, Aufträge stehen immer drei Kontrakte, ab Dienstgrad 5 vier. Sie richten sich nach deinem Stand: eine Mine ausbauen, forschen, Schiffe bauen, ein stärkeres Piratennest schlagen, Trümmer bergen. Eine Frist gibt es nicht. Für jeden abgeholten rückt ein neuer nach. Die Belohnung wächst mit deiner Förderung, ist aber nie höher als die Hälfte dessen, was das Ziel selbst kostet. Passt dir ein Kontrakt nicht, tippe ihn an und tausche ihn: einmal am Tag frei, danach für ein Relikt. Ist die Auftragskette durch, steht auf der Basis der Kontrakt, der am weitesten ist.') +
+      sec('Wegweiser', 'Der dritte Reiter unter Mehr, Aufträge. Wegweiser sind einmalige Aufgaben, die zu Dingen führen, die man leicht übersieht: Flaggschiff, Module, Offiziere, Flottenvorlagen, Daueraufträge, Diplomatie, Megaprojekte, die Sicherung des Spielstands. Sie erscheinen, sobald dein Werk so weit ist. „Zeigen“ führt an die richtige Stelle. Hast du etwas davon schon getan, wartet die Belohnung bereits.') +
+      sec('Meldungen', 'Kurze Meldungen erscheinen unten über der Tableiste und verschwinden von selbst. Sie verdecken keine Schaltfläche: Was darunter liegt, lässt sich weiter antippen. Nur Meldungen mit „Ansehen“ oder „Rückgängig“ sind selbst ein Knopf.') +
+      sec('Nachrichten löschen', 'Wisch eine Nachricht in der Liste nach links: Ein kurzer Zug legt „Löschen“ frei, ein weiter Zug löscht beim Loslassen sofort. Ein paar Sekunden lang holt „Rückgängig“ sie zurück. Wer nicht wischen mag, findet „Nachricht löschen“ auch im geöffneten Bericht.') +
+      sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge, Kontrakte und jeden neuen Dienstgrad. Damit schließt du laufende Bauten und Forschungen sofort ab, heuerst Offiziere an oder kaufst beim Wanderhändler ein.');
   };
   U.MORE = MORE;
   U.helpSec = (t, d) => '<details class="hlp"><summary>' + t + '</summary><p class="note textblock">' + d + '</p></details>';
@@ -645,7 +672,7 @@
       (n === true ? '<i class="pip"></i>' : n ? '<span class="tag mid">' + n + '</span>' : '') + '</button>';
     return '<div class="tiles">' +
       item('nachrichten', 'funk', 'Kampf- und Spähberichte, Ereignisse', un ? (un > 99 ? '99+' : un) : 0, un + ' ungelesen') +
-      item('auftraege', 'auftrag', 'Auftragskette und drei Tagesaufträge', cl, cl + ' Belohnungen abholbereit') +
+      item('auftraege', 'auftrag', 'Laufbahn, Auftragskette, Kontrakte, Tagesaufträge und Wegweiser', cl, cl + ' Belohnungen abholbereit') +
       item('haendler', 'haendler', 'Rohstoffe tauschen, Angebote des Wanderhändlers', !!S.trader, 'Der Wanderhändler ist da') +
       item('offiziere', 'offizier', 'Für Relikte anheuern: dauerhafte Boni', D.OFFICER_ORDER.some(id => E.officerInfo(S, id).can), 'Du kannst jemanden anheuern oder befördern') +
       item('diplomatie', 'diplomatie', 'Ansehen, Aufträge und Verträge mit den drei Imperien', D.DIP.order.some(f => S.dip && S.dip[f] && S.dip[f].job), 'Ein Auftrag wartet') +

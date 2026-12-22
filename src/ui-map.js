@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const U = window.SWUI, E = U.E, D = U.D, K = D.K, N = K.systems, TAU = Math.PI * 2;
-  const C = { ivory: '240,233,216', amber: '242,177,58', red: '243,118,90', mute: '156,180,186', violet: '200,182,246' };
+  const C = { ivory: '240,233,216', amber: '242,177,58', red: '243,118,90', mute: '156,180,186', violet: '200,182,246', green: '134,214,176' };
   const calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   U.mapFlashes = [];                                    // {sys, t, bad}: kurzes Aufblitzen, wenn irgendwo gekämpft wurde
 
@@ -48,7 +48,34 @@
     const e = P(hi); g.lineTo(e[0], e[1]);
   }
 
-  let labels = [];                                      // Flächen der Gebietsnamen, damit andere Beschriftung ausweicht
+  /* Zeichen für Lohnendes neben einem System. Dieselben Formen gibt U.markSvg für die Auswahl unter der Karte und die Erklärung aus,
+     damit dort genau das steht, was auf der Karte zu sehen ist. Maße um den Mittelpunkt, etwa 10 Punkt groß. */
+  const SHARDS = [[-4.6, -1.4, -1.6, -4.6, 0.7, -1.9, -2.3, 1], [1.9, -4.1, 4.9, -2.3, 3.5, 0.8, 1.1, -0.9], [-1.7, 2.3, 1.6, 1.2, 3.3, 4.3, -0.5, 4.7]];      // drei Bruchstücke
+  const CRATE = [-4.2, -3.4, 8.4, 6.8], LID = [-4.2, -1.1, 8.4, 1.1], LATCH = [-0.9, -1.1, 1.8, 2.6];                                                    // Kiste mit Deckel und Schloss
+  const GLYPH = ['trm', 'beute', 'welt'];
+  function glyph(g, kind, x, y) {
+    g.fillStyle = 'rgba(14,34,43,.9)'; g.beginPath(); g.arc(x, y, 7.2, 0, TAU); g.fill();
+    if (kind === 'trm') {
+      g.fillStyle = 'rgb(' + C.ivory + ')';
+      for (const s of SHARDS) { g.beginPath(); g.moveTo(x + s[0], y + s[1]); for (let i = 2; i < s.length; i += 2) g.lineTo(x + s[i], y + s[i + 1]); g.closePath(); g.fill(); }
+    } else if (kind === 'beute') {
+      g.fillStyle = 'rgb(' + C.amber + ')'; g.fillRect(x + CRATE[0], y + CRATE[1], CRATE[2], CRATE[3]);
+      g.fillStyle = '#0E222B'; g.fillRect(x + LID[0], y + LID[1], LID[2], LID[3]); g.fillRect(x + LATCH[0], y + LATCH[1], LATCH[2], LATCH[3]);
+    } else {
+      g.fillStyle = 'rgb(' + C.green + ')'; g.beginPath(); g.arc(x, y, 2.9, 0, TAU); g.fill();
+      g.strokeStyle = 'rgb(' + C.green + ')'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, 5.9, 1.9, -0.4, 0, TAU); g.stroke();
+    }
+  }
+  U.markSvg = function (kind) {
+    const pts = s => { let o = ''; for (let i = 0; i < s.length; i += 2) o += (i ? ' ' : '') + s[i] + ',' + s[i + 1]; return o; };
+    const rect = (r, cls) => '<rect x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '"' + (cls ? ' class="' + cls + '"' : '') + '/>';
+    return '<svg class="mk mk-' + kind + '" viewBox="-7 -7 14 14" aria-hidden="true">' +
+      (kind === 'trm' ? SHARDS.map(s => '<polygon points="' + pts(s) + '"/>').join('')
+        : kind === 'beute' ? rect(CRATE) + rect(LID, 'cut') + rect(LATCH, 'cut')
+          : '<circle r="2.9"/><ellipse rx="5.9" ry="1.9" transform="rotate(-23)" class="ring"/>') + '</svg>';
+  };
+
+  let labels = [], markBoxes = [];                      // Flächen der Gebietsnamen und der Zeichen, damit andere Beschriftung ausweicht
   function drawBase(cv) {
     const S = U.S, c = prep(cv);
     if (!c) return;
@@ -105,7 +132,19 @@
     }
     labels.push([core[0] - 10, core[1] - 10, 20, 20]);  // auch der Kern selbst bleibt frei von fremder Beschriftung
     g.font = '500 10.5px "Barlow Semi Condensed", sans-serif'; g.fillStyle = 'rgba(' + C.mute + ',.85)';
-    for (const i of [1, 10, 20, 30, 40, 50]) { const q = out(i, -13); g.fillText(String(i), q[0], q[1]); }
+    const NUMBERED = [1, 10, 20, 30, 40, 50];
+    for (const i of NUMBERED) { const q = out(i, -13); g.fillText(String(i), q[0], q[1]); }
+    /* Zeichen für Lohnendes: außen am Arm neben dem System, mehrere hintereinander. Stünde eines auf einem Gebietsnamen oder über dem Rand, wandern alle nach innen. */
+    const M = U.marks ? U.marks().sys : {};
+    markBoxes = [];
+    for (const k in M) {
+      const sy = +k, kinds = GLYPH.filter(m => M[k][m] && U.markOn(m));
+      if (!kinds.length) continue;
+      const bad = at => at[0] < 8 || at[0] > w - 8 || at[1] < 8 || at[1] > h - 8 || labels.some(r => at[0] + 7 > r[0] && at[0] - 7 < r[0] + r[2] && at[1] + 7 > r[1] && at[1] - 7 < r[1] + r[3]);
+      const spot = (j, side) => out(sy, side * (14 + j * 11.5 + (side < 0 && NUMBERED.indexOf(sy) >= 0 ? 13 : 0)));
+      const side = kinds.some((m, j) => bad(spot(j, 1))) ? -1 : 1;
+      kinds.forEach((m, j) => { const at = spot(j, side); glyph(g, m, at[0], at[1]); markBoxes.push([at[0] - 6, at[1] - 6, 12, 12]); });
+    }
     const s = P(U.ui.gsys);                             // gewähltes System
     g.strokeStyle = 'rgb(' + C.ivory + ')'; g.lineWidth = 1.6; g.beginPath(); g.arc(s[0], s[1], 9.5, 0, TAU); g.stroke();
   }
@@ -123,7 +162,13 @@
     if (!c) return;
     const g = c.g, P = c.P, core = P(N), still = calm();
     g.lineCap = 'round';
-    const tags = [];
+    const tags = [], hit = {};
+    for (const f of S.fleets) if (f.own === 'n' && f.st === 'hin' && f.tpid != null) hit[f.to[0]] = 1;
+    for (const k in hit) {                              // eigene Welt, auf die ein Angriff zuläuft: roter Ring, der sich zusammenzieht
+      const q = P(+k), u = still ? 0.5 : 1 - (now % 1400) / 1400;
+      g.strokeStyle = 'rgba(' + C.red + ',' + (0.35 + 0.6 * (1 - u)).toFixed(2) + ')'; g.lineWidth = 2;
+      g.beginPath(); g.arc(q[0], q[1], 9 + u * 9, 0, TAU); g.stroke();
+    }
     for (const f of S.fleets) {
       const hostile = f.own === 'n', b = f.to[0], a = f.from ? f.from[0] : Math.min(N, b + 3);
       const col = hostile ? (f.src === 'inv' ? C.violet : C.red) : f.st === 'rueck' ? C.ivory : C.amber;
@@ -163,7 +208,7 @@
       const q = mk.q, tw = g.measureText(mk.n).width + 8, hw = tw / 2;
       const cx = Math.max(hw + 2, Math.min(c.w - hw - 2, q[0])), side = q[1] > core[1] ? -24 : 24, beside = (q[0] > core[0] ? -1 : 1) * (hw + 15);
       const free = at => at[0] >= hw + 2 && at[0] <= c.w - hw - 2 && at[1] > 9 && at[1] < c.h - 9 &&
-        !labels.concat(used).some(r => at[0] - hw < r[0] + r[2] && at[0] + hw > r[0] && at[1] - 8 < r[1] + r[3] && at[1] + 8 > r[1]);
+        !labels.concat(markBoxes, used).some(r => at[0] - hw < r[0] + r[2] && at[0] + hw > r[0] && at[1] - 8 < r[1] + r[3] && at[1] + 8 > r[1]);
       // zuerst zur Mitte hin (die Flugzeiten stehen außen), dann gegenüber, dann daneben, dann weiter weg
       const at = [[cx, q[1] + side], [cx, q[1] - side], [q[0] + beside, q[1]], [q[0] - beside, q[1]], [cx, q[1] + side * 1.8], [cx, q[1] - side * 1.8]].find(free) ||
         [cx, Math.max(9, Math.min(c.h - 9, q[1] + side))];

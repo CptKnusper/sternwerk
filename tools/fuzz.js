@@ -43,6 +43,17 @@ const acts = {
   collect: () => E.collect(s, pick(s.planets)), evade: () => E.evade(s, pick(s.planets), pick(['fracht', 'alle', 'x', undefined])),
   views16: () => { const p = pick(s.planets), f = s.fleets.find(x => x.own === 'n'); E.advise(s, p); E.paybacks(s, p); E.collectPlan(s, p); E.evadePlan(s, p, pick(['fracht', 'alle'])); E.marketInfo(s, pick(D.RES), s.t); E.raidsOn(s, p);
     if (f) { const r = E.raidForecast(s, E.planet(s, f.tpid) || p, f, rnd() < 0.5 ? null : p.ships); if (!(r.hold >= 0 && r.hold <= 1 && r.cap >= 0)) throw new Error('Prognose außerhalb: ' + JSON.stringify(r)); } return { ok: true }; },
+  conClaim: () => E.contractClaim(s, P(), rnd() < 0.8 ? Math.floor(rnd() * 5) : junkNum()), conSwap: () => E.contractSwap(s, rnd() < 0.8 ? Math.floor(rnd() * 5) : junkNum()),
+  wayClaim: () => E.wayClaim(s, rnd() < 0.9 ? pick(D.WAY).id : junkNum()), backup: () => { E.noteBackup(s); return { ok: true }; },
+  views17: () => { const c = E.career(s), q = s.q, cs = E.contracts(s), m = E.mapMarks(s, s.t), CR = D.CAREER;
+    if (!(c.lvl >= 1 && c.lvl <= CR.max && c.cur >= 0 && c.cur <= c.need && c.need > 0)) throw new Error('Laufbahn außerhalb: ' + JSON.stringify(c));
+    if (!(E.gradeFloor(q.lvl) <= q.xp && (q.lvl === CR.max || q.xp < E.gradeFloor(q.lvl + 1)))) throw new Error('Dienstgrad passt nicht zu den Verdiensten: ' + q.lvl + ' / ' + q.xp);
+    if (cs.length > E.contractSlots(s) || new Set(cs.map(x => x.c.cat)).size !== cs.length) throw new Error('Kontrakte: ' + cs.map(x => x.c.cat).join(','));
+    for (const x of cs) if (!(x.frac >= 0 && x.frac <= 1 && x.need >= 1 && x.c.r.erz >= 100 && x.c.r.sil >= 100 && x.c.xp > 0 && typeof x.c.t === 'string' && x.c.cost === undefined)) throw new Error('Kontrakt kaputt: ' + JSON.stringify(x));
+    for (const k in m.sys) { const o = m.sys[k]; if (!(+k >= 1 && +k <= K.systems) || (o.trm != null && !(o.trm > 0)) || (o.beute != null && !(o.beute > 0)) || (o.welt && !(o.welt.fields > 0))) throw new Error('Kartenzeichen kaputt: ' + k + ' ' + JSON.stringify(o)); }
+    if (!(m.n.welt <= K.markWorlds && m.min.trm >= K.markTrmMin && m.min.beute >= K.markLootMin)) throw new Error('Kartenzeichen: ' + JSON.stringify(m.n) + JSON.stringify(m.min));
+    const w = E.wayList(s); for (const x of w) if ([0, 1, 2].indexOf(x.st) < 0) throw new Error('Wegweiser: ' + x.w.id + ' ' + x.st);
+    E.swapInfo(s); if (!(E.claimable(s) >= 0)) throw new Error('claimable'); return { ok: true }; },
   gift: () => { const p = pick(s.planets); p.res.erz += 2e5; p.res.sil += 2e5; p.res.he3 += 1e5; s.relikte += 3; return { ok: true }; },       // damit das Spiel vorankommt
 };
 const names = Object.keys(acts);

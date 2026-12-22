@@ -1015,7 +1015,7 @@
     const st = E.missionState(s);
     if (!st || !st.done) return fail('Der Auftrag ist noch nicht erfüllt');
     give(s, p, st.m.r); s.mission++; s._dirty = true;
-    return ok({ r: st.m.r });
+    return ok({ r: st.m.r, merit: E.hooks.merit ? E.hooks.merit(s, 'mission') : null });
   };
   function dayKey(now) { const d = new Date(now); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
   function needOk(s, need) {
@@ -1049,7 +1049,7 @@
     const st = E.dailyState(s)[idx];
     if (!st || !st.done || st.t.claimed) return fail('Noch nicht erfüllt');
     give(s, p, st.r); st.t.claimed = true; s._dirty = true;
-    return ok({ r: st.r });
+    return ok({ r: st.r, merit: E.hooks.merit ? E.hooks.merit(s, 'daily') : null });
   };
   E.claimable = function (s) {
     const m = E.missionState(s);
@@ -1058,7 +1058,7 @@
 
   /* Interna für die Erweiterungen in world2.js */
   E._w = { key: key, coord: coord, copy: copy, nonZero: nonZero, fmt: fmt, lootText: lootText, back: back, removeFleet: removeFleet, takeLoot: takeLoot, trimCargo: trimCargo,
-    cargoSum: cargoSum, spawnRaid: spawnRaid, fleetForBudget: fleetForBudget, prodPerHour: prodPerHour, niceRound: niceRound, give: give, touchNpc: touchNpc };
+    cargoSum: cargoSum, spawnRaid: spawnRaid, fleetForBudget: fleetForBudget, prodPerHour: prodPerHour, niceRound: niceRound, give: give, touchNpc: touchNpc, dayKey: dayKey };
 
   /* ================= Laufende Pflege (nach jedem Zeitschritt) ================= */
   E.hooks.housekeeping = function (s, now) {

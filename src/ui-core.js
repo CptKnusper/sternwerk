@@ -5,7 +5,7 @@
   const E = window.SW, D = E.D, K = D.K;
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
-  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null };
+  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null, qtab: 'auf', swOpen: null };
   /* Spielstand, stündliche Sicherung, ältere Sicherung (etwa ein Tag), deren Zeitstempel, ein Stand, der sich nicht laden ließ, und das Fehlerprotokoll */
   const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup', BAK2_KEY = 'sternwerk:backup2', BAK_T = 'sternwerk:backup:t', BROKEN_KEY = 'sternwerk:kaputt', ERR_KEY = 'sternwerk:fehler';
 
@@ -188,15 +188,18 @@
   };
 
   /* ---------- Meldungen ---------- */
-  U.toast = function (text, bad, msgId) {
-    const box = $('#toasts');
+  /* msgId: Meldung führt mit „Ansehen“ zu dieser Nachricht. act: { a: Aktion, label: Beschriftung }, etwa „Rückgängig“; so eine Meldung bleibt länger stehen. */
+  U.toast = function (text, bad, msgId, act) {
+    const box = $('#toasts'), tap = !!(msgId || act);
     while (box.children.length >= 2) box.removeChild(box.firstChild);
-    const el = document.createElement(msgId ? 'button' : 'div');
-    el.className = 'toast' + (bad ? ' bad' : '') + (msgId ? ' tap' : ''); el.textContent = text; el.setAttribute('role', 'status');
-    if (msgId) { el.dataset.a = 'msg'; el.dataset.id = msgId; el.insertAdjacentHTML('beforeend', '<span>Ansehen</span>'); }
+    const el = document.createElement(tap ? 'button' : 'div');
+    el.className = 'toast' + (bad ? ' bad' : '') + (tap ? ' tap' : '') + (act ? ' long' : ''); el.textContent = text; el.setAttribute('role', 'status');
+    if (act) { el.dataset.a = act.a; el.insertAdjacentHTML('beforeend', '<span>' + esc(act.label) + '</span>'); }
+    else if (msgId) { el.dataset.a = 'msg'; el.dataset.id = msgId; el.insertAdjacentHTML('beforeend', '<span>Ansehen</span>'); }
     box.appendChild(el);
     U.placeToasts();
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, msgId ? 4900 : 3000);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, act ? 6000 : msgId ? 4900 : 3000);
+    return el;
   };
   /* Meldungen stehen unten: über der Tableiste, bei offenem Blatt über dessen Fußzeile.
      So verdecken sie weder den Planetenwechsel noch die Schaltflächen, um die es gerade geht. Einfache Meldungen lassen Tipps durch. */
@@ -214,10 +217,11 @@
       if (l.co && l.type === 'kampf' && U.mapFlash) U.mapFlash(l.co[0], /Niederlage|Geplündert/.test(l.text));
       if (l.bld && U.werkDone) U.werkDone(l.pid, l.bld);
     }
-    const sighted = l => { const m = l.id && l.type === 'ereignis' ? U.S.msgs.find(x => x.id === l.id) : null; return !!(m && m.data && m.data.kind === 'boss'); };
-    for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', (l.type === 'kampf' || sighted(l)) && !U.ui.sheet ? l.id : 0);
+    const kindOf = l => { const m = l.id ? U.S.msgs.find(x => x.id === l.id) : null; return m && m.data ? m.data.kind : ''; };
+    const sighted = l => l.type === 'ereignis' && kindOf(l) === 'boss', rank = l => kindOf(l) === 'rank';      // Bossflotte gesichtet, Beförderung: Die Meldung führt zur Nachricht
+    for (const l of log.slice(-2)) U.toast(l.text, l.type === 'alarm', (l.type === 'kampf' || sighted(l) || rank(l)) && !U.ui.sheet ? l.id : 0);
     const has = t => log.some(l => l.type === t);         // ein Ton je Takt, das Wichtigste zuerst
-    if (log.length && U.sfx) U.sfx(has('alarm') ? 'alarm' : has('kampf') ? 'report' : log.some(sighted) ? 'sonar' : has('erfolg') ? 'coin' : has('forschung') ? 'tech' : has('bau') ? 'done' : '');
+    if (log.length && U.sfx) U.sfx(has('alarm') ? 'alarm' : has('kampf') ? 'report' : log.some(rank) ? 'rank' : log.some(sighted) ? 'sonar' : has('erfolg') ? 'coin' : has('forschung') ? 'tech' : has('bau') ? 'done' : '');
     return log;
   }
 
@@ -277,8 +281,9 @@
   U.renderTabs = function () {
     const S = U.S, ui = U.ui, m = E.missionState(S);
     if (S.boss && ui.view === 'galaxie') ui.bossSeen = S.boss.id;                  // neue Bossflotte: Punkt an der Galaxie, bis man hingesehen hat
-    const pips = { basis: (m && m.done) || S.story ? 'ok' : '', flotte: U.hostile().length ? 'bad' : '', galaxie: S.boss && ui.bossSeen !== S.boss.id ? 'ok' : '',
-      mehr: (S.trader || E.dailyState(S).some(x => x.done && !x.t.claimed) || E.achOpen(S)) ? 'ok' : '' };
+    const wait = E.claimable(S) - (m && m.done ? 1 : 0);                           // Kontrakte, Tagesaufträge und Wegweiser, die abgeholt werden wollen (der Hauptauftrag zählt zur Basis)
+    const pips = { basis: (m && m.done) || S.story || (!m && wait > 0 && E.contracts(S).some(x => x.done)) ? 'ok' : '', flotte: U.hostile().length ? 'bad' : '', galaxie: S.boss && ui.bossSeen !== S.boss.id ? 'ok' : '',
+      mehr: (S.trader || wait > 0 || E.achOpen(S)) ? 'ok' : '' };
     const html = [['basis', 'Basis'], ['ausbau', 'Ausbau'], ['flotte', 'Flotte'], ['galaxie', 'Galaxie'], ['mehr', 'Mehr']].map(t =>
       '<button data-a="tab" data-v="' + t[0] + '"' + (ui.view === t[0] ? ' aria-current="page"' : '') + '>' + ic('t_' + t[0]) + t[1] +
       (pips[t[0]] ? '<i class="pip' + (pips[t[0]] === 'bad' ? ' bad' : '') + '"></i>' : '') + '</button>').join('');
@@ -288,11 +293,12 @@
   /* ---------- Zeichnen: Ansicht, Blatt, laufende Werte ---------- */
   const typing = root => { const a = document.activeElement; return a && root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
   U.renderMain = function (force) {
-    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
+    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter, ui.qtab].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
     if (U._view !== key && ui.uopen) { ui.qty[ui.uopen] = ''; ui.uopen = null; }                           // andere Seite: die offene Werftzeile klappt zu
+    if (U._view !== key) ui.swOpen = null;                                                                 // und eine aufgewischte Nachricht auch
     const main = $('#main'), html = U.views[U.ui.view]();
     if (html === U._main && !force) return;
-    if (!force && typing(main)) return;              // nicht unter den Fingern neu zeichnen
+    if (!force && (typing(main) || U.dragging)) return;      // nicht unter den Fingern neu zeichnen
     const top = U._view === key ? main.scrollTop : 0;
     U._main = html; U._view = key;
     main.innerHTML = html;

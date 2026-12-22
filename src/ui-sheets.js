@@ -532,15 +532,22 @@
   };
   A.prodOpen = () => { U.ui.sheet = { type: 'prod' }; };
   A.legend = () => { U.ui.legend = !U.ui.legend; };
+  A.mapMark = d => {                                  // Zeichen der Karte ein- und ausblenden; die Wahl bleibt im Spielstand
+    const S = U.S, m = S.settings.marks && typeof S.settings.marks === 'object' ? S.settings.marks : (S.settings.marks = {});
+    if (['trm', 'beute', 'welt'].indexOf(d.v) >= 0) { m[d.v] = !U.markOn(d.v); U.save(); }
+  };
   A.msgAll = () => { U.ui.msgAll = true; };
   /* Belohnung abholen: Sie geht ins Lager des gewählten Planeten. Passt sie dort nicht hinein, fragt ein Blatt, wohin damit. */
+  /* what: 'mission', 'daily' (i = Platz in der Liste) oder 'con' (i = Nummer des Kontrakts) */
+  const conIdx = id => E.contracts(U.S).findIndex(x => x.c.id === id);
   const rewardOf = sh => {
     if (sh.what === 'daily') { const d = E.dailyState(U.S)[sh.i]; return d && d.done && !d.t.claimed ? d.r : null; }
+    if (sh.what === 'con') { const x = E.contracts(U.S)[conIdx(sh.i)]; return x && x.done ? x.c.r : null; }
     const m = E.missionState(U.S); return m && m.done ? m.m.r : null;
   };
   function claimAt(what, i, p) {
-    const r = what === 'daily' ? E.claimDaily(U.S, p, i) : E.claimMission(U.S, p);
-    if (say(r)) { U.toast('Belohnung im Lager von ' + p.name); U.sfx('coin'); }
+    const r = what === 'daily' ? E.claimDaily(U.S, p, i) : what === 'con' ? E.contractClaim(U.S, p, conIdx(i)) : E.claimMission(U.S, p);
+    if (say(r)) { U.toast('Belohnung im Lager von ' + p.name + U.meritText(r.merit)); U.meritSfx(r.merit); U.save(); }
     return !!(r && r.ok);
   }
   function claimAsk(what, i) {
@@ -548,6 +555,7 @@
     if (r && !E.rewardFit(U.S, p, r).ok) U.ui.sheet = { type: 'claim', what: what, i: i };
     else claimAt(what, i, p);
   }
+  U.claimAsk = claimAsk;
   A.claim = () => claimAsk('mission', 0);
   A.claimDaily = d => claimAsk('daily', +d.i);
   A.claimAt = d => { const sh = U.ui.sheet, p = E.planet(U.S, +d.pid); if (sh && sh.type === 'claim' && p && claimAt(sh.what, sh.i, p)) U.ui.sheet = null; };
@@ -637,7 +645,27 @@
   A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };
   A.readAll = () => { for (const m of U.S.msgs) m.read = true; };
-  A.delMsg = d => { U.S.msgs = U.S.msgs.filter(m => m.id !== +d.id); U.ui.sheet = null; };
+  /* Nachricht löschen, mit kurzer Frist zum Zurückholen: Wer wischt, löscht auch einmal die falsche. */
+  U.undos = [];
+  U.delMsg = function (id) {
+    const S = U.S, i = S.msgs.findIndex(m => m.id === id), now = Date.now();
+    if (i < 0) return false;
+    const m = S.msgs.splice(i, 1)[0];
+    U.undos = U.undos.filter(u => now - u.t < 20000).slice(-5); U.undos.push({ m: m, t: now });
+    if (U.ui.swOpen === id) U.ui.swOpen = null;
+    U.toast('Nachricht gelöscht', false, 0, { a: 'undoMsg', label: 'Rückgängig' }).dataset.id = id;
+    return true;
+  };
+  A.delMsg = d => { U.delMsg(+d.id); U.ui.sheet = null; };
+  A.undoMsg = (d, el) => {
+    const S = U.S, k = U.undos.findIndex(u => u.m.id === +d.id), u = k >= 0 ? U.undos.splice(k, 1)[0] : null;
+    if (u && !S.msgs.some(m => m.id === u.m.id)) {      // zurück an ihren Platz: Die Liste ist nach Nummer geordnet, die neueste zuerst
+      let i = S.msgs.findIndex(m => m.id < u.m.id);
+      if (i < 0) i = S.msgs.length;
+      S.msgs.splice(i, 0, u.m);
+    }
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  };
 
   A.market = d => { U.ui.market[d.w] = d.v; if (d.w === 'from') U.ui.qty.market = ''; };
   A.marketPct = d => { const p = U.cur(), from = U.ui.market.from; U.ui.qty.market = String(Math.min(Math.floor(p.res[from] * Number(d.v) / 100), E.marketInfo(U.S, from, U.S.t).max)) || ''; };   // nie mehr, als die Börse gerade abnimmt
@@ -653,6 +681,7 @@
     const ta = U.$('#f-backup'), text = U.ui.sheet.text;
     const fallback = () => { if (ta) { ta.focus(); ta.select(); } U.toast('Text ist markiert. Jetzt kopieren.'); };
     try { navigator.clipboard.writeText(text).then(() => U.toast('Sicherung kopiert'), fallback); } catch (e) { fallback(); }
+    E.noteBackup(U.S);                               // zählt für den Wegweiser „Sicherung“
   };
   A.restore = () => { U.ui.sheet = { type: 'restore', value: '' }; };
   A.rescueOk = () => { U.rescue = null; U.ui.sheet = U.S.intro ? { type: 'welcome' } : null; };
@@ -681,6 +710,7 @@
   U.bind = function () {
     document.addEventListener('click', e => {
       const el = e.target.closest('[data-a]');
+      if (U.noClick) { U.noClick = false; return; }               // dieser Tipp gehört zu einem Wischer über eine Nachricht oder hat nur eine aufgewischte Zeile zugeklappt
       if (!el || el.disabled) return;
       if (U.swiped && Date.now() - U.swiped < 350) return;       // der Tipp am Ende eines Wischers zählt nicht
       const a = el.dataset.a;
@@ -717,15 +747,62 @@
       const r = arm.getBoundingClientRect(), sys = Math.max(1, Math.min(K.systems, Math.ceil((e.clientX - r.left) / r.width * K.systems)));
       if (sys !== U.ui.gsys) { U.ui.gsys = sys; U.renderMain(true); }
     };
+    /* Nachrichten: nach links wischen. Kurz gezogen bleibt „Löschen“ stehen, weit gezogen wird beim Loslassen gelöscht.
+       Die Zeile folgt dem Finger, deshalb zeichnet die Seite währenddessen nicht neu (U.dragging). Senkrecht scrollt die Liste wie immer. */
+    const SW_OPEN = 92, SW_FAR = 0.55;
+    let sr = null;
+    const swReset = () => { if (sr && sr.lock) { sr.row.style.transform = ''; sr.w.classList.remove('drag', 'far'); } sr = null; U.dragging = false; };
+    const swDown = e => {
+      const open = U.$('.swr.open'), t = e.target.closest ? e.target : null;
+      U.noClick = false; U.dragging = false; sr = null;                          // jede neue Berührung zählt wieder; nur der Tipp, der zu dieser hier gehört, kann entfallen
+      if (open && !(t && t.closest('.swr-del') && open.contains(t))) {            // woanders hingetippt: Die offene Zeile klappt zu. In der Liste passiert sonst nichts, Tableiste und Kopf reagieren wie immer.
+        open.classList.remove('open'); U.ui.swOpen = null; U.noClick = !!(t && t.closest('#main')); return;
+      }
+      const w = !U.ui.sheet && !open && t ? t.closest('.swr') : null;
+      if (w && e.isPrimary !== false) sr = { w: w, row: w.lastElementChild, x: e.clientX, y: e.clientY, lock: false, id: +w.dataset.sw, pos: 0, width: 0 };
+    };
+    const swMove = e => {
+      if (!sr) return;
+      const dx = e.clientX - sr.x, dy = e.clientY - sr.y;
+      if (!sr.lock) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { sr = null; return; }
+        if (dx > -8 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+        sr.lock = true; sr.width = sr.w.offsetWidth; sr.w.classList.add('drag'); U.dragging = true;
+      }
+      sr.pos = Math.max(-sr.width, Math.min(0, dx));
+      sr.row.style.transform = 'translateX(' + sr.pos + 'px)';
+      sr.w.classList.toggle('far', sr.pos < -SW_FAR * sr.width);
+    };
+    const swUp = () => {
+      const s0 = sr; sr = null;
+      if (!s0 || !s0.lock) return;
+      U.noClick = true;                                                          // der Tipp, den manche Geräte am Ende eines Zugs melden, zählt nicht
+      s0.w.classList.remove('drag');
+      if (s0.pos < -SW_OPEN / 2 && !U.S.settings.swiped) { U.S.settings.swiped = true; U.save(); }      // der Hinweis über der Liste hat seinen Dienst getan
+      if (s0.pos < -SW_FAR * s0.width) {                                         // weit gezogen: Zeile fährt hinaus, die Lücke schließt sich, dann ist die Nachricht weg
+        const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const done = () => { U.dragging = false; try { U.delMsg(s0.id); U.sfx('tap'); U.renderAll(true); } catch (err) { U.fail(err, 'Wischen'); } };
+        if (calm) { done(); return; }
+        s0.w.style.height = s0.w.offsetHeight + 'px'; s0.w.classList.add('gone'); s0.row.style.transform = 'translateX(-100%)';
+        requestAnimationFrame(() => { s0.w.style.height = '0px'; });
+        setTimeout(done, 190);
+        return;
+      }
+      const open = s0.pos < -SW_OPEN / 2;
+      s0.row.style.transform = ''; s0.w.classList.remove('far'); s0.w.classList.toggle('open', open);
+      U.ui.swOpen = open ? s0.id : null; U.dragging = false;
+    };
     /* Systemansicht: waagrecht wischen wechselt zum Nachbarsystem (nur klar waagrechte, zügige Züge; senkrecht scrollt wie immer) */
     let sw = null;
     document.addEventListener('pointerdown', e => {
+      swDown(e);
       if (e.target.closest && e.target.closest('#arm')) { drag = true; pickSys(e); return; }
       sw = !U.ui.sheet && e.target.closest && e.target.closest('.swp') ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
     });
-    document.addEventListener('pointermove', e => { if (drag) pickSys(e); });
+    document.addEventListener('pointermove', e => { if (drag) pickSys(e); swMove(e); });
     document.addEventListener('pointerup', e => {
       drag = false;
+      swUp();
       if (!sw) return;
       const dx = e.clientX - sw.x, dy = e.clientY - sw.y, quick = Date.now() - sw.t < 700;
       sw = null;
@@ -734,6 +811,6 @@
         if (sys !== U.ui.gsys) { U.ui.gsys = sys; U.swiped = Date.now(); U.renderAll(true); }
       }
     });
-    document.addEventListener('pointercancel', () => { drag = false; sw = null; });
+    document.addEventListener('pointercancel', () => { drag = false; sw = null; swReset(); });
   };
 })();

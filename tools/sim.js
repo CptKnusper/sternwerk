@@ -157,7 +157,21 @@ function expeditions(p) {
   const sh = {}; for (const id of ['kurier', 'frachter']) if (p.ships[id]) sh[id] = p.ships[id];
   if (Object.keys(sh).length) E.sendFleet(s, p, { to: [K.homeSys + 3, 9], m: 'expedition', ships: sh });
 }
+/* Laufbahn: Der Bot holt ab, was nebenbei fertig wird (Kontrakte, Tagesaufträge, Wegweiser, Erfolge), verfolgt Kontrakte aber nicht eigens.
+   Einmal am Tag tauscht er den Kontrakt, an dem sich am wenigsten getan hat. So zeigt das Protokoll das Tempo ohne besonderen Eifer. */
+let conLog = {}, lastGrade = 1;
+function career(p) {
+  let x;
+  while ((x = E.contracts(s).findIndex(c => c.done)) >= 0) { const c = E.contracts(s)[x].c; conLog[c.cat] = (conLog[c.cat] || 0) + 1; if (!E.contractClaim(s, p, x).ok) break; }
+  E.dailyState(s).forEach((d, i) => { if (d.done && !d.t.claimed) E.claimDaily(s, p, i); });
+  for (const w of E.wayList(s)) if (w.st === 1) E.wayClaim(s, w.w.id);
+  for (const a of E.achState(s)) if (a.done && !a.claimed) E.achClaim(s, a.a.id);
+  if (E.swapInfo(s).free) { const cs = E.contracts(s); let worst = -1; cs.forEach((c, i) => { if (c.frac === 0 && (worst < 0 || c.c.id < cs[worst].c.id)) worst = i; }); if (worst >= 0 && cs[worst].c.id < s.q.nid - 6) E.contractSwap(s, worst); }
+  const g = E.career(s);
+  if (g.lvl !== lastGrade) { lastGrade = g.lvl; if (g.lvl <= 6 || g.lvl % 2 === 0) mark('Dienstgrad ' + g.lvl + ', ' + g.title); }
+}
 function play() {
+  career(s.planets[0]);
   for (const p of s.planets) {
     if (p === s.planets[0]) {
       reserve = [0, 0, 0];
@@ -176,7 +190,8 @@ const snapshot = h => {
   const p = s.planets[0], r = E.prodPerHour(s, t), sp = E.spent(s);
   console.log((h + ' h').padStart(6) + ' | Minen ' + [p.bld.erzmine, p.bld.silmine, p.bld.he3, p.bld.solar].join('/') + ' | Robo ' + p.bld.robo + ' Werft ' + p.bld.werft + ' Labor ' + p.bld.labor +
     ' | Förderung/h ' + E.fmt(r.sum) + ' | Punkte ' + E.points(s) + ' (Flotte ' + E.fmt(sp.mil / 1000) + ') | Planeten ' + s.planets.length + ' | Auftrag ' + (s.mission + 1) +
-    ' | Beute ges. ' + E.fmt(s.stats.looted || 0) + ' | Siege ' + (s.stats.won || 0) + ' | Überfälle ab/verl. ' + (s.stats.raidsRepelled || 0) + '/' + (s.stats.raidsLost || 0) + ' | Relikte ' + s.relikte);
+    ' | Beute ges. ' + E.fmt(s.stats.looted || 0) + ' | Siege ' + (s.stats.won || 0) + ' | Überfälle ab/verl. ' + (s.stats.raidsRepelled || 0) + '/' + (s.stats.raidsLost || 0) + ' | Relikte ' + s.relikte +
+    ' | Dienstgrad ' + s.q.lvl + ' (' + s.q.xp + ' Verd., ' + (s.stats.contracts || 0) + ' Kontrakte)');
 };
 while (t - T0 < HOURS * HOUR) {
   if (MODE === 'locker') {
@@ -193,5 +208,6 @@ console.log('\nMeilensteine (' + MODE + '):\n' + marks.join('\n'));
 const p = s.planets[0];
 console.log('\nHeimatwelt:', JSON.stringify(p.bld), '\nForschung:', JSON.stringify(s.tech), '\nSchiffe:', JSON.stringify(p.ships), 'Abwehr:', JSON.stringify(p.def));
 console.log('Nachrichten:', s.msgs.slice(0, 12).map(m => m.title).join(' | '));
+console.log('Kontrakte nach Art:', JSON.stringify(conLog), '| offen:', E.contracts(s).map(c => c.c.t + ' ' + Math.round(c.frac * 100) + ' %').join(', '));
 console.log('Rangliste:', E.ranking(s, t).map((r, i) => (i + 1) + '. ' + r.name + ' ' + r.pts).join(', '));
 if (process.env.SAVE_OUT) { require('fs').writeFileSync(process.env.SAVE_OUT, E.serialize(s)); console.log('Spielstand geschrieben: ' + process.env.SAVE_OUT); }

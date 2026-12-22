@@ -8,7 +8,7 @@
   'use strict';
   const D = {};
 
-  D.VERSION = '1.6.0';
+  D.VERSION = '1.7.0';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -33,6 +33,7 @@
     marketFee: 0.12,
     marketHours: 6, marketRefillH: 24, marketMin: 20000,   // Börse: Kontingent im Wert von so vielen Stunden Förderung, füllt sich in so vielen Stunden wieder, mindestens so viel (in Erz gerechnet)
     haulers: ['frachter', 'kurier'], collectMin: 2000,     // Leitstand: Diese Schiffe holen Rohstoffe ein; darunter lohnt der Flug nicht
+    markTrmMin: 2000, markTrmH: 1 / 6, markLootMin: 5000, markLootH: 0.5, markWorlds: 8,     // Zeichen auf der Karte: Trümmer ab zehn Minuten eigener Förderung, Beute ab einer halben Stunde, die acht größten freien besonderen Welten
     evadeMargin: 90e3, storeWarnH: 8, storeWarnFill: 0.5,  // Ausweichen: so lange nach dem Angriff zurück; Ratgeber: Lager, das weniger Stunden Förderung fasst und mindestens so voll ist, gilt als knapp
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
@@ -466,6 +467,10 @@
     { id: 'o1', g: 'Werk', t: 'Voller Stab', d: 'Bringe alle fünf Offiziere auf Rang 3.', k: ['officers', null, 15], r: 5 },
     { id: 'm1', g: 'Werk', t: 'Erste Etappe', d: 'Stelle eine Etappe eines Megaprojekts fertig.', k: ['mega', null, 1], r: 2 },
     { id: 'm2', g: 'Werk', t: 'Sternenbaumeister', d: 'Stelle zehn Etappen von Megaprojekten fertig.', k: ['mega', null, 10], r: 6 },
+    { id: 'q1', g: 'Werk', t: 'Unter Vertrag', d: 'Erfülle 10 Kontrakte.', k: ['stat', 'contracts', 10], r: 2 },
+    { id: 'q2', g: 'Werk', t: 'Vertragstreu', d: 'Erfülle 50 Kontrakte.', k: ['stat', 'contracts', 50], r: 5 },
+    { id: 'n1', g: 'Werk', t: 'Obersteiger', d: 'Erreiche Dienstgrad 10.', k: ['rank', null, 10], r: 3 },
+    { id: 'n2', g: 'Werk', t: 'Admiral', d: 'Erreiche Dienstgrad 22.', k: ['rank', null, 22], r: 8 },
     { id: 's1', g: 'Flotte', t: 'Erster Sieg', d: 'Gewinne einen Kampf.', k: ['stat', 'won', 1], r: 1 },
     { id: 's2', g: 'Flotte', t: 'Hundert Siege', d: 'Gewinne 100 Kämpfe.', k: ['stat', 'won', 100], r: 3 },
     { id: 's3', g: 'Flotte', t: 'Tausend Siege', d: 'Gewinne 1.000 Kämpfe.', k: ['stat', 'won', 1000], r: 6 },
@@ -492,6 +497,38 @@
     { id: 'y1', g: 'Sternenarm', t: 'Entscheider', d: 'Triff zehn Entscheidungen.', k: ['stat', 'stories', 10], r: 2 },
     { id: 'i1', g: 'Sternenarm', t: 'Erste Welle', d: 'Schlage eine Welle der Stillen zurück.', k: ['stat', 'invWaves', 1], r: 4 },
     { id: 'i2', g: 'Sternenarm', t: 'Der Sternenarm hält', d: 'Schlage die Invasion aus dem Tiefraum zurück.', k: ['inv', null, 1], r: 15 }
+  ];
+
+  /* ---------- Laufbahn: Verdienste, Dienstgrade, Kontrakte ----------
+     Für den nächsten Dienstgrad braucht es base + step × (Dienstgrad − 1) Verdienste, nach dem höchsten je honor ein Ehrenzeichen.
+     merit: Verdienste je Quelle (ach: je Relikt des Erfolgs, tier: je Schwierigkeit eines Kontrakts).
+     perks: dauerhafte Vorteile ab diesem Dienstgrad. hours: Belohnung eines Kontrakts in Stunden Förderung je Schwierigkeit,
+     aber nie mehr als der Anteil share dessen, was das Ziel selbst kostet (sonst wäre jeder billige Ausbauschritt ein Geschenk); floor: das Mindeste an Erz und Silikat. */
+  D.CAREER = {
+    max: 30, base: 100, step: 15, honor: 800, honorRelics: 3, contracts: 3, swapCost: 1,
+    titles: ['Schürfer', 'Hauer', 'Steiger', 'Obersteiger', 'Betriebsführer', 'Werksleiter', 'Kommodore', 'Admiral', 'Großadmiral', 'Sternenmarschall'],      // je drei Dienstgrade
+    merit: { mission: 30, daily: 8, way: 15, dip: 20, ach: 5, tier: [0, 15, 25, 40] },
+    hours: [0, 0.75, 1.5, 3], share: 0.5, floor: [100, 100],
+    perks: { 5: ['slot', 1], 8: ['fleet', 1], 12: ['mine', 0.02], 16: ['fleet', 1], 20: ['mine', 0.03], 24: ['exp', 1], 28: ['mine', 0.05] },
+    perkText: { slot: 'ein vierter Kontrakt', fleet: 'ein Flottenslot mehr', mine: '{n} % mehr Förderung in allen Minen', exp: 'eine Expedition mehr zugleich' }
+  };
+
+  /* ---------- Wegweiser: einmalige Aufträge, die zu leicht übersehenen Funktionen führen ----------
+     Wann einer erscheint und wann er erfüllt ist, steht in world2.js (WAY). go: wohin der Knopf „Zeigen“ führt. r: Relikte. */
+  D.WAY = [
+    { id: 'flagg',   t: 'Ein Flaggschiff',   d: 'Stelle dein Flaggschiff in Dienst. Es gibt nur eines, und es wächst mit dir bis Stufe 10.', r: 3, go: 'flag' },
+    { id: 'modul',   t: 'Erstes Modul',      d: 'Bau ein Modul ins Flaggschiff ein. Module liegen in den Trümmern von Bossflotten, bei fremden Wächtern im Tiefraum und bei den Stillen.', r: 2, go: 'flag' },
+    { id: 'stab',    t: 'Der Stab',          d: 'Heuere einen Offizier an. Jeder bringt einen dauerhaften Vorteil.', r: 2, go: 'offiziere' },
+    { id: 'boerse',  t: 'Rohstoffbörse',     d: 'Tausche an der Börse einen Rohstoff gegen einen anderen.', r: 1, go: 'haendler' },
+    { id: 'merk',    t: 'Bauplan merken',    d: 'Merke dir ein Ziel, für das noch etwas fehlt, zum Beispiel ein gesperrtes Schiff. Die fehlenden Schritte stehen dann bei Forschung und Gebäuden.', r: 1, go: 'werft' },
+    { id: 'vorlage', t: 'Flottenvorlage',    d: 'Speichere im Sendeblatt eine Auswahl als Vorlage. Beim nächsten Mal genügt ein Tipp.', r: 1, go: 'flotte' },
+    { id: 'dauer',   t: 'Dauerauftrag',      d: 'Lass eine Flotte von selbst immer wieder fliegen: im Sendeblatt „Als Dauerauftrag“.', r: 2, go: 'flotte' },
+    { id: 'gunst',   t: 'Gute Beziehungen',  d: 'Mach einem Imperium ein Geschenk. Ab „Wohlgesonnen“ kannst du einen Handelsvertrag schließen.', r: 2, go: 'diplomatie' },
+    { id: 'holen',   t: 'Leitstand',         d: 'Hol mit „Hierher holen“ die Rohstoffe deiner anderen Welten auf einen Planeten.', r: 1, go: 'imperium' },
+    { id: 'flucht',  t: 'Ausweichen',        d: 'Weiche bei einem Angriff mit Schiffen und Fracht aus. Die rote Leiste oben führt hin.', r: 2, go: 'basis' },
+    { id: 'mega',    t: 'Großbaustelle',     d: 'Beginne die erste Etappe eines Megaprojekts.', r: 3, go: 'mega' },
+    { id: 'tribut',  t: 'Fremde Welten',     d: 'Erobere eine Welt. Als Tributwelt zahlt sie laufend, als Kolonie gehört sie dir.', r: 3, go: 'galaxie' },
+    { id: 'sicher',  t: 'Sicherung',         d: 'Sichere deinen Spielstand als Text. Er liegt sonst nur auf diesem Gerät.', r: 2, go: 'einstellungen' }
   ];
 
   return D;

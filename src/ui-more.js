@@ -123,7 +123,7 @@
     return { head: head, body: h + '<div class="sec"><p class="note">' + done + ' von ' + st.length + ' Erfolgen erreicht. Jeder bringt Relikte.</p></div>' };
   };
   A.achTab = d => { U.ui.ach = d.v; };
-  A.achClaim = d => { const r = E.achClaim(U.S, d.id); if (say(r)) { U.toast('+' + r.relikte + (r.relikte === 1 ? ' Relikt' : ' Relikte')); U.sfx('coin'); U.save(); } };
+  A.achClaim = d => { const r = E.achClaim(U.S, d.id); if (say(r)) { U.toast('+' + r.relikte + (r.relikte === 1 ? ' Relikt' : ' Relikte') + U.meritText(r.merit)); U.meritSfx(r.merit); U.save(); } };
 
   /* ================= Ereignisse mit Entscheidung ================= */
   SH.story = function () {
