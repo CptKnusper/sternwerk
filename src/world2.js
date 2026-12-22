@@ -35,6 +35,25 @@
     return s;
   }
   E.hooks.ensure = ensure;
+  /* Beim Laden: die Felder dieser Datei in Form bringen (siehe repair in engine.js). Liefert, wie oft eingegriffen wurde. */
+  E.hooks.fix = function (s) {
+    let n = 0;
+    const isO = x => !!x && typeof x === 'object' && !Array.isArray(x), fin = x => typeof x === 'number' && isFinite(x);
+    for (const f of D.DIP.order) if (!(isO(s.dip[f]) && fin(s.dip[f].rep))) { delete s.dip[f]; n++; }
+    for (const id of D.MEGA.order) if (!(isO(s.mega[id]) && fin(s.mega[id].lvl) && fin(s.mega[id].end))) { delete s.mega[id]; n++; }
+    for (const k of ['orders', 'tpl', 'mods']) if (!Array.isArray(s[k])) { s[k] = []; n++; }
+    for (const k of ['vet', 'ach', 'achSeen']) if (!isO(s[k])) { s[k] = {}; n++; }
+    const orders = s.orders.filter(o => isO(o) && fin(o.id) && Array.isArray(o.to) && typeof o.m === 'string' && isO(o.ships) && isO(o.cargo) && fin(o.pause)); n += s.orders.length - orders.length; s.orders = orders;
+    for (const o of orders) for (const id in o.ships) if (!D.SHIP[id]) { delete o.ships[id]; n++; }
+    const tpl = s.tpl.filter(x => isO(x) && fin(x.id) && isO(x.ships)); n += s.tpl.length - tpl.length; s.tpl = tpl;
+    for (const x of tpl) { for (const id in x.ships) if (!D.SHIP[id] || !(fin(x.ships[id]) && x.ships[id] >= 1)) { delete x.ships[id]; n++; } if (typeof x.name !== 'string') { x.name = 'Vorlage'; n++; } }
+    const mods = s.mods.filter(m => isO(m) && fin(m.id)); n += s.mods.length - mods.length; s.mods = mods;
+    if (s.story != null && !(isO(s.story) && D.STORIES.some(x => x.id === s.story.id) && fin(s.story.until))) { s.story = null; n++; }
+    if (s.inv != null && !(isO(s.inv) && Array.isArray(s.inv.nodes) && typeof s.inv.st === 'string')) { s.inv = null; n++; }
+    if (s.plan != null && !(isO(s.plan) && typeof s.plan.k === 'string' && typeof s.plan.id === 'string')) { delete s.plan; n++; }
+    ensure(s);
+    return n;
+  };
 
   /* ================= Stellgrößen für den Spielkern ================= */
   const megaLvl = (s, id) => (s.mega && s.mega[id] ? s.mega[id].lvl : 0);
@@ -415,7 +434,7 @@
     ensure(s);
     if (['transport', 'bergung', 'angriff'].indexOf(o.m) < 0 || o.to[1] >= K.bossPos) return fail('Dieser Auftrag lässt sich nicht wiederholen');
     if (s.orders.length >= E.orderSlots(s)) return fail('Alle Daueraufträge sind belegt. Der Leitrechner bringt weitere.');
-    const ord = { id: s.nextId++, pid: p.id, to: [o.to[0], o.to[1]], m: o.m, ships: {}, cargo: { erz: 0, sil: 0, he3: 0 }, pause: Math.max(0, Number(o.pause) || 0) * MIN, next: 0, fid: 0, runs: 0, tries: 0, v0: 0,
+    const ord = { id: s.nextId++, pid: p.id, to: [o.to[0], o.to[1]], m: o.m, ships: {}, cargo: { erz: 0, sil: 0, he3: 0 }, pause: Math.min(24 * 60, Math.max(0, Number(o.pause) || 0)) * MIN, next: 0, fid: 0, runs: 0, tries: 0, v0: 0,
       fuel: 0, vRun: 0, dry: 0, lost: 0 };                // Treibstoff und Wert des laufenden Flugs, magere Flüge in Folge, bisher verlorener Schiffswert
     const r = launch(s, p, ord, o.ships, o.cargo);
     if (!r.ok) return r;
@@ -485,7 +504,7 @@
   /* ================= Flottenvorlagen ================= */
   E.tplSave = function (s, name, ships) {
     const clean = {};
-    for (const id in (ships || {})) if (D.SHIP[id] && ships[id] >= 1) clean[id] = Math.floor(ships[id]);
+    for (const id in (ships || {})) if (D.SHIP[id] && ships[id] >= 1) clean[id] = Math.min(9999999, Math.floor(ships[id]));
     if (!Object.keys(clean).length) return fail('Wähle zuerst Schiffe aus');
     if (ensure(s).tpl.length >= D.ORDER.tpl) return fail('Mehr als ' + D.ORDER.tpl + ' Vorlagen gehen nicht. Lösch zuerst eine.');
     let n = s.tpl.length + 1; while (s.tpl.some(t => t.name === 'Vorlage ' + n)) n++;

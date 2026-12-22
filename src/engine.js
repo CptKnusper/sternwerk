@@ -441,9 +441,89 @@
   /* ---------- Speichern & Laden ---------- */
   E.serialize = s => JSON.stringify(s, (k, v) => (k && k[0] === '_') ? undefined : v);
   E.deserialize = function (json) { return E.migrate(JSON.parse(json)); };
+  /* Räumt beim Laden weg, woran der Spielkern hängen bliebe: Kennungen, die es nicht (mehr) gibt, fehlende Felder, Zahlen, die keine sind.
+     So übersteht ein Spielstand auch ein Update, das etwas umbenennt, und ein beschädigter Eintrag legt nicht das ganze Spiel lahm.
+     Ein heiler Spielstand geht unverändert durch. s._fixed zählt, was weg oder ersetzt werden musste. */
+  function repair(s) {
+    let n = 0;
+    const isO = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    const fin = x => typeof x === 'number' && isFinite(x);
+    const obj = (o, k) => { if (!isO(o[k])) { if (o[k] != null) n++; o[k] = {}; } return o[k]; };
+    const arr = (o, k) => { if (!Array.isArray(o[k])) { if (o[k] != null) n++; o[k] = []; } return o[k]; };
+    const num = (o, k, d) => { if (!fin(o[k])) { const v = Number(o[k]); if (o[k] != null) n++; o[k] = o[k] != null && o[k] !== '' && isFinite(v) ? v : d; } return o[k]; };
+    const cost3 = c => Array.isArray(c) && c.length === 3 && c.every(x => fin(x) && x >= 0);
+    const units = (o, defs) => { for (const id in o) { if (!defs[id] || !isFinite(Number(o[id])) || Number(o[id]) < 0) { delete o[id]; n++; } else if (!fin(o[id])) { o[id] = Math.floor(Number(o[id])); n++; } } return o; };
+    const res3 = (o, k) => { const r = obj(o, k); for (const x of D.RES) if (!fin(r[x]) || r[x] < 0) { if (r[x] != null) n++; r[x] = 0; } return r; };
+    const str = (o, k, d) => { if (typeof o[k] !== 'string') { if (o[k] != null) n++; o[k] = o[k] == null ? d : String(o[k]); } };
+
+    num(s, 'seed', 1); num(s, 'relikte', 0); if (s.relikte < 0) { s.relikte = 0; n++; }
+    num(s, 'mission', 0); num(s, 'created', s.t); num(s, 'hostT', s.t); num(s, 'nextId', 1000); str(s, 'name', 'Kommandant');
+    for (const k of ['tech', 'npc', 'debris', 'hostility', 'stats', 'officers', 'settings', 'timers']) obj(s, k);
+    for (const k of ['rq', 'fleets', 'boosts', 'msgs']) arr(s, k);
+    for (const id of D.TECH_ORDER) { num(s.tech, id, 0); if (s.tech[id] < 0 || s.tech[id] % 1) { s.tech[id] = Math.max(0, Math.floor(s.tech[id])); n++; } }
+    for (const k in s.stats) if (!fin(s.stats[k])) { delete s.stats[k]; n++; }
+    num(s.timers, 'event', s.t + 15 * MIN); num(s.timers, 'raid', 0); if (s.timers.boss != null) num(s.timers, 'boss', 0);
+
+    const before = s.planets.length;
+    s.planets = s.planets.filter(isO); n += before - s.planets.length;
+    if (!s.planets.length) throw new Error('Kein gültiger Sternwerk-Spielstand');
+    for (const p of s.planets) {
+      if (!fin(p.id)) { p.id = s.nextId++; n++; }
+      str(p, 'name', 'Planet'); num(p, 'sys', K.homeSys); num(p, 'pos', K.homePos); num(p, 't', s.t);
+      if (!D.POS[p.pos]) { p.pos = K.homePos; n++; }
+      if (!(p.sys >= 1 && p.sys <= K.systems)) { p.sys = K.homeSys; n++; }
+      num(p, 'fields', E.slotInfo(s, p.sys, p.pos).fields);
+      if (p.res == null || p.bld == null) n++;                                                   // ein Planet ohne Lager oder Gebäudeliste ist beschädigt, auch wenn er sich ersetzen lässt
+      res3(p, 'res'); obj(p, 'bld'); units(obj(p, 'ships'), D.SHIP); units(obj(p, 'def'), D.DEF);
+      for (const id of D.BLD_ORDER) { num(p.bld, id, 0); if (p.bld[id] < 0 || p.bld[id] % 1) { p.bld[id] = Math.max(0, Math.floor(p.bld[id])); n++; } }
+      const bq = arr(p, 'bq').filter(q => isO(q) && D.BLD[q.id] && cost3(q.cost) && fin(q.lvl)), sq = arr(p, 'sq').filter(q => isO(q) && (q.k === 's' ? D.SHIP : q.k === 'd' ? D.DEF : {})[q.id] && fin(q.n) && q.n >= 1 && fin(q.done));
+      n += p.bq.length - bq.length + p.sq.length - sq.length; p.bq = bq; p.sq = sq;
+      if (bq[0] && bq[0].end && !(fin(bq[0].end) && fin(bq[0].start))) { bq[0].end = 0; n++; }             // läuft beim nächsten Schritt neu an
+      if (sq[0] && sq[0].next && !(fin(sq[0].next) && fin(sq[0].unit))) { sq[0].next = 0; n++; }
+    }
+    const rq = s.rq.filter(q => isO(q) && D.TECH[q.id] && cost3(q.cost) && fin(q.lvl)); n += s.rq.length - rq.length; s.rq = rq;
+    if (rq[0] && rq[0].end && !(fin(rq[0].end) && fin(rq[0].start))) { rq[0].end = 0; n++; }
+
+    /* Flotten: Was sich nicht mehr fliegen lässt, landet mit allem Brauchbaren wieder auf dem Startplaneten */
+    const fleets = [];
+    for (const f of s.fleets) {
+      const own = isO(f) && f.own === 'p', home = own ? (s.planets.find(p => p.id === f.pid) || s.planets[0]) : null;
+      if (isO(f)) { units(obj(f, 'ships'), D.SHIP); if (own) res3(f, 'cargo'); }
+      const sound = isO(f) && ['hin', 'halt', 'rueck'].indexOf(f.st) >= 0 && Array.isArray(f.to) && fin(f.to[0]) && fin(f.to[1]) && fin(f.st === 'hin' ? f.t1 : f.st === 'halt' ? f.t2 : f.t3) &&
+        Object.keys(f.ships).some(id => f.ships[id] > 0) && (!own || (Array.isArray(f.from) && typeof f.m === 'string' && fin(f.dur)));
+      if (sound) { fleets.push(f); continue; }
+      n++;
+      if (home) { addUnits(home.ships, f.ships); addRes(home, f.cargo); }
+    }
+    s.fleets = fleets;
+
+    const boosts = s.boosts.filter(b => isO(b) && fin(b.until) && fin(b.mult) && typeof b.key === 'string'); n += s.boosts.length - boosts.length; s.boosts = boosts;
+    const msgs = s.msgs.filter(isO); n += s.msgs.length - msgs.length; s.msgs = msgs;
+    for (const m of msgs) { if (!fin(m.id)) { m.id = s.nextId++; n++; } num(m, 't', s.t); str(m, 'title', ''); str(m, 'body', ''); str(m, 'type', 'system'); }
+    for (const k in s.npc) {
+      const x = s.npc[k];
+      if (!isO(x)) { delete s.npc[k]; n++; continue; }
+      num(x, 't', s.t);
+      if (x.s != null) units(obj(x, 's'), D.SHIP);
+      if (x.d != null) units(obj(x, 'd'), D.DEF);
+      if (x.r != null && !cost3(x.r)) { delete x.r; n++; }
+    }
+    for (const k in s.debris) if (!isO(s.debris[k]) || !fin(s.debris[k].erz) || !fin(s.debris[k].sil)) { delete s.debris[k]; n++; }
+    if (s.trader != null && !(isO(s.trader) && fin(s.trader.until) && Array.isArray(s.trader.offers))) { s.trader = null; n++; }
+    if (s.boss != null && !(isO(s.boss) && isO(s.boss.s) && ['sys', 'until', 'moveAt', 'born', 'l'].every(k => fin(s.boss[k])))) { s.boss = null; n++; }
+    if (s.boss) units(s.boss.s, D.SHIP);
+    if (s.flag != null) {
+      const l = isO(s.flag) ? Math.floor(Number(s.flag.lvl)) : 0;
+      if (!(l >= 1)) { s.flag = null; n++; }
+      else { if (s.flag.lvl !== l) { s.flag.lvl = l; n++; } str(s.flag, 'name', 'Flaggschiff'); if (s.flag.until != null) num(s.flag, 'until', 0); }
+    }
+    if (s.daily != null && !(isO(s.daily) && Array.isArray(s.daily.tasks))) { s.daily = null; n++; }
+    return n;
+  }
+
   /* Ergänzt fehlende Felder, damit Spielstände älterer Versionen nach einem Update weiterlaufen. */
   E.migrate = function (s) {
-    if (!s || typeof s !== 'object' || !Array.isArray(s.planets) || !s.planets.length) throw new Error('Kein gültiger Sternwerk-Spielstand');
+    if (!s || typeof s !== 'object' || !Array.isArray(s.planets) || !s.planets.length || typeof s.t !== 'number' || !isFinite(s.t)) throw new Error('Kein gültiger Sternwerk-Spielstand');
     const base = { relikte: 0, tech: {}, rq: [], fleets: [], npc: {}, debris: {}, boosts: [], hostility: {}, msgs: [], stats: {}, mission: 0, daily: null, trader: null, won: false, intro: false, name: 'Kommandant', officers: {} };
     for (const k in base) if (s[k] == null && base[k] !== null) s[k] = base[k];
     if (!s.timers) s.timers = { event: s.t + 15 * MIN, raid: 0, protect: true };
@@ -452,12 +532,16 @@
     if (!s.nextId) s.nextId = 1000;
     for (const id of D.TECH_ORDER) if (s.tech[id] == null) s.tech[id] = 0;
     for (const p of s.planets) {
-      for (const id of D.BLD_ORDER) if (p.bld[id] == null) p.bld[id] = 0;
+      if (!p || typeof p !== 'object') continue;
+      if (p.bld && typeof p.bld === 'object') for (const id of D.BLD_ORDER) if (p.bld[id] == null) p.bld[id] = 0;
       p.bq = p.bq || []; p.sq = p.sq || []; p.ships = p.ships || {}; p.def = p.def || {};
       if (!p.t) p.t = s.t;
     }
+    let fixed = repair(s);
     s.v = D.SAVE_VERSION;
     if (E.hooks.ensure) E.hooks.ensure(s);
+    if (E.hooks.fix) fixed += E.hooks.fix(s);              // die Felder der Erweiterungen (world2.js)
+    if (fixed) s._fixed = fixed;
     return s;
   };
 

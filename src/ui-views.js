@@ -37,9 +37,10 @@
     });
     return h;
   }
-  /* Strecke einer Flotte: links der Start, rechts das Ziel, der Marker wandert mit (siehe patchLive) */
+  /* Strecke einer Flotte: links der Start, rechts das Ziel, der Marker wandert mit.
+     Wo er steht, trägt patchLive ein. Stünde der Stand im Text der Seite, würde sie mit jeder Sekunde neu aufgebaut, und Tipps gingen dabei verloren. */
   function track(f, a, b, cls) {
-    return '<div class="trk ' + cls + '" data-trk="' + f.id + '" style="--k:' + (E.fleetFrac(f, U.S.t) * 100).toFixed(2) + '%"><i></i><b></b></div>' +
+    return '<div class="trk ' + cls + '" data-trk="' + f.id + '"><i></i><b></b></div>' +
       '<div class="trk-l"><span>' + a + '</span><span>' + b + '</span></div>';
   }
   const cd = t => '<span class="num" data-cd="' + t + '"></span>';
@@ -62,7 +63,7 @@
     const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), eta = E.fleetEta(f);
     const when = f.st === 'hin' ? 'Ankunft ' + cd(eta.arrive) : f.st === 'halt' ? 'erkundet ' + cd(eta.leave) : eta.home ? 'zurück ' + cd(eta.home) : 'unterwegs';
     return '<button class="row tap cmp q" data-a="jump" data-v="flotte"><span class="ico sm">' + ic(MICON[f.m]) + '</span><span class="grow"><span class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(destName(f, t)) + '</span></span>' +
-      '<span class="trk mini ' + f.st + '" data-trk="' + f.id + '" style="--k:' + (E.fleetFrac(f, S.t) * 100).toFixed(2) + '%"><i></i></span></span><span class="when">' + when + '</span></button>';
+      '<span class="trk mini ' + f.st + '" data-trk="' + f.id + '"><i></i></span></span><span class="when">' + when + '</span></button>';
   }
   U.fleetRow = fleetRow;
   function raidCard(f) {
@@ -131,6 +132,7 @@
       '<p>' + pos.name + ' ' + p.sys + ':' + p.pos + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut' + (p.trait && p.trait !== 'weit' ? ', ' + D.TRAIT[p.trait].text : '') + '</p></div></section>';
     h += werk(p);
     for (const f of U.hostile()) h += raidCard(f);
+    if (U.saveOk === false) h += notice('warn', 'alarm', 'Speichern klappt gerade nicht', 'Der Speicher des Geräts nimmt den Spielstand nicht an. Sichere ihn als Text, bevor du die App schließt.', 'data-a="backup"', 'Sichern');
     if (r.factor < 1) h += notice('warn', 'en', 'Zu wenig Energie', 'Die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' %.', 'data-a="info" data-k="bld" data-id="solar"', 'Solarfeld');
     h += U.x.basis();
     const pi = E.planInfo(S, p);
@@ -495,7 +497,7 @@
     h += '<div class="grp">Rohstoffbörse</div><div class="sec" style="padding-top:8px"><p class="note">Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Getauscht wird im Lager von ' + esc(p.name) + '.</p>' +
       '<div class="field" style="margin-top:10px"><label>Ich gebe</label><div class="chips">' + chips('from', mk.from) + '</div></div>' +
       '<div class="field" style="margin-top:10px"><label>Ich bekomme</label><div class="chips">' + chips('to', mk.to) + '</div></div>' +
-      '<div class="field" style="margin-top:10px"><label for="q-market">Menge ' + D.RES_NAME[mk.from] + ' (im Lager: ' + num(p.res[mk.from]) + ')</label>' +
+      '<div class="field" style="margin-top:10px"><label for="q-market">Menge ' + D.RES_NAME[mk.from] + ' (im Lager: <span data-rs="' + p.id + ':' + mk.from + ':n"></span>)</label>' +
       '<div class="unit-ctl" style="margin-top:0"><input id="q-market" style="width:130px;flex:none" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="market" value="' + esc(U.ui.qty.market || '') + '" placeholder="0">' +
       [10, 50, 100].map(x => '<button class="chip" data-a="marketPct" data-v="' + x + '">' + (x === 100 ? 'alles' : x + ' %') + '</button>').join('') + '</div></div>' +
       '<div class="sum" id="mkSum" style="grid-template-columns:1fr">' + ms.html + '</div>' +
@@ -536,7 +538,7 @@
       const r = E.rates(S, p, S.t); for (const k of D.RES) tot[k] += r.prod[k];
       h += '<button class="row tap cmp" data-a="planet" data-id="' + p.id + '"><span class="pd t-' + D.POS[p.pos].type + (p.id === U.cur().id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) + ' <span class="lv">' + p.sys + ':' + p.pos + '</span></span>' +
         '<span class="sub">Minen ' + p.bld.erzmine + ' / ' + p.bld.silmine + ' / ' + p.bld.he3 + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern' + (p.bq.length ? ', baut' : ', Bauschleife leer') + '</span>' +
-        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + '">' + ic(k) + U.short(p.res[k]) + '</span>').join('') + '</span></span>' + ic('chev', 'go') + '</button>';
+        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + '">' + ic(k) + '<span data-rs="' + p.id + ':' + k + ':s"></span></span>').join('') + '</span></span>' + ic('chev', 'go') + '</button>';
     }
     h += '<div class="grp">Förderung aller Planeten je Stunde</div><div class="two">' + D.RES.map(k => '<div><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span><span>+' + U.short(tot[k]) + '</span></div>').join('') +
       '<div><span>Ausbau, Forschung</span><span>' + U.short(sp.eco / 1000) + '</span></div><div><span>Flotte, Abwehr</span><span>' + U.short(sp.mil / 1000) + '</span></div><div><span>Punkte gesamt</span><span>' + U.short((sp.eco + sp.mil) / 1000) + '</span></div></div>';
@@ -544,7 +546,7 @@
     return h;
   };
   MORE.rangliste = function () {
-    const S = U.S, rows = E.ranking(S, S.t);
+    const S = U.S, rows = E.ranking(S, Math.floor(S.t / 60e3) * 60e3);      // die Punkte der anderen wachsen stetig: einmal je Minute reicht, sonst baut sich die Seite im Sekundentakt neu auf
     return '<div class="sec" style="padding-top:10px"><p class="note">1 Punkt je 1.000 verbaute Rohstoffe. Die anderen Kommandanten des Sternenarms schlafen nicht.</p><table class="tbl" style="margin-top:6px"><tbody>' +
       rows.map((r, i) => '<tr' + (r.me ? ' class="me"' : '') + '><td>' + (i + 1) + '. ' + esc(r.name) + '</td><td>' + num(r.pts) + '</td></tr>').join('') + '</tbody></table></div>';
   };
@@ -559,6 +561,8 @@
       '<div class="chips" style="margin-top:8px">' + [['an', 'An'], ['aus', 'Aus']].map(c => '<button class="chip" data-a="music" data-v="' + c[0] + '" aria-pressed="' + ((S.settings.music !== false) === (c[0] === 'an')) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Spielstand sichern</div><div class="sub">Der Spielstand liegt nur auf diesem Gerät' + (U.saveOk === false ? ' und kann hier gerade nicht dauerhaft gespeichert werden' : '') + '. Mit einer Sicherung als Text kannst du ihn aufbewahren oder auf ein anderes Gerät mitnehmen.</div>' +
       '<div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="backup">Sicherung anzeigen</button><button class="btn ghost sm" data-a="restore">Sicherung einspielen</button></div></div></div>' +
+      (U.errors.length || U.brokenSave() ? '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Fehlerprotokoll</div><div class="sub">' + (U.errors.length ? (U.errors.length === 1 ? 'Ein Fehler wurde' : U.errors.length + ' Fehler wurden') + ' aufgezeichnet.' : '') +
+        (U.brokenSave() ? (U.errors.length ? ' ' : '') + 'Ein Spielstand, der sich nicht laden ließ, liegt bei.' : '') + '</div><div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="diag">Ansehen und kopieren</button></div></div></div>' : '') +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Neu anfangen</div><div class="sub">Löscht das Werk und startet in einem neu gewürfelten Sternenarm.</div><div class="btn-row" style="margin-top:8px"><button class="btn danger sm" data-a="askReset">Spielstand löschen</button></div></div></div>' +
       '<div class="sec"><p class="note">Sternwerk ' + D.VERSION + '</p></div>';
   };

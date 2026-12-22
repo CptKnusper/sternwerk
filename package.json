@@ -1,12 +1,14 @@
 {
   "name": "sternwerk",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
   "description": "Sternwerk – Weltraum-Aufbauspiel als Homescreen-App (PWA)",
   "scripts": {
     "test": "node tools/test.js",
     "build": "node tools/build.js",
-    "sim": "node tools/sim.js 48"
+    "sim": "node tools/sim.js 48",
+    "fuzz": "node tools/fuzz.js 1 20000",
+    "check": "node tools/check.js"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.3.1",

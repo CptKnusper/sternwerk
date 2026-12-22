@@ -901,6 +901,43 @@ test('Bauplan: fehlende Voraussetzungen bis zum Grund, in der richtigen Reihenfo
   assert.strictEqual(E.planInfo(s, p), null);
 });
 
+test('Laden räumt auf, woran der Spielkern hängen bliebe, und lässt heile Spielstände in Ruhe', () => {
+  const s = E.newGame(T0, 77), p = s.planets[0];
+  p.res = { erz: 5e6, sil: 5e6, he3: 2e6 }; p.bld.robo = 4; p.bld.werft = 6; p.bld.labor = 4; s.tech.antrieb = 6; s.tech.energie = 4; s.tech.waffen = 4; s.tech.computer = 3; s.tech.spio = 2;
+  assert(E.build(s, p, 'erzmine').ok && E.research(s, p, 'panzer').ok && E.produce(s, p, 's', 'wespe', 5).ok);
+  p.ships.frachter = 4; p.ships.wespe = 9;
+  const npc = Object.keys(s.npc)[0].split(':').map(Number);
+  assert(E.sendFleet(s, p, { to: npc, m: 'angriff', ships: { wespe: 3 } }).ok);
+  E.advance(s, s.t + 5000);
+  const json = E.serialize(s), same = E.deserialize(json);
+  assert.strictEqual(same._fixed, undefined, 'heiler Stand: kein Eingriff');
+  assert.strictEqual(E.serialize(same), json, 'heiler Stand kommt unverändert zurück');
+
+  const hurt = fn => { const o = JSON.parse(json); fn(o); const r = E.deserialize(JSON.stringify(o)); E.advance(r, r.t + 3 * HOUR); return r; };   // muss sich laden UND weiterrechnen lassen
+  let r = hurt(o => { o.planets[0].sq.push({ k: 's', id: 'gibtsnicht', n: 3, done: 0, next: 0 }); o.planets[0].bq.push({ id: 'gibtsnicht', lvl: 2, cost: [1, 1, 1], end: 0 }); o.rq.push({ id: 'gibtsnicht', lvl: 1, pid: 1, cost: [1, 1, 1], end: 0 }); });
+  assert.strictEqual(r._fixed, 3, 'drei unbekannte Einträge in den Schleifen');
+  assert(r.planets[0].bld.erzmine >= 1 && r.tech.panzer >= 1, 'die bekannten Aufträge laufen fertig');
+
+  r = E.deserialize(JSON.stringify((o => { o.fleets[0].ships.gibtsnicht = 4; return o; })(JSON.parse(json))));
+  assert.strictEqual(r._fixed, 1); assert.deepStrictEqual(r.fleets[0].ships, { wespe: 3 }, 'die Flotte fliegt mit den bekannten Schiffen weiter');
+
+  r = E.deserialize(JSON.stringify((o => { o.fleets[0].ships = { gibtsnicht: 4, wespe: 3 }; o.fleets[0].st = 'quatsch'; o.fleets[0].cargo = { erz: 700, sil: 0, he3: 0 }; return o; })(JSON.parse(json))));
+  assert.strictEqual(r.fleets.length, 0, 'eine Flotte, die sich nicht mehr fliegen lässt, wird aufgelöst');
+  assert.strictEqual(r.planets[0].ships.wespe, JSON.parse(json).planets[0].ships.wespe + 3, 'ihre Schiffe stehen wieder auf dem Startplaneten');
+  assert.strictEqual(Math.round(r.planets[0].res.erz - JSON.parse(json).planets[0].res.erz), 700, 'und ihre Fracht liegt im Lager');
+
+  r = hurt(o => { o.planets[0].res = null; o.msgs = { a: 1 }; o.tech.antrieb = '6'; o.trader = { until: 5 }; o.boss = { id: 5 }; o.flag = { lvl: 'x' }; o.daily = { tasks: null }; o.stats.won = 'viel'; o.npc[Object.keys(o.npc)[0]] = 7; delete o.timers.event; });
+  assert.deepStrictEqual(r.planets[0].res.erz >= 0 && Array.isArray(r.msgs) && r.tech.antrieb === 6 && r.trader === null && r.flag === null, true);
+  assert(r._fixed >= 8, 'jeder Eingriff wird gezählt: ' + r._fixed);
+
+  r = hurt(o => { o.fleets.push({ id: 99, own: 'n', m: 'raid', src: 'pirat', tpid: o.planets[0].id, from: [5, 8], to: [o.planets[0].sys, o.planets[0].pos], ships: { korvette: 2 }, tech: 1, budget: 100, t0: o.t, t1: o.t + 60e3, st: 'hin' }); });
+  assert.strictEqual(r._fixed, undefined, 'ein anfliegender Überfall ist ein gültiger Eintrag');
+
+  for (const bad of ['', 'null', '{}', '[]', '{"planets":[]}', '{"planets":[5],"t":1}', '{"planets":[{}],"t":"x"}', json.slice(0, 400)]) assert.throws(() => E.deserialize(bad), undefined, 'kein Spielstand: ' + bad.slice(0, 30));
+  assert.strictEqual(E.tplSave(s, 'x', { wespe: Infinity }).tpl.ships.wespe, 9999999, 'Vorlagen nehmen keine unendlichen Stückzahlen');
+  assert(isFinite(E.orderCreate(s, p, { to: npc, m: 'angriff', ships: { wespe: 2 }, pause: Infinity }).order.pause), 'Daueraufträge keine unendliche Pause');
+});
+
 test('Belohnungen: passt sie ins Lager, und Abholen auf einem anderen Planeten', () => {
   const s = E.newGame(T0, 97), p = rich(s, 1000);
   const cap = E.rates(s, p, s.t).cap;

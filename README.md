@@ -44,6 +44,13 @@ Seit Version 1.5 (neuer Aufbau, deutlich weniger Scrollen):
 - Flotte: Schiffe auf dem Planeten als Raster, Daueraufträge und Vorlagen je eine Zeile mit Blatt dahinter.
 - Mehr: Übersicht als Schalttafel in zwei Spalten, Unterseiten mit fester Titelleiste und Zurück. Diplomatie und Erfolge mit Reitern, Spielhilfe zum Aufklappen.
 
+Seit Version 1.5.1 (Ergebnis einer Durchsicht des Codes):
+
+- Ruhigere Oberfläche: Mit einer Flotte unterwegs bauten sich Basis, Flotte und Galaxie im Sekundentakt neu auf, ebenso Handel und Rangliste. Dabei können am iPhone Tipps verloren gehen und Wischer abreißen. Laufende Werte (Flottenmarker, Lagerstände) werden jetzt an Ort und Stelle nachgetragen.
+- Rettungsschirm für den Spielstand: Beim Laden räumt das Spiel weg, womit es nichts anfangen kann (etwa nach einem Update, das etwas umbenennt), und hebt das Original auf. Lässt sich der Spielstand gar nicht laden, springt die stündliche oder die etwa einen Tag alte Sicherung ein. Vorher blieb die App in solchen Fällen beim Start stehen.
+- Sicherung einspielen prüft den Stand, bevor er das laufende Spiel ersetzt.
+- Fehlerprotokoll unter Mehr, Einstellungen: Geht im Spiel etwas schief, steht es dort zum Kopieren. Die Zeile erscheint nur, wenn es etwas zu zeigen gibt.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.
@@ -73,20 +80,24 @@ Der Spielstand liegt nur auf dem Gerät (localStorage, Schlüssel `sternwerk:sav
 | `src/ui-models.js` | Zeigt die Modelle: kleines Bild für Listen, große Ansicht im Blatt, Figuren für Kampf und Werksansicht. |
 | `src/style.css`, `src/icons.js` | Gestaltung und Symbole. |
 | `pwa/` | Vorlagen für Service Worker und Manifest, App-Icon als SVG. |
-| `tools/` | Bauen, Tests, Tempo-Simulation, Klickprüfungen im iPhone-Format (`shot*.js`, `monkey.js`, brauchen Playwright). |
+| `tools/` | Bauen, Tests, Tempo-Simulation, Zufallsbeschuss des Spielkerns (`fuzz.js`), Prüfungen im Browser (`check.js`, `shot*.js`, `monkey.js`, brauchen Playwright). |
 
 ## Ändern und neu bauen
 
 ```
 npm install            # einmalig, holt die Schrift (Barlow, OFL-Lizenz)
 node tools/test.js     # prüft den Spielkern
+node tools/fuzz.js     # 20.000 zufällige Spielzüge mit gültigen und unsinnigen Eingaben: keine Ausnahme, keine kaputten Zahlen
 node tools/sim.js 48   # ein Bot spielt 48 Stunden und zeigt, wann welche Meilensteine fallen
 node tools/build.js    # schreibt index.html, sw.js und Icons neu
+node tools/check.js    # im Browser: kein Neuaufbau im Leerlauf, beschädigte Spielstände, Namen mit HTML-Zeichen, Fehlerprotokoll
 ```
 
 Balancing-Wünsche („Schiffe billiger“, „Minen schneller“) sind fast immer eine Zahl in `src/data.js`. Danach Tests und Simulation laufen lassen, bauen, hochladen.
 
-Spielstände älterer Versionen bleiben gültig: `E.migrate` in `src/engine.js` ergänzt fehlende Felder. Wer neue Felder im Spielstand einführt, trägt dort den Startwert ein.
+Spielstände älterer Versionen bleiben gültig: `E.migrate` in `src/engine.js` ergänzt fehlende Felder. Wer neue Felder im Spielstand einführt, trägt dort den Startwert ein. Dieselbe Stelle räumt beim Laden auf (`repair`, in `src/world2.js` `E.hooks.fix`): Kennungen, die es nicht mehr gibt, fliegen aus Schleifen und Flotten, statt das Spiel anzuhalten. Wer etwas umbenennt oder entfernt, muss deshalb nichts weiter tun, sollte den Fall aber in `tools/test.js` nachstellen.
+
+Laufende Werte gehören nicht in den Text einer Ansicht. Jede Ansicht liefert ihren Inhalt als Text, und die Seite wird nur neu aufgebaut, wenn sich dieser Text ändert. Was sich jede Sekunde ändert (Restzeiten, Flottenmarker, Lagerstände), bekommt ein `data-`Attribut und wird von `U.patchLive` in `src/ui-core.js` nachgetragen. `tools/check.js` schlägt an, wenn eine Ansicht im Leerlauf trotzdem neu aufgebaut wird.
 
 ## Schrift
 

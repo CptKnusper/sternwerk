@@ -6,7 +6,8 @@
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
   U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null };
-  const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup';
+  /* Spielstand, stündliche Sicherung, ältere Sicherung (etwa ein Tag), deren Zeitstempel, ein Stand, der sich nicht laden ließ, und das Fehlerprotokoll */
+  const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup', BAK2_KEY = 'sternwerk:backup2', BAK_T = 'sternwerk:backup:t', BROKEN_KEY = 'sternwerk:kaputt', ERR_KEY = 'sternwerk:fehler';
 
   /* ---------- Helfer ---------- */
   const $ = U.$ = (sel, root) => (root || document).querySelector(sel);
@@ -101,25 +102,83 @@
     del: k => { try { window.localStorage.removeItem(k); } catch (e) { /* kein Speicher verfügbar */ } }
   };
   U.store = store;
-  let lastBak = 0;
+  /* ---------- Fehler: merken, einmal melden, unter Einstellungen zum Kopieren anbieten ----------
+     Am iPhone gibt es keine Konsole. Ohne dieses Protokoll bliebe ein Fehler unsichtbar: Das Spiel stünde einfach still. */
+  U.errors = (function () { try { const a = JSON.parse(store.get(ERR_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x === 'object').slice(-12) : []; } catch (e) { return []; } })();
+  let errSaved = 0;
+  U.fail = function (e, where, quiet) {              // quiet: nur aufzeichnen, weil ohnehin ein Blatt erklärt, was los ist
+    const text = String(e && e.message ? e.message : e).slice(0, 200), now = Date.now(), last = U.errors[U.errors.length - 1];
+    if (last && last.text === text && last.where === (where || '')) { last.n = (last.n || 1) + 1; last.t = now; if (now - errSaved < 2000) return; }
+    else {
+      const at = e && e.stack ? String(e.stack).split('\n').slice(1, 4).map(x => x.trim().replace(/^at /, '').replace(/\(?[a-z-]+:\/\/[^\s)]*\/([^\s/)]*)\)?/, '$1')).join(' < ').slice(0, 300) : '';
+      U.errors.push({ t: now, v: D.VERSION, where: where || '', text: text, at: at, n: 1 });
+      if (U.errors.length > 12) U.errors.shift();
+      try { if (!quiet && $('#toasts') && U.toast) U.toast('Da ist etwas schiefgegangen. Einzelheiten unter Mehr, Einstellungen.', true); } catch (x) { /* die Meldung ist Kür */ }
+    }
+    errSaved = now; store.set(ERR_KEY, JSON.stringify(U.errors));
+  };
+  window.addEventListener('error', ev => U.fail(ev.error || ev.message, 'Seite'));
+  window.addEventListener('unhandledrejection', ev => U.fail(ev.reason, 'Seite'));
+  U.brokenSave = () => store.get(BROKEN_KEY);
+  /* Bericht zum Kopieren: Fehler und, falls vorhanden, der Spielstand, der sich nicht laden ließ */
+  U.diagText = function () {
+    const S = U.S, when = t => { const d = new Date(t); return d.getDate() + '.' + (d.getMonth() + 1) + '. ' + U.clock(t); };
+    let out = 'Sternwerk ' + D.VERSION + ', ' + when(Date.now()) + '\n' + (navigator.userAgent || '') + '\n';
+    if (S) out += 'Spielstand: ' + S.planets.length + ' Planeten, Auftrag ' + (S.mission + 1) + ', ' + E.points(S) + ' Punkte\n';
+    out += U.errors.length ? '\nFehler:\n' + U.errors.map(x => '[' + when(x.t) + ', ' + (x.v || '?') + (x.where ? ', ' + x.where : '') + (x.n > 1 ? ', ' + x.n + '-mal' : '') + '] ' + x.text + (x.at ? '\n    ' + x.at : '')).join('\n') + '\n' : '\nKeine Fehler aufgezeichnet.\n';
+    const b = U.brokenSave();
+    if (b) { let enc = ''; try { enc = btoa(unescape(encodeURIComponent(b))); } catch (e) { enc = '(nicht lesbar)'; } out += '\nSpielstand, der sich nicht laden ließ:\n' + enc + '\n'; }
+    return out;
+  };
+  U.diagClear = function () { U.errors = []; store.del(ERR_KEY); store.del(BROKEN_KEY); };
+
   U.save = function () {
     if (!U.S) return;
-    const json = E.serialize(U.S);
+    const json = E.serialize(U.S), now = Date.now();
     U.saveOk = store.set(SAVE_KEY, json);
-    if (Date.now() - lastBak > 3600e3) { store.set(BAK_KEY, json); lastBak = Date.now(); }   // stündliche Sicherung gegen einen beschädigten Spielstand
+    /* Zwei Sicherungen gegen einen Stand, der sich nicht mehr laden lässt: eine höchstens eine Stunde alt, eine etwa einen Tag.
+       Die Zeitstempel liegen im Speicher und nicht im Arbeitsspeicher, sonst würde jeder App-Start die Sicherung mit dem neuesten Stand überschreiben. */
+    const st = (store.get(BAK_T) || '').split(',').map(Number), t1 = st[0] || 0, t2 = st[1] || 0;
+    if (now - t1 > 3600e3 || now < t1) {
+      const old = store.get(BAK_KEY); let n2 = t2;
+      if (old && (now - t2 > 24 * 3600e3 || now < t2)) { store.set(BAK2_KEY, old); n2 = now; }
+      store.set(BAK_KEY, json); store.set(BAK_T, now + ',' + n2);
+    }
   };
+  /* Lädt den ersten Stand, der sich lesen UND bis jetzt nachrechnen lässt: Spielstand, heißer Stand der Vorschau, die beiden Sicherungen.
+     Vom selben Spiel gewinnt der jüngste. Scheitert der eigentliche Spielstand, bleibt er liegen (BROKEN_KEY), damit nichts verloren geht,
+     und U.rescue hält fest, was stattdessen geladen wurde. */
   function loadGame(hot) {
-    const cands = [];
-    for (const j of [store.get(SAVE_KEY), hot && hot.save, store.get(BAK_KEY)]) if (j) { try { cands.push(E.deserialize(j)); } catch (e) { /* unlesbar: nächste Quelle */ } }
-    if (cands.length > 1 && cands[1].t > cands[0].t && cands[1].seed === cands[0].seed) return cands[1];
-    return cands[0] || null;
+    const main = store.get(SAVE_KEY), peek = j => { try { const o = JSON.parse(j); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+    const cand = [['save', main], ['hot', hot && hot.save], ['bak', store.get(BAK_KEY)], ['bak2', store.get(BAK2_KEY)]].filter(c => c[1]).map(c => { const o = peek(c[1]); return { src: c[0], j: c[1], t: typeof o.t === 'number' ? o.t : -1, seed: o.seed }; });
+    if (!cand.length) return null;
+    const lead = cand[0].seed, order = cand.filter(c => c.seed === lead).sort((a, b) => b.t - a.t).concat(cand.filter(c => c.seed !== lead));
+    let err = null;
+    for (const c of order) {
+      try {
+        U.S = E.deserialize(c.j); U.ui.sheet = null;
+        U.ui.pid = U.S.planets[0].id; U.ui.gsys = U.S.planets[0].sys;
+        const fixed = U.S._fixed || 0;
+        U.catchUp();
+        if (err || fixed) {
+          if (main && (err ? c.src !== 'save' : c.src === 'save')) store.set(BROKEN_KEY, main);             // das Original aufheben, bevor der nächste Speichervorgang es überschreibt
+          if (err) { U.rescue = { how: c.src === 'hot' ? 'bak' : c.src, t: c.t, err: String(err.message || err).slice(0, 160) }; U.fail(err, 'Laden', true); }
+          else U.rescue = { how: 'fixed', n: fixed };
+        }
+        return c.src;
+      } catch (e) { if (!err) err = e; U.S = null; U.ui.sheet = null; }
+    }
+    if (main) store.set(BROKEN_KEY, main);
+    U.rescue = { how: 'neu', err: String((err && err.message) || err).slice(0, 160) }; U.fail(err, 'Laden', true);
+    return null;
   }
   U.exportSave = () => btoa(unescape(encodeURIComponent(E.serialize(U.S))));
   U.importSave = function (text) {
     const s = E.deserialize(decodeURIComponent(escape(atob(text.replace(/\s+/g, '')))));
+    E.advance(s, Date.now()); s._log = [];             // erst prüfen, ob der Stand läuft. Erst dann ersetzt er das laufende Spiel
     U.S = s; U.ui.pid = s.planets[0].id; U.ui.gsys = s.planets[0].sys;
-    E.advance(s, Date.now()); s._log = [];
     U.save();
+    return s._fixed || 0;
   };
   U.newGame = function () {
     U.S = E.newGame(Date.now());
@@ -236,7 +295,9 @@
     if (!force && typing(main)) return;              // nicht unter den Fingern neu zeichnen
     const top = U._view === key ? main.scrollTop : 0;
     U._main = html; U._view = key;
-    main.innerHTML = html; main.scrollTop = top;
+    main.innerHTML = html;
+    U.patchLive();                                   // laufende Werte gleich eintragen, noch bevor der Browser die Seite zum ersten Mal vermisst
+    main.scrollTop = top;
     U.drawCanvases();
     const werk = $('#werk'); if (werk) werk.scrollLeft = U.ui.werkX;
     const tree = $('#tree'); if (tree) tree.scrollLeft = U.ui.treeX || 0;
@@ -260,6 +321,7 @@
     if (!force && U._sheet && typing(root)) return;
     const body = $('.sheet-body', root), same = !!body && U._sheetType === sh.type, top = same ? body.scrollTop : 0;
     U._sheet = html; U._sheetType = sh.type; root.innerHTML = html;
+    U.patchLive();
     if (same) $('.sheet', root).style.animation = 'none';      // hochfahren soll das Blatt nur beim Öffnen, nicht bei jedem Neuzeichnen
     const nb = $('.sheet-body', root); if (nb) nb.scrollTop = top;
     if (U.afterSheet) U.afterSheet(sh);
@@ -277,6 +339,10 @@
     document.querySelectorAll('[data-trk]').forEach(el => {
       const f = U.S.fleets.find(x => x.id === +el.dataset.trk);
       if (f) el.style.setProperty('--k', (E.fleetFrac(f, now) * 100).toFixed(2) + '%');
+    });
+    document.querySelectorAll('[data-rs]').forEach(el => {            // Lagerstand eines Planeten: Planet, Rohstoff, Schreibweise (n = ausgeschrieben, s = kurz)
+      const a = el.dataset.rs.split(':'), q = E.planet(U.S, +a[0]);
+      if (q) setText(el, a[2] === 'n' ? U.num(q.res[a[1]]) : U.short(q.res[a[1]]));
     });
     const full = document.querySelectorAll('[data-full]');
     if (full.length) {
@@ -376,12 +442,14 @@
   let ticks = 0, hiddenAt = 0;
   U.tick = function () {
     if (!U.S) return;
-    if (Date.now() - U.S.t > 3 * 60e3 && !U.ui.sheet) { U.catchUp(); U.renderAll(true); return; }   // Gerät hat geschlafen
-    E.advance(U.S, Date.now());
-    flushLog();
-    U.renderAll();
-    if (U.mapTick) U.mapTick();
-    if (++ticks % 5 === 0) { U.save(); if (U.drawWerk) U.drawWerk(); }      // Füllstände in der Werksansicht nachziehen
+    try {
+      if (Date.now() - U.S.t > 3 * 60e3 && !U.ui.sheet) { U.catchUp(); U.renderAll(true); return; }   // Gerät hat geschlafen
+      E.advance(U.S, Date.now());
+      flushLog();
+      U.renderAll();
+      if (U.mapTick) U.mapTick();
+      if (++ticks % 5 === 0) { U.save(); if (U.drawWerk) U.drawWerk(); }      // Füllstände in der Werksansicht nachziehen
+    } catch (e) { U.fail(e, 'Takt'); }
   };
   /* Nach längerer Abwesenheit: alles nachrechnen und zusammenfassen statt mit Meldungen zu überschütten */
   U.catchUp = function () {
@@ -396,12 +464,11 @@
     }
   };
   function boot(hot) {
-    U.S = loadGame(hot || {});
-    if (U.S) { U.ui.pid = U.S.planets[0].id; U.ui.gsys = U.S.planets[0].sys; U.catchUp(); }
-    else U.newGame();
-    if (U.S.intro) U.ui.sheet = { type: 'welcome' };
+    if (!loadGame(hot || {})) U.newGame();
+    if (U.rescue) U.ui.sheet = { type: 'rescue' };
+    else if (U.S.intro) U.ui.sheet = { type: 'welcome' };
     U.bind();
-    U.renderAll(true);
+    try { U.renderAll(true); } catch (e) { U.fail(e, 'Anzeige'); }
     U.save();
     setInterval(U.tick, 1000);
     document.addEventListener('visibilitychange', () => {
@@ -413,6 +480,8 @@
     document.addEventListener('scroll', e => { const t = e.target; if (t && t.id === 'werk') U.ui.werkX = t.scrollLeft; else if (t && t.id === 'tree') U.ui.treeX = t.scrollLeft; }, true);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(U.drawCanvases);      // Beschriftung der Karte braucht die Schrift
     try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: E.serialize(U.S) })); } catch (e) { /* nur in der Claude-Vorschau vorhanden */ }
+    /* Den Browser bitten, den Spielstand nicht von sich aus wegzuräumen, wenn der Gerätespeicher knapp wird. Ob er zusagt, entscheidet er selbst. */
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ältere Browser kennen das nicht */ }
   }
   U.start = function () {
     const hot = window.claude && window.claude.hot;

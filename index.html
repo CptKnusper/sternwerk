@@ -689,7 +689,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   'use strict';
   const D = {};
 
-  D.VERSION = '1.5.0';
+  D.VERSION = '1.5.1';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -1619,9 +1619,89 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   /* ---------- Speichern & Laden ---------- */
   E.serialize = s => JSON.stringify(s, (k, v) => (k && k[0] === '_') ? undefined : v);
   E.deserialize = function (json) { return E.migrate(JSON.parse(json)); };
+  /* Räumt beim Laden weg, woran der Spielkern hängen bliebe: Kennungen, die es nicht (mehr) gibt, fehlende Felder, Zahlen, die keine sind.
+     So übersteht ein Spielstand auch ein Update, das etwas umbenennt, und ein beschädigter Eintrag legt nicht das ganze Spiel lahm.
+     Ein heiler Spielstand geht unverändert durch. s._fixed zählt, was weg oder ersetzt werden musste. */
+  function repair(s) {
+    let n = 0;
+    const isO = x => !!x && typeof x === 'object' && !Array.isArray(x);
+    const fin = x => typeof x === 'number' && isFinite(x);
+    const obj = (o, k) => { if (!isO(o[k])) { if (o[k] != null) n++; o[k] = {}; } return o[k]; };
+    const arr = (o, k) => { if (!Array.isArray(o[k])) { if (o[k] != null) n++; o[k] = []; } return o[k]; };
+    const num = (o, k, d) => { if (!fin(o[k])) { const v = Number(o[k]); if (o[k] != null) n++; o[k] = o[k] != null && o[k] !== '' && isFinite(v) ? v : d; } return o[k]; };
+    const cost3 = c => Array.isArray(c) && c.length === 3 && c.every(x => fin(x) && x >= 0);
+    const units = (o, defs) => { for (const id in o) { if (!defs[id] || !isFinite(Number(o[id])) || Number(o[id]) < 0) { delete o[id]; n++; } else if (!fin(o[id])) { o[id] = Math.floor(Number(o[id])); n++; } } return o; };
+    const res3 = (o, k) => { const r = obj(o, k); for (const x of D.RES) if (!fin(r[x]) || r[x] < 0) { if (r[x] != null) n++; r[x] = 0; } return r; };
+    const str = (o, k, d) => { if (typeof o[k] !== 'string') { if (o[k] != null) n++; o[k] = o[k] == null ? d : String(o[k]); } };
+
+    num(s, 'seed', 1); num(s, 'relikte', 0); if (s.relikte < 0) { s.relikte = 0; n++; }
+    num(s, 'mission', 0); num(s, 'created', s.t); num(s, 'hostT', s.t); num(s, 'nextId', 1000); str(s, 'name', 'Kommandant');
+    for (const k of ['tech', 'npc', 'debris', 'hostility', 'stats', 'officers', 'settings', 'timers']) obj(s, k);
+    for (const k of ['rq', 'fleets', 'boosts', 'msgs']) arr(s, k);
+    for (const id of D.TECH_ORDER) { num(s.tech, id, 0); if (s.tech[id] < 0 || s.tech[id] % 1) { s.tech[id] = Math.max(0, Math.floor(s.tech[id])); n++; } }
+    for (const k in s.stats) if (!fin(s.stats[k])) { delete s.stats[k]; n++; }
+    num(s.timers, 'event', s.t + 15 * MIN); num(s.timers, 'raid', 0); if (s.timers.boss != null) num(s.timers, 'boss', 0);
+
+    const before = s.planets.length;
+    s.planets = s.planets.filter(isO); n += before - s.planets.length;
+    if (!s.planets.length) throw new Error('Kein gültiger Sternwerk-Spielstand');
+    for (const p of s.planets) {
+      if (!fin(p.id)) { p.id = s.nextId++; n++; }
+      str(p, 'name', 'Planet'); num(p, 'sys', K.homeSys); num(p, 'pos', K.homePos); num(p, 't', s.t);
+      if (!D.POS[p.pos]) { p.pos = K.homePos; n++; }
+      if (!(p.sys >= 1 && p.sys <= K.systems)) { p.sys = K.homeSys; n++; }
+      num(p, 'fields', E.slotInfo(s, p.sys, p.pos).fields);
+      if (p.res == null || p.bld == null) n++;                                                   // ein Planet ohne Lager oder Gebäudeliste ist beschädigt, auch wenn er sich ersetzen lässt
+      res3(p, 'res'); obj(p, 'bld'); units(obj(p, 'ships'), D.SHIP); units(obj(p, 'def'), D.DEF);
+      for (const id of D.BLD_ORDER) { num(p.bld, id, 0); if (p.bld[id] < 0 || p.bld[id] % 1) { p.bld[id] = Math.max(0, Math.floor(p.bld[id])); n++; } }
+      const bq = arr(p, 'bq').filter(q => isO(q) && D.BLD[q.id] && cost3(q.cost) && fin(q.lvl)), sq = arr(p, 'sq').filter(q => isO(q) && (q.k === 's' ? D.SHIP : q.k === 'd' ? D.DEF : {})[q.id] && fin(q.n) && q.n >= 1 && fin(q.done));
+      n += p.bq.length - bq.length + p.sq.length - sq.length; p.bq = bq; p.sq = sq;
+      if (bq[0] && bq[0].end && !(fin(bq[0].end) && fin(bq[0].start))) { bq[0].end = 0; n++; }             // läuft beim nächsten Schritt neu an
+      if (sq[0] && sq[0].next && !(fin(sq[0].next) && fin(sq[0].unit))) { sq[0].next = 0; n++; }
+    }
+    const rq = s.rq.filter(q => isO(q) && D.TECH[q.id] && cost3(q.cost) && fin(q.lvl)); n += s.rq.length - rq.length; s.rq = rq;
+    if (rq[0] && rq[0].end && !(fin(rq[0].end) && fin(rq[0].start))) { rq[0].end = 0; n++; }
+
+    /* Flotten: Was sich nicht mehr fliegen lässt, landet mit allem Brauchbaren wieder auf dem Startplaneten */
+    const fleets = [];
+    for (const f of s.fleets) {
+      const own = isO(f) && f.own === 'p', home = own ? (s.planets.find(p => p.id === f.pid) || s.planets[0]) : null;
+      if (isO(f)) { units(obj(f, 'ships'), D.SHIP); if (own) res3(f, 'cargo'); }
+      const sound = isO(f) && ['hin', 'halt', 'rueck'].indexOf(f.st) >= 0 && Array.isArray(f.to) && fin(f.to[0]) && fin(f.to[1]) && fin(f.st === 'hin' ? f.t1 : f.st === 'halt' ? f.t2 : f.t3) &&
+        Object.keys(f.ships).some(id => f.ships[id] > 0) && (!own || (Array.isArray(f.from) && typeof f.m === 'string' && fin(f.dur)));
+      if (sound) { fleets.push(f); continue; }
+      n++;
+      if (home) { addUnits(home.ships, f.ships); addRes(home, f.cargo); }
+    }
+    s.fleets = fleets;
+
+    const boosts = s.boosts.filter(b => isO(b) && fin(b.until) && fin(b.mult) && typeof b.key === 'string'); n += s.boosts.length - boosts.length; s.boosts = boosts;
+    const msgs = s.msgs.filter(isO); n += s.msgs.length - msgs.length; s.msgs = msgs;
+    for (const m of msgs) { if (!fin(m.id)) { m.id = s.nextId++; n++; } num(m, 't', s.t); str(m, 'title', ''); str(m, 'body', ''); str(m, 'type', 'system'); }
+    for (const k in s.npc) {
+      const x = s.npc[k];
+      if (!isO(x)) { delete s.npc[k]; n++; continue; }
+      num(x, 't', s.t);
+      if (x.s != null) units(obj(x, 's'), D.SHIP);
+      if (x.d != null) units(obj(x, 'd'), D.DEF);
+      if (x.r != null && !cost3(x.r)) { delete x.r; n++; }
+    }
+    for (const k in s.debris) if (!isO(s.debris[k]) || !fin(s.debris[k].erz) || !fin(s.debris[k].sil)) { delete s.debris[k]; n++; }
+    if (s.trader != null && !(isO(s.trader) && fin(s.trader.until) && Array.isArray(s.trader.offers))) { s.trader = null; n++; }
+    if (s.boss != null && !(isO(s.boss) && isO(s.boss.s) && ['sys', 'until', 'moveAt', 'born', 'l'].every(k => fin(s.boss[k])))) { s.boss = null; n++; }
+    if (s.boss) units(s.boss.s, D.SHIP);
+    if (s.flag != null) {
+      const l = isO(s.flag) ? Math.floor(Number(s.flag.lvl)) : 0;
+      if (!(l >= 1)) { s.flag = null; n++; }
+      else { if (s.flag.lvl !== l) { s.flag.lvl = l; n++; } str(s.flag, 'name', 'Flaggschiff'); if (s.flag.until != null) num(s.flag, 'until', 0); }
+    }
+    if (s.daily != null && !(isO(s.daily) && Array.isArray(s.daily.tasks))) { s.daily = null; n++; }
+    return n;
+  }
+
   /* Ergänzt fehlende Felder, damit Spielstände älterer Versionen nach einem Update weiterlaufen. */
   E.migrate = function (s) {
-    if (!s || typeof s !== 'object' || !Array.isArray(s.planets) || !s.planets.length) throw new Error('Kein gültiger Sternwerk-Spielstand');
+    if (!s || typeof s !== 'object' || !Array.isArray(s.planets) || !s.planets.length || typeof s.t !== 'number' || !isFinite(s.t)) throw new Error('Kein gültiger Sternwerk-Spielstand');
     const base = { relikte: 0, tech: {}, rq: [], fleets: [], npc: {}, debris: {}, boosts: [], hostility: {}, msgs: [], stats: {}, mission: 0, daily: null, trader: null, won: false, intro: false, name: 'Kommandant', officers: {} };
     for (const k in base) if (s[k] == null && base[k] !== null) s[k] = base[k];
     if (!s.timers) s.timers = { event: s.t + 15 * MIN, raid: 0, protect: true };
@@ -1630,12 +1710,16 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!s.nextId) s.nextId = 1000;
     for (const id of D.TECH_ORDER) if (s.tech[id] == null) s.tech[id] = 0;
     for (const p of s.planets) {
-      for (const id of D.BLD_ORDER) if (p.bld[id] == null) p.bld[id] = 0;
+      if (!p || typeof p !== 'object') continue;
+      if (p.bld && typeof p.bld === 'object') for (const id of D.BLD_ORDER) if (p.bld[id] == null) p.bld[id] = 0;
       p.bq = p.bq || []; p.sq = p.sq || []; p.ships = p.ships || {}; p.def = p.def || {};
       if (!p.t) p.t = s.t;
     }
+    let fixed = repair(s);
     s.v = D.SAVE_VERSION;
     if (E.hooks.ensure) E.hooks.ensure(s);
+    if (E.hooks.fix) fixed += E.hooks.fix(s);              // die Felder der Erweiterungen (world2.js)
+    if (fixed) s._fixed = fixed;
     return s;
   };
 
@@ -2743,6 +2827,25 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return s;
   }
   E.hooks.ensure = ensure;
+  /* Beim Laden: die Felder dieser Datei in Form bringen (siehe repair in engine.js). Liefert, wie oft eingegriffen wurde. */
+  E.hooks.fix = function (s) {
+    let n = 0;
+    const isO = x => !!x && typeof x === 'object' && !Array.isArray(x), fin = x => typeof x === 'number' && isFinite(x);
+    for (const f of D.DIP.order) if (!(isO(s.dip[f]) && fin(s.dip[f].rep))) { delete s.dip[f]; n++; }
+    for (const id of D.MEGA.order) if (!(isO(s.mega[id]) && fin(s.mega[id].lvl) && fin(s.mega[id].end))) { delete s.mega[id]; n++; }
+    for (const k of ['orders', 'tpl', 'mods']) if (!Array.isArray(s[k])) { s[k] = []; n++; }
+    for (const k of ['vet', 'ach', 'achSeen']) if (!isO(s[k])) { s[k] = {}; n++; }
+    const orders = s.orders.filter(o => isO(o) && fin(o.id) && Array.isArray(o.to) && typeof o.m === 'string' && isO(o.ships) && isO(o.cargo) && fin(o.pause)); n += s.orders.length - orders.length; s.orders = orders;
+    for (const o of orders) for (const id in o.ships) if (!D.SHIP[id]) { delete o.ships[id]; n++; }
+    const tpl = s.tpl.filter(x => isO(x) && fin(x.id) && isO(x.ships)); n += s.tpl.length - tpl.length; s.tpl = tpl;
+    for (const x of tpl) { for (const id in x.ships) if (!D.SHIP[id] || !(fin(x.ships[id]) && x.ships[id] >= 1)) { delete x.ships[id]; n++; } if (typeof x.name !== 'string') { x.name = 'Vorlage'; n++; } }
+    const mods = s.mods.filter(m => isO(m) && fin(m.id)); n += s.mods.length - mods.length; s.mods = mods;
+    if (s.story != null && !(isO(s.story) && D.STORIES.some(x => x.id === s.story.id) && fin(s.story.until))) { s.story = null; n++; }
+    if (s.inv != null && !(isO(s.inv) && Array.isArray(s.inv.nodes) && typeof s.inv.st === 'string')) { s.inv = null; n++; }
+    if (s.plan != null && !(isO(s.plan) && typeof s.plan.k === 'string' && typeof s.plan.id === 'string')) { delete s.plan; n++; }
+    ensure(s);
+    return n;
+  };
 
   /* ================= Stellgrößen für den Spielkern ================= */
   const megaLvl = (s, id) => (s.mega && s.mega[id] ? s.mega[id].lvl : 0);
@@ -3123,7 +3226,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     ensure(s);
     if (['transport', 'bergung', 'angriff'].indexOf(o.m) < 0 || o.to[1] >= K.bossPos) return fail('Dieser Auftrag lässt sich nicht wiederholen');
     if (s.orders.length >= E.orderSlots(s)) return fail('Alle Daueraufträge sind belegt. Der Leitrechner bringt weitere.');
-    const ord = { id: s.nextId++, pid: p.id, to: [o.to[0], o.to[1]], m: o.m, ships: {}, cargo: { erz: 0, sil: 0, he3: 0 }, pause: Math.max(0, Number(o.pause) || 0) * MIN, next: 0, fid: 0, runs: 0, tries: 0, v0: 0,
+    const ord = { id: s.nextId++, pid: p.id, to: [o.to[0], o.to[1]], m: o.m, ships: {}, cargo: { erz: 0, sil: 0, he3: 0 }, pause: Math.min(24 * 60, Math.max(0, Number(o.pause) || 0)) * MIN, next: 0, fid: 0, runs: 0, tries: 0, v0: 0,
       fuel: 0, vRun: 0, dry: 0, lost: 0 };                // Treibstoff und Wert des laufenden Flugs, magere Flüge in Folge, bisher verlorener Schiffswert
     const r = launch(s, p, ord, o.ships, o.cargo);
     if (!r.ok) return r;
@@ -3193,7 +3296,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   /* ================= Flottenvorlagen ================= */
   E.tplSave = function (s, name, ships) {
     const clean = {};
-    for (const id in (ships || {})) if (D.SHIP[id] && ships[id] >= 1) clean[id] = Math.floor(ships[id]);
+    for (const id in (ships || {})) if (D.SHIP[id] && ships[id] >= 1) clean[id] = Math.min(9999999, Math.floor(ships[id]));
     if (!Object.keys(clean).length) return fail('Wähle zuerst Schiffe aus');
     if (ensure(s).tpl.length >= D.ORDER.tpl) return fail('Mehr als ' + D.ORDER.tpl + ' Vorlagen gehen nicht. Lösch zuerst eine.');
     let n = s.tpl.length + 1; while (s.tpl.some(t => t.name === 'Vorlage ' + n)) n++;
@@ -3782,7 +3885,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
   U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null };
-  const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup';
+  /* Spielstand, stündliche Sicherung, ältere Sicherung (etwa ein Tag), deren Zeitstempel, ein Stand, der sich nicht laden ließ, und das Fehlerprotokoll */
+  const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup', BAK2_KEY = 'sternwerk:backup2', BAK_T = 'sternwerk:backup:t', BROKEN_KEY = 'sternwerk:kaputt', ERR_KEY = 'sternwerk:fehler';
 
   /* ---------- Helfer ---------- */
   const $ = U.$ = (sel, root) => (root || document).querySelector(sel);
@@ -3877,25 +3981,83 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     del: k => { try { window.localStorage.removeItem(k); } catch (e) { /* kein Speicher verfügbar */ } }
   };
   U.store = store;
-  let lastBak = 0;
+  /* ---------- Fehler: merken, einmal melden, unter Einstellungen zum Kopieren anbieten ----------
+     Am iPhone gibt es keine Konsole. Ohne dieses Protokoll bliebe ein Fehler unsichtbar: Das Spiel stünde einfach still. */
+  U.errors = (function () { try { const a = JSON.parse(store.get(ERR_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x === 'object').slice(-12) : []; } catch (e) { return []; } })();
+  let errSaved = 0;
+  U.fail = function (e, where, quiet) {              // quiet: nur aufzeichnen, weil ohnehin ein Blatt erklärt, was los ist
+    const text = String(e && e.message ? e.message : e).slice(0, 200), now = Date.now(), last = U.errors[U.errors.length - 1];
+    if (last && last.text === text && last.where === (where || '')) { last.n = (last.n || 1) + 1; last.t = now; if (now - errSaved < 2000) return; }
+    else {
+      const at = e && e.stack ? String(e.stack).split('\n').slice(1, 4).map(x => x.trim().replace(/^at /, '').replace(/\(?[a-z-]+:\/\/[^\s)]*\/([^\s/)]*)\)?/, '$1')).join(' < ').slice(0, 300) : '';
+      U.errors.push({ t: now, v: D.VERSION, where: where || '', text: text, at: at, n: 1 });
+      if (U.errors.length > 12) U.errors.shift();
+      try { if (!quiet && $('#toasts') && U.toast) U.toast('Da ist etwas schiefgegangen. Einzelheiten unter Mehr, Einstellungen.', true); } catch (x) { /* die Meldung ist Kür */ }
+    }
+    errSaved = now; store.set(ERR_KEY, JSON.stringify(U.errors));
+  };
+  window.addEventListener('error', ev => U.fail(ev.error || ev.message, 'Seite'));
+  window.addEventListener('unhandledrejection', ev => U.fail(ev.reason, 'Seite'));
+  U.brokenSave = () => store.get(BROKEN_KEY);
+  /* Bericht zum Kopieren: Fehler und, falls vorhanden, der Spielstand, der sich nicht laden ließ */
+  U.diagText = function () {
+    const S = U.S, when = t => { const d = new Date(t); return d.getDate() + '.' + (d.getMonth() + 1) + '. ' + U.clock(t); };
+    let out = 'Sternwerk ' + D.VERSION + ', ' + when(Date.now()) + '\n' + (navigator.userAgent || '') + '\n';
+    if (S) out += 'Spielstand: ' + S.planets.length + ' Planeten, Auftrag ' + (S.mission + 1) + ', ' + E.points(S) + ' Punkte\n';
+    out += U.errors.length ? '\nFehler:\n' + U.errors.map(x => '[' + when(x.t) + ', ' + (x.v || '?') + (x.where ? ', ' + x.where : '') + (x.n > 1 ? ', ' + x.n + '-mal' : '') + '] ' + x.text + (x.at ? '\n    ' + x.at : '')).join('\n') + '\n' : '\nKeine Fehler aufgezeichnet.\n';
+    const b = U.brokenSave();
+    if (b) { let enc = ''; try { enc = btoa(unescape(encodeURIComponent(b))); } catch (e) { enc = '(nicht lesbar)'; } out += '\nSpielstand, der sich nicht laden ließ:\n' + enc + '\n'; }
+    return out;
+  };
+  U.diagClear = function () { U.errors = []; store.del(ERR_KEY); store.del(BROKEN_KEY); };
+
   U.save = function () {
     if (!U.S) return;
-    const json = E.serialize(U.S);
+    const json = E.serialize(U.S), now = Date.now();
     U.saveOk = store.set(SAVE_KEY, json);
-    if (Date.now() - lastBak > 3600e3) { store.set(BAK_KEY, json); lastBak = Date.now(); }   // stündliche Sicherung gegen einen beschädigten Spielstand
+    /* Zwei Sicherungen gegen einen Stand, der sich nicht mehr laden lässt: eine höchstens eine Stunde alt, eine etwa einen Tag.
+       Die Zeitstempel liegen im Speicher und nicht im Arbeitsspeicher, sonst würde jeder App-Start die Sicherung mit dem neuesten Stand überschreiben. */
+    const st = (store.get(BAK_T) || '').split(',').map(Number), t1 = st[0] || 0, t2 = st[1] || 0;
+    if (now - t1 > 3600e3 || now < t1) {
+      const old = store.get(BAK_KEY); let n2 = t2;
+      if (old && (now - t2 > 24 * 3600e3 || now < t2)) { store.set(BAK2_KEY, old); n2 = now; }
+      store.set(BAK_KEY, json); store.set(BAK_T, now + ',' + n2);
+    }
   };
+  /* Lädt den ersten Stand, der sich lesen UND bis jetzt nachrechnen lässt: Spielstand, heißer Stand der Vorschau, die beiden Sicherungen.
+     Vom selben Spiel gewinnt der jüngste. Scheitert der eigentliche Spielstand, bleibt er liegen (BROKEN_KEY), damit nichts verloren geht,
+     und U.rescue hält fest, was stattdessen geladen wurde. */
   function loadGame(hot) {
-    const cands = [];
-    for (const j of [store.get(SAVE_KEY), hot && hot.save, store.get(BAK_KEY)]) if (j) { try { cands.push(E.deserialize(j)); } catch (e) { /* unlesbar: nächste Quelle */ } }
-    if (cands.length > 1 && cands[1].t > cands[0].t && cands[1].seed === cands[0].seed) return cands[1];
-    return cands[0] || null;
+    const main = store.get(SAVE_KEY), peek = j => { try { const o = JSON.parse(j); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+    const cand = [['save', main], ['hot', hot && hot.save], ['bak', store.get(BAK_KEY)], ['bak2', store.get(BAK2_KEY)]].filter(c => c[1]).map(c => { const o = peek(c[1]); return { src: c[0], j: c[1], t: typeof o.t === 'number' ? o.t : -1, seed: o.seed }; });
+    if (!cand.length) return null;
+    const lead = cand[0].seed, order = cand.filter(c => c.seed === lead).sort((a, b) => b.t - a.t).concat(cand.filter(c => c.seed !== lead));
+    let err = null;
+    for (const c of order) {
+      try {
+        U.S = E.deserialize(c.j); U.ui.sheet = null;
+        U.ui.pid = U.S.planets[0].id; U.ui.gsys = U.S.planets[0].sys;
+        const fixed = U.S._fixed || 0;
+        U.catchUp();
+        if (err || fixed) {
+          if (main && (err ? c.src !== 'save' : c.src === 'save')) store.set(BROKEN_KEY, main);             // das Original aufheben, bevor der nächste Speichervorgang es überschreibt
+          if (err) { U.rescue = { how: c.src === 'hot' ? 'bak' : c.src, t: c.t, err: String(err.message || err).slice(0, 160) }; U.fail(err, 'Laden', true); }
+          else U.rescue = { how: 'fixed', n: fixed };
+        }
+        return c.src;
+      } catch (e) { if (!err) err = e; U.S = null; U.ui.sheet = null; }
+    }
+    if (main) store.set(BROKEN_KEY, main);
+    U.rescue = { how: 'neu', err: String((err && err.message) || err).slice(0, 160) }; U.fail(err, 'Laden', true);
+    return null;
   }
   U.exportSave = () => btoa(unescape(encodeURIComponent(E.serialize(U.S))));
   U.importSave = function (text) {
     const s = E.deserialize(decodeURIComponent(escape(atob(text.replace(/\s+/g, '')))));
+    E.advance(s, Date.now()); s._log = [];             // erst prüfen, ob der Stand läuft. Erst dann ersetzt er das laufende Spiel
     U.S = s; U.ui.pid = s.planets[0].id; U.ui.gsys = s.planets[0].sys;
-    E.advance(s, Date.now()); s._log = [];
     U.save();
+    return s._fixed || 0;
   };
   U.newGame = function () {
     U.S = E.newGame(Date.now());
@@ -4012,7 +4174,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!force && typing(main)) return;              // nicht unter den Fingern neu zeichnen
     const top = U._view === key ? main.scrollTop : 0;
     U._main = html; U._view = key;
-    main.innerHTML = html; main.scrollTop = top;
+    main.innerHTML = html;
+    U.patchLive();                                   // laufende Werte gleich eintragen, noch bevor der Browser die Seite zum ersten Mal vermisst
+    main.scrollTop = top;
     U.drawCanvases();
     const werk = $('#werk'); if (werk) werk.scrollLeft = U.ui.werkX;
     const tree = $('#tree'); if (tree) tree.scrollLeft = U.ui.treeX || 0;
@@ -4036,6 +4200,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!force && U._sheet && typing(root)) return;
     const body = $('.sheet-body', root), same = !!body && U._sheetType === sh.type, top = same ? body.scrollTop : 0;
     U._sheet = html; U._sheetType = sh.type; root.innerHTML = html;
+    U.patchLive();
     if (same) $('.sheet', root).style.animation = 'none';      // hochfahren soll das Blatt nur beim Öffnen, nicht bei jedem Neuzeichnen
     const nb = $('.sheet-body', root); if (nb) nb.scrollTop = top;
     if (U.afterSheet) U.afterSheet(sh);
@@ -4053,6 +4218,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     document.querySelectorAll('[data-trk]').forEach(el => {
       const f = U.S.fleets.find(x => x.id === +el.dataset.trk);
       if (f) el.style.setProperty('--k', (E.fleetFrac(f, now) * 100).toFixed(2) + '%');
+    });
+    document.querySelectorAll('[data-rs]').forEach(el => {            // Lagerstand eines Planeten: Planet, Rohstoff, Schreibweise (n = ausgeschrieben, s = kurz)
+      const a = el.dataset.rs.split(':'), q = E.planet(U.S, +a[0]);
+      if (q) setText(el, a[2] === 'n' ? U.num(q.res[a[1]]) : U.short(q.res[a[1]]));
     });
     const full = document.querySelectorAll('[data-full]');
     if (full.length) {
@@ -4152,12 +4321,14 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   let ticks = 0, hiddenAt = 0;
   U.tick = function () {
     if (!U.S) return;
-    if (Date.now() - U.S.t > 3 * 60e3 && !U.ui.sheet) { U.catchUp(); U.renderAll(true); return; }   // Gerät hat geschlafen
-    E.advance(U.S, Date.now());
-    flushLog();
-    U.renderAll();
-    if (U.mapTick) U.mapTick();
-    if (++ticks % 5 === 0) { U.save(); if (U.drawWerk) U.drawWerk(); }      // Füllstände in der Werksansicht nachziehen
+    try {
+      if (Date.now() - U.S.t > 3 * 60e3 && !U.ui.sheet) { U.catchUp(); U.renderAll(true); return; }   // Gerät hat geschlafen
+      E.advance(U.S, Date.now());
+      flushLog();
+      U.renderAll();
+      if (U.mapTick) U.mapTick();
+      if (++ticks % 5 === 0) { U.save(); if (U.drawWerk) U.drawWerk(); }      // Füllstände in der Werksansicht nachziehen
+    } catch (e) { U.fail(e, 'Takt'); }
   };
   /* Nach längerer Abwesenheit: alles nachrechnen und zusammenfassen statt mit Meldungen zu überschütten */
   U.catchUp = function () {
@@ -4172,12 +4343,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     }
   };
   function boot(hot) {
-    U.S = loadGame(hot || {});
-    if (U.S) { U.ui.pid = U.S.planets[0].id; U.ui.gsys = U.S.planets[0].sys; U.catchUp(); }
-    else U.newGame();
-    if (U.S.intro) U.ui.sheet = { type: 'welcome' };
+    if (!loadGame(hot || {})) U.newGame();
+    if (U.rescue) U.ui.sheet = { type: 'rescue' };
+    else if (U.S.intro) U.ui.sheet = { type: 'welcome' };
     U.bind();
-    U.renderAll(true);
+    try { U.renderAll(true); } catch (e) { U.fail(e, 'Anzeige'); }
     U.save();
     setInterval(U.tick, 1000);
     document.addEventListener('visibilitychange', () => {
@@ -4189,6 +4359,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     document.addEventListener('scroll', e => { const t = e.target; if (t && t.id === 'werk') U.ui.werkX = t.scrollLeft; else if (t && t.id === 'tree') U.ui.treeX = t.scrollLeft; }, true);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(U.drawCanvases);      // Beschriftung der Karte braucht die Schrift
     try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: E.serialize(U.S) })); } catch (e) { /* nur in der Claude-Vorschau vorhanden */ }
+    /* Den Browser bitten, den Spielstand nicht von sich aus wegzuräumen, wenn der Gerätespeicher knapp wird. Ob er zusagt, entscheidet er selbst. */
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ältere Browser kennen das nicht */ }
   }
   U.start = function () {
     const hot = window.claude && window.claude.hot;
@@ -5464,9 +5636,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     });
     return h;
   }
-  /* Strecke einer Flotte: links der Start, rechts das Ziel, der Marker wandert mit (siehe patchLive) */
+  /* Strecke einer Flotte: links der Start, rechts das Ziel, der Marker wandert mit.
+     Wo er steht, trägt patchLive ein. Stünde der Stand im Text der Seite, würde sie mit jeder Sekunde neu aufgebaut, und Tipps gingen dabei verloren. */
   function track(f, a, b, cls) {
-    return '<div class="trk ' + cls + '" data-trk="' + f.id + '" style="--k:' + (E.fleetFrac(f, U.S.t) * 100).toFixed(2) + '%"><i></i><b></b></div>' +
+    return '<div class="trk ' + cls + '" data-trk="' + f.id + '"><i></i><b></b></div>' +
       '<div class="trk-l"><span>' + a + '</span><span>' + b + '</span></div>';
   }
   const cd = t => '<span class="num" data-cd="' + t + '"></span>';
@@ -5489,7 +5662,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), eta = E.fleetEta(f);
     const when = f.st === 'hin' ? 'Ankunft ' + cd(eta.arrive) : f.st === 'halt' ? 'erkundet ' + cd(eta.leave) : eta.home ? 'zurück ' + cd(eta.home) : 'unterwegs';
     return '<button class="row tap cmp q" data-a="jump" data-v="flotte"><span class="ico sm">' + ic(MICON[f.m]) + '</span><span class="grow"><span class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(destName(f, t)) + '</span></span>' +
-      '<span class="trk mini ' + f.st + '" data-trk="' + f.id + '" style="--k:' + (E.fleetFrac(f, S.t) * 100).toFixed(2) + '%"><i></i></span></span><span class="when">' + when + '</span></button>';
+      '<span class="trk mini ' + f.st + '" data-trk="' + f.id + '"><i></i></span></span><span class="when">' + when + '</span></button>';
   }
   U.fleetRow = fleetRow;
   function raidCard(f) {
@@ -5558,6 +5731,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       '<p>' + pos.name + ' ' + p.sys + ':' + p.pos + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut' + (p.trait && p.trait !== 'weit' ? ', ' + D.TRAIT[p.trait].text : '') + '</p></div></section>';
     h += werk(p);
     for (const f of U.hostile()) h += raidCard(f);
+    if (U.saveOk === false) h += notice('warn', 'alarm', 'Speichern klappt gerade nicht', 'Der Speicher des Geräts nimmt den Spielstand nicht an. Sichere ihn als Text, bevor du die App schließt.', 'data-a="backup"', 'Sichern');
     if (r.factor < 1) h += notice('warn', 'en', 'Zu wenig Energie', 'Die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' %.', 'data-a="info" data-k="bld" data-id="solar"', 'Solarfeld');
     h += U.x.basis();
     const pi = E.planInfo(S, p);
@@ -5922,7 +6096,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     h += '<div class="grp">Rohstoffbörse</div><div class="sec" style="padding-top:8px"><p class="note">Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Getauscht wird im Lager von ' + esc(p.name) + '.</p>' +
       '<div class="field" style="margin-top:10px"><label>Ich gebe</label><div class="chips">' + chips('from', mk.from) + '</div></div>' +
       '<div class="field" style="margin-top:10px"><label>Ich bekomme</label><div class="chips">' + chips('to', mk.to) + '</div></div>' +
-      '<div class="field" style="margin-top:10px"><label for="q-market">Menge ' + D.RES_NAME[mk.from] + ' (im Lager: ' + num(p.res[mk.from]) + ')</label>' +
+      '<div class="field" style="margin-top:10px"><label for="q-market">Menge ' + D.RES_NAME[mk.from] + ' (im Lager: <span data-rs="' + p.id + ':' + mk.from + ':n"></span>)</label>' +
       '<div class="unit-ctl" style="margin-top:0"><input id="q-market" style="width:130px;flex:none" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="market" value="' + esc(U.ui.qty.market || '') + '" placeholder="0">' +
       [10, 50, 100].map(x => '<button class="chip" data-a="marketPct" data-v="' + x + '">' + (x === 100 ? 'alles' : x + ' %') + '</button>').join('') + '</div></div>' +
       '<div class="sum" id="mkSum" style="grid-template-columns:1fr">' + ms.html + '</div>' +
@@ -5963,7 +6137,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       const r = E.rates(S, p, S.t); for (const k of D.RES) tot[k] += r.prod[k];
       h += '<button class="row tap cmp" data-a="planet" data-id="' + p.id + '"><span class="pd t-' + D.POS[p.pos].type + (p.id === U.cur().id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) + ' <span class="lv">' + p.sys + ':' + p.pos + '</span></span>' +
         '<span class="sub">Minen ' + p.bld.erzmine + ' / ' + p.bld.silmine + ' / ' + p.bld.he3 + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern' + (p.bq.length ? ', baut' : ', Bauschleife leer') + '</span>' +
-        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + '">' + ic(k) + U.short(p.res[k]) + '</span>').join('') + '</span></span>' + ic('chev', 'go') + '</button>';
+        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + '">' + ic(k) + '<span data-rs="' + p.id + ':' + k + ':s"></span></span>').join('') + '</span></span>' + ic('chev', 'go') + '</button>';
     }
     h += '<div class="grp">Förderung aller Planeten je Stunde</div><div class="two">' + D.RES.map(k => '<div><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span><span>+' + U.short(tot[k]) + '</span></div>').join('') +
       '<div><span>Ausbau, Forschung</span><span>' + U.short(sp.eco / 1000) + '</span></div><div><span>Flotte, Abwehr</span><span>' + U.short(sp.mil / 1000) + '</span></div><div><span>Punkte gesamt</span><span>' + U.short((sp.eco + sp.mil) / 1000) + '</span></div></div>';
@@ -5971,7 +6145,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return h;
   };
   MORE.rangliste = function () {
-    const S = U.S, rows = E.ranking(S, S.t);
+    const S = U.S, rows = E.ranking(S, Math.floor(S.t / 60e3) * 60e3);      // die Punkte der anderen wachsen stetig: einmal je Minute reicht, sonst baut sich die Seite im Sekundentakt neu auf
     return '<div class="sec" style="padding-top:10px"><p class="note">1 Punkt je 1.000 verbaute Rohstoffe. Die anderen Kommandanten des Sternenarms schlafen nicht.</p><table class="tbl" style="margin-top:6px"><tbody>' +
       rows.map((r, i) => '<tr' + (r.me ? ' class="me"' : '') + '><td>' + (i + 1) + '. ' + esc(r.name) + '</td><td>' + num(r.pts) + '</td></tr>').join('') + '</tbody></table></div>';
   };
@@ -5986,6 +6160,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       '<div class="chips" style="margin-top:8px">' + [['an', 'An'], ['aus', 'Aus']].map(c => '<button class="chip" data-a="music" data-v="' + c[0] + '" aria-pressed="' + ((S.settings.music !== false) === (c[0] === 'an')) + '">' + c[1] + '</button>').join('') + '</div></div></div>' +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Spielstand sichern</div><div class="sub">Der Spielstand liegt nur auf diesem Gerät' + (U.saveOk === false ? ' und kann hier gerade nicht dauerhaft gespeichert werden' : '') + '. Mit einer Sicherung als Text kannst du ihn aufbewahren oder auf ein anderes Gerät mitnehmen.</div>' +
       '<div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="backup">Sicherung anzeigen</button><button class="btn ghost sm" data-a="restore">Sicherung einspielen</button></div></div></div>' +
+      (U.errors.length || U.brokenSave() ? '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Fehlerprotokoll</div><div class="sub">' + (U.errors.length ? (U.errors.length === 1 ? 'Ein Fehler wurde' : U.errors.length + ' Fehler wurden') + ' aufgezeichnet.' : '') +
+        (U.brokenSave() ? (U.errors.length ? ' ' : '') + 'Ein Spielstand, der sich nicht laden ließ, liegt bei.' : '') + '</div><div class="btn-row" style="margin-top:8px"><button class="btn ghost sm" data-a="diag">Ansehen und kopieren</button></div></div></div>' : '') +
       '<div class="row" style="align-items:flex-start"><div class="grow"><div class="ttl">Neu anfangen</div><div class="sub">Löscht das Werk und startet in einem neu gewürfelten Sternenarm.</div><div class="btn-row" style="margin-top:8px"><button class="btn danger sm" data-a="askReset">Spielstand löschen</button></div></div></div>' +
       '<div class="sec"><p class="note">Sternwerk ' + D.VERSION + '</p></div>';
   };
@@ -6082,6 +6258,21 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return { title: 'Sicherung', body: '<p>Kopiere diesen Text und bewahre ihn auf, zum Beispiel in einer Notiz. Unter „Sicherung einspielen“ wird daraus wieder dein Spielstand.</p><textarea id="f-backup" readonly aria-label="Sicherung als Text">' + esc(sh.text) + '</textarea>',
       foot: '<button class="btn wide" data-a="copyBackup">In die Zwischenablage kopieren</button>' };
   };
+  /* Beim Start ging etwas mit dem Spielstand schief: sagen, was geladen wurde und wo der alte Stand liegt */
+  SH.rescue = function () {
+    const r = U.rescue || {};
+    const keep = '<p>Der alte Stand ist nicht weg. Unter Mehr, Einstellungen, Fehlerprotokoll kannst du ihn kopieren, damit er sich reparieren lässt.</p>';
+    if (r.how === 'fixed') return { title: 'Spielstand aufgeräumt', body: '<p>Im Spielstand ' + (r.n === 1 ? 'stand ein Eintrag' : 'standen ' + r.n + ' Einträge') + ', mit denen das Spiel nichts anfangen kann. ' + (r.n === 1 ? 'Er wurde' : 'Sie wurden') + ' entfernt, alles andere läuft weiter.</p>' + keep,
+      foot: '<button class="btn wide" data-a="rescueOk">Verstanden</button>' };
+    if (r.how === 'neu') return { title: 'Spielstand beschädigt', body: '<p>Dein Spielstand ließ sich nicht laden, und eine brauchbare Sicherung gab es nicht. Deshalb beginnt hier ein neues Spiel.</p>' + keep +
+      '<p>Hast du selbst eine Sicherung als Text aufbewahrt, spielst du sie unter Mehr, Einstellungen wieder ein.</p>' + (r.err ? '<p class="note">Fehler: ' + esc(r.err) + '</p>' : ''), foot: '<button class="btn wide" data-a="rescueOk">Verstanden</button>' };
+    return { title: 'Sicherung geladen', body: '<p>Der letzte Spielstand ließ sich nicht laden. Geladen wurde die ' + (r.how === 'bak2' ? 'ältere ' : '') + 'Sicherung von ' + U.clock(r.t || 0) + ' Uhr. Was danach kam, fehlt.</p>' + keep +
+      (r.err ? '<p class="note">Fehler: ' + esc(r.err) + '</p>' : ''), foot: '<button class="btn wide" data-a="rescueOk">Verstanden</button>' };
+  };
+  SH.diag = function (sh) {
+    return { title: 'Fehlerprotokoll', body: '<p>Hier steht, was im Spiel schiefgegangen ist' + (U.brokenSave() ? ', dazu der Spielstand, der sich nicht laden ließ' : '') + '. Kopiere den Text und gib ihn weiter, wenn etwas repariert werden soll.</p><textarea id="f-backup" readonly aria-label="Fehlerprotokoll als Text">' + esc(sh.text) + '</textarea>',
+      foot: '<button class="btn ghost wide" data-a="diagAskClear">Protokoll leeren</button><button class="btn wide" data-a="copyBackup">In die Zwischenablage kopieren</button>' };
+  };
   SH.restore = function (sh) {
     return { title: 'Sicherung einspielen', body: '<p>Füge hier den Text einer Sicherung ein. Dein jetziger Spielstand wird damit ersetzt.</p><textarea id="f-restore" data-f="value" aria-label="Sicherung einfügen" placeholder="Sicherung hier einfügen">' + esc(sh.value || '') + '</textarea>',
       foot: '<button class="btn wide" data-a="restoreOk">Einspielen</button>' };
@@ -6092,7 +6283,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       const r = E.rates(S, p, S.t);
       return '<button class="row tap" data-a="planet" data-id="' + p.id + '"><span class="pd t-' + D.POS[p.pos].type + (p.id === U.cur().id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) + ' <span class="lv">' + p.sys + ':' + p.pos + '</span></span>' +
         '<span class="sub" style="display:block">' + D.POS[p.pos].name + (p.bq.length ? ', baut ' + D.BLD[p.bq[0].id].name : ', Bauschleife leer') + (r.factor < 1 ? ', zu wenig Energie' : '') + '</span>' +
-        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + (p.res[k] >= r.cap[k] ? ' lack' : '') + '">' + ic(k) + U.short(p.res[k]) + '</span>').join('') + '</span></span></button>';
+        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + (p.res[k] >= r.cap[k] ? ' lack' : '') + '">' + ic(k) + '<span data-rs="' + p.id + ':' + k + ':s"></span></span>').join('') + '</span></span></button>';
     }).join('') + (S.planets.length < E.maxPlanets(S) ? '<p style="margin-top:12px">Du kannst noch ' + (E.maxPlanets(S) - S.planets.length) + ' Kolonie(n) gründen: Siedlerschiff auf einen freien Platz in der Galaxie schicken.</p>'
       : '<p style="margin-top:12px">Für weitere Kolonien brauchst du mehr Astrokartografie.</p>') };
   };
@@ -6606,9 +6797,16 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     try { navigator.clipboard.writeText(text).then(() => U.toast('Sicherung kopiert'), fallback); } catch (e) { fallback(); }
   };
   A.restore = () => { U.ui.sheet = { type: 'restore', value: '' }; };
+  A.rescueOk = () => { U.rescue = null; U.ui.sheet = U.S.intro ? { type: 'welcome' } : null; };
+  A.diag = () => { U.ui.sheet = { type: 'diag', text: U.diagText() }; };
+  A.diagAskClear = () => {
+    if (!U.brokenSave()) { U.diagClear(); U.ui.sheet = null; U.toast('Protokoll geleert'); return; }
+    U.ui.sheet = { type: 'confirm', title: 'Auch den alten Spielstand verwerfen?', text: 'Im Protokoll liegt ein Spielstand, der sich nicht laden ließ. Mit dem Leeren ist er endgültig weg. Kopiere ihn vorher, wenn er noch repariert werden soll.', yes: 'diagClearDo', label: 'Leeren', danger: true };
+  };
+  A.diagClearDo = () => { U.diagClear(); U.ui.sheet = null; U.toast('Protokoll geleert'); };
   A.restoreOk = () => {
-    try { U.importSave(String(U.ui.sheet.value || '')); U.ui.sheet = null; go('basis', null); U.toast('Sicherung eingespielt'); }
-    catch (e) { U.toast('Das ist keine gültige Sicherung', true); }
+    try { const fixed = U.importSave(String(U.ui.sheet.value || '')); U.ui.sheet = null; go('basis', null); U.toast(fixed ? 'Sicherung eingespielt, ' + fixed + ' beschädigte Einträge aufgeräumt' : 'Sicherung eingespielt'); }
+    catch (e) { U.toast('Das ist keine gültige Sicherung. Dein Spiel läuft unverändert weiter.', true); }
   };
   A.askReset = () => { U.ui.sheet = { type: 'confirm', title: 'Wirklich neu anfangen?', text: 'Alle Planeten, Schiffe und Forschungen gehen verloren. Das lässt sich nicht rückgängig machen, außer du hast vorher eine Sicherung kopiert.', yes: 'doReset', label: 'Spielstand löschen', danger: true }; };
   A.doReset = () => { U.newGame(); U.ui.sheet = { type: 'welcome' }; };
@@ -6630,9 +6828,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       const a = el.dataset.a;
       if (a === 'closeBack' && e.target !== el) return;
       if (!A[a]) return;
-      E.advance(U.S, Date.now());
-      A[a](el.dataset, el, e);
-      U.renderAll(true);
+      try { E.advance(U.S, Date.now()); A[a](el.dataset, el, e); } catch (err) { U.fail(err, 'Aktion ' + a); }
+      try { U.renderAll(true); } catch (err) { U.fail(err, 'Anzeige'); }
       if (U._reveal) {                              // was gerade aufgeklappt wurde, soll ganz zu sehen sein
         const o = document.querySelector(U._reveal), m = U.$('#main'); U._reveal = null;
         if (o && m) { const over = o.getBoundingClientRect().bottom - m.getBoundingClientRect().bottom + 12; if (over > 0) m.scrollTop += over; }

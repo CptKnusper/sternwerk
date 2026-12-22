@@ -38,6 +38,21 @@
     return { title: 'Sicherung', body: '<p>Kopiere diesen Text und bewahre ihn auf, zum Beispiel in einer Notiz. Unter „Sicherung einspielen“ wird daraus wieder dein Spielstand.</p><textarea id="f-backup" readonly aria-label="Sicherung als Text">' + esc(sh.text) + '</textarea>',
       foot: '<button class="btn wide" data-a="copyBackup">In die Zwischenablage kopieren</button>' };
   };
+  /* Beim Start ging etwas mit dem Spielstand schief: sagen, was geladen wurde und wo der alte Stand liegt */
+  SH.rescue = function () {
+    const r = U.rescue || {};
+    const keep = '<p>Der alte Stand ist nicht weg. Unter Mehr, Einstellungen, Fehlerprotokoll kannst du ihn kopieren, damit er sich reparieren lässt.</p>';
+    if (r.how === 'fixed') return { title: 'Spielstand aufgeräumt', body: '<p>Im Spielstand ' + (r.n === 1 ? 'stand ein Eintrag' : 'standen ' + r.n + ' Einträge') + ', mit denen das Spiel nichts anfangen kann. ' + (r.n === 1 ? 'Er wurde' : 'Sie wurden') + ' entfernt, alles andere läuft weiter.</p>' + keep,
+      foot: '<button class="btn wide" data-a="rescueOk">Verstanden</button>' };
+    if (r.how === 'neu') return { title: 'Spielstand beschädigt', body: '<p>Dein Spielstand ließ sich nicht laden, und eine brauchbare Sicherung gab es nicht. Deshalb beginnt hier ein neues Spiel.</p>' + keep +
+      '<p>Hast du selbst eine Sicherung als Text aufbewahrt, spielst du sie unter Mehr, Einstellungen wieder ein.</p>' + (r.err ? '<p class="note">Fehler: ' + esc(r.err) + '</p>' : ''), foot: '<button class="btn wide" data-a="rescueOk">Verstanden</button>' };
+    return { title: 'Sicherung geladen', body: '<p>Der letzte Spielstand ließ sich nicht laden. Geladen wurde die ' + (r.how === 'bak2' ? 'ältere ' : '') + 'Sicherung von ' + U.clock(r.t || 0) + ' Uhr. Was danach kam, fehlt.</p>' + keep +
+      (r.err ? '<p class="note">Fehler: ' + esc(r.err) + '</p>' : ''), foot: '<button class="btn wide" data-a="rescueOk">Verstanden</button>' };
+  };
+  SH.diag = function (sh) {
+    return { title: 'Fehlerprotokoll', body: '<p>Hier steht, was im Spiel schiefgegangen ist' + (U.brokenSave() ? ', dazu der Spielstand, der sich nicht laden ließ' : '') + '. Kopiere den Text und gib ihn weiter, wenn etwas repariert werden soll.</p><textarea id="f-backup" readonly aria-label="Fehlerprotokoll als Text">' + esc(sh.text) + '</textarea>',
+      foot: '<button class="btn ghost wide" data-a="diagAskClear">Protokoll leeren</button><button class="btn wide" data-a="copyBackup">In die Zwischenablage kopieren</button>' };
+  };
   SH.restore = function (sh) {
     return { title: 'Sicherung einspielen', body: '<p>Füge hier den Text einer Sicherung ein. Dein jetziger Spielstand wird damit ersetzt.</p><textarea id="f-restore" data-f="value" aria-label="Sicherung einfügen" placeholder="Sicherung hier einfügen">' + esc(sh.value || '') + '</textarea>',
       foot: '<button class="btn wide" data-a="restoreOk">Einspielen</button>' };
@@ -48,7 +63,7 @@
       const r = E.rates(S, p, S.t);
       return '<button class="row tap" data-a="planet" data-id="' + p.id + '"><span class="pd t-' + D.POS[p.pos].type + (p.id === U.cur().id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) + ' <span class="lv">' + p.sys + ':' + p.pos + '</span></span>' +
         '<span class="sub" style="display:block">' + D.POS[p.pos].name + (p.bq.length ? ', baut ' + D.BLD[p.bq[0].id].name : ', Bauschleife leer') + (r.factor < 1 ? ', zu wenig Energie' : '') + '</span>' +
-        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + (p.res[k] >= r.cap[k] ? ' lack' : '') + '">' + ic(k) + U.short(p.res[k]) + '</span>').join('') + '</span></span></button>';
+        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + (p.res[k] >= r.cap[k] ? ' lack' : '') + '">' + ic(k) + '<span data-rs="' + p.id + ':' + k + ':s"></span></span>').join('') + '</span></span></button>';
     }).join('') + (S.planets.length < E.maxPlanets(S) ? '<p style="margin-top:12px">Du kannst noch ' + (E.maxPlanets(S) - S.planets.length) + ' Kolonie(n) gründen: Siedlerschiff auf einen freien Platz in der Galaxie schicken.</p>'
       : '<p style="margin-top:12px">Für weitere Kolonien brauchst du mehr Astrokartografie.</p>') };
   };
@@ -562,9 +577,16 @@
     try { navigator.clipboard.writeText(text).then(() => U.toast('Sicherung kopiert'), fallback); } catch (e) { fallback(); }
   };
   A.restore = () => { U.ui.sheet = { type: 'restore', value: '' }; };
+  A.rescueOk = () => { U.rescue = null; U.ui.sheet = U.S.intro ? { type: 'welcome' } : null; };
+  A.diag = () => { U.ui.sheet = { type: 'diag', text: U.diagText() }; };
+  A.diagAskClear = () => {
+    if (!U.brokenSave()) { U.diagClear(); U.ui.sheet = null; U.toast('Protokoll geleert'); return; }
+    U.ui.sheet = { type: 'confirm', title: 'Auch den alten Spielstand verwerfen?', text: 'Im Protokoll liegt ein Spielstand, der sich nicht laden ließ. Mit dem Leeren ist er endgültig weg. Kopiere ihn vorher, wenn er noch repariert werden soll.', yes: 'diagClearDo', label: 'Leeren', danger: true };
+  };
+  A.diagClearDo = () => { U.diagClear(); U.ui.sheet = null; U.toast('Protokoll geleert'); };
   A.restoreOk = () => {
-    try { U.importSave(String(U.ui.sheet.value || '')); U.ui.sheet = null; go('basis', null); U.toast('Sicherung eingespielt'); }
-    catch (e) { U.toast('Das ist keine gültige Sicherung', true); }
+    try { const fixed = U.importSave(String(U.ui.sheet.value || '')); U.ui.sheet = null; go('basis', null); U.toast(fixed ? 'Sicherung eingespielt, ' + fixed + ' beschädigte Einträge aufgeräumt' : 'Sicherung eingespielt'); }
+    catch (e) { U.toast('Das ist keine gültige Sicherung. Dein Spiel läuft unverändert weiter.', true); }
   };
   A.askReset = () => { U.ui.sheet = { type: 'confirm', title: 'Wirklich neu anfangen?', text: 'Alle Planeten, Schiffe und Forschungen gehen verloren. Das lässt sich nicht rückgängig machen, außer du hast vorher eine Sicherung kopiert.', yes: 'doReset', label: 'Spielstand löschen', danger: true }; };
   A.doReset = () => { U.newGame(); U.ui.sheet = { type: 'welcome' }; };
@@ -586,9 +608,8 @@
       const a = el.dataset.a;
       if (a === 'closeBack' && e.target !== el) return;
       if (!A[a]) return;
-      E.advance(U.S, Date.now());
-      A[a](el.dataset, el, e);
-      U.renderAll(true);
+      try { E.advance(U.S, Date.now()); A[a](el.dataset, el, e); } catch (err) { U.fail(err, 'Aktion ' + a); }
+      try { U.renderAll(true); } catch (err) { U.fail(err, 'Anzeige'); }
       if (U._reveal) {                              // was gerade aufgeklappt wurde, soll ganz zu sehen sein
         const o = document.querySelector(U._reveal), m = U.$('#main'); U._reveal = null;
         if (o && m) { const over = o.getBoundingClientRect().bottom - m.getBoundingClientRect().bottom + 12; if (over > 0) m.scrollTop += over; }
