@@ -19,7 +19,7 @@ function fixture() {
   p.res = { erz: 9e6, sil: 9e6, he3: 4e6 };
   Object.assign(p.ships, { korvette: 120, wespe: 40, frachter: 14, sonde: 6, berger: 4, siedler: 1 });
   const q = E._.makePlanet(s, 'Kolonie 1', p.sys + 1, 3, s.t);
-  Object.assign(q.bld, { erzmine: 8, silmine: 7, he3: 5, solar: 10, robo: 2 }); q.res = { erz: 4e4, sil: 3e4, he3: 1e4 };
+  Object.assign(q.bld, { erzmine: 8, silmine: 7, he3: 5, solar: 10, robo: 2 }); q.res = { erz: 4e4, sil: 3e4, he3: 1e4 }; q.ships = { frachter: 3, kurier: 2 };
   s.planets.push(q);
   s.relikte = 300; s.intro = false; s.mission = 20; s.settings.raids = 'aus'; s.timers.event = s.t + 99 * HOUR; s.timers.protect = false;
   return s;
@@ -64,7 +64,8 @@ function fixture() {
       ['Galaxie Karte', `U.ui.view='galaxie';U.ui.gview='karte'`], ['Galaxie System', `U.ui.gview='system';U.ui.gsys=${lage.home[0]}`], ['Mehr', `U.ui.view='mehr';U.ui.more=null`], ['Nachrichten', `U.ui.more='nachrichten'`], ['Aufträge', `U.ui.more='auftraege'`],
       ['Handel', `U.ui.more='haendler'`], ['Offiziere', `U.ui.more='offiziere'`], ['Diplomatie', `U.ui.more='diplomatie'`], ['Megaprojekte', `U.ui.more='mega'`], ['Erfolge', `U.ui.more='erfolge'`], ['Imperium', `U.ui.more='imperium'`], ['Rangliste', `U.ui.more='rangliste'`], ['Einstellungen', `U.ui.more='einstellungen'`],
       ['Blatt Planeten', `U.ui.sheet={type:'planets'}`, 1], ['Blatt Förderung', `U.ui.sheet={type:'prod'}`, 1], ['Blatt Daueraufträge', `U.ui.sheet={type:'orders'}`, 1], ['Blatt Ziel', `U.ui.gsys=${lage.home[0]};U.actions.target({s:'${lage.home[0]}',p:'${lage.home[1]}'})`, 1],
-      ['Blatt Schiff', `U.actions.info({k:'ship',id:'kreuzer'})`, 1], ['Blatt Gebäude', `U.actions.info({k:'bld',id:'silmine'})`, 1]];
+      ['Blatt Schiff', `U.actions.info({k:'ship',id:'kreuzer'})`, 1], ['Blatt Gebäude', `U.actions.info({k:'bld',id:'silmine'})`, 1],
+      ['Blatt Lagebild', `U.actions.evade({})`, 1], ['Blatt Rohstoffe holen', `U.ui.sheet={type:'collect',pid:U.S.planets[0].id}`, 1], ['Blatt Gebäude der Kolonie', `U.ui.sheet={type:'pbld',pid:U.S.planets[1].id}`, 1]];
     const busy = [];
     for (const [name, code, sheet] of views) {
       await page.evaluate('(() => { const U = window.SWUI; U.ui.sheet = null; ' + code + '; U.renderAll(true); })()');

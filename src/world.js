@@ -24,7 +24,7 @@
     return parts.length ? parts.join(', ') : 'nichts';
   }
   E.lootText = lootText;
-  E.MISSION = { angriff: 'Angreifen', spionage: 'Ausspähen', transport: 'Transport', stationieren: 'Stationieren', kolonie: 'Kolonisieren', bergung: 'Bergen', expedition: 'Expedition', raid: 'Überfall', eroberung: 'Erobern' };
+  E.MISSION = { ausweichen: 'Ausweichen', angriff: 'Angreifen', spionage: 'Ausspähen', transport: 'Transport', stationieren: 'Stationieren', kolonie: 'Kolonisieren', bergung: 'Bergen', expedition: 'Expedition', raid: 'Überfall', eroberung: 'Erobern' };
 
   /* ================= Galaxie ================= */
   function levelFor(sys, R) {
@@ -531,6 +531,16 @@
     return { win: wins / runs, loss: value > 0 ? lost / runs / value : 0 };
   };
 
+  /* Prognose für einen Angriff auf einen eigenen Planeten: Probeläufe mit dem, was beim Einschlag am Boden steht.
+     away: Schiffe, die vorher ausweichen. hold: Anteil der Läufe, in denen die Verteidigung hält; cap: was der Angreifer höchstens fortträgt. */
+  E.raidForecast = function (s, p, f, away) {
+    const ships = {}, runs = 7;
+    for (const id in p.ships) { const n = p.ships[id] - ((away && away[id]) || 0); if (n > 0) ships[id] = n; }
+    let held = 0;
+    for (let i = 0; i < runs; i++) if (E.battle({ ships: f.ships, tech: { waffen: f.tech, schild: f.tech, panzer: f.tech } }, own(s, ships, p.def)).winner !== 'att') held++;
+    return { hold: held / runs, any: Object.keys(ships).length + Object.keys(nonZero(p.def)).length > 0, cap: Math.floor(f.budget * 0.5 * (1 - 0.15 * E.officer(s, 'wache'))) };
+  };
+
   /* ================= Bossflotten =================
      Eine Bossflotte ist ein starker Verband ohne Heimatwelt. Sie steht auf dem Scheinplatz K.bossPos ihres Systems,
      wächst nicht nach (Schäden bleiben zwischen den Angriffen bestehen) und greift selbst niemanden an. */
@@ -731,11 +741,11 @@
   function spawnRaid(s, T, o) {
     const fl = fleetForBudget(o.budget), p = o.target, from = o.from || raidOrigin(s, p);
     o.delay += Math.min(10, s.tech.radar || 0) * 2 * MIN;                 // Tiefenradar: Angreifer werden früher entdeckt
+    o.delay += E.hooks.raidDelay ? E.hooks.raidDelay(s) : 0;              // Tiefraumohr. Muss vor dem Start der Flotte stehen: Sonst nennt die Meldung eine Frist, die der Angriff nicht einhält.
     s.fleets.push({ id: s.nextId++, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, from: from, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
-    o.delay += E.hooks.raidDelay ? E.hooks.raidDelay(s) : 0;                                                 // Tiefraumohr
     const who = D.FACTION[o.src] ? 'Eine Flotte ' + D.FACTION[o.src].adj : o.src === 'inv' ? 'Ein Verband der Stillen' : 'Eine Piratenflotte';
     msg(s, 'alarm', 'Angriff auf ' + p.name + ' im Anflug',
-      who + ' aus System ' + from[0] + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Gib sie vorher aus oder verstärke die Abwehr.');
+      who + ' aus System ' + from[0] + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Die rote Leiste oben zeigt die Lage: Dort kannst du mit Schiffen und Fracht ausweichen. Sonst gib die Rohstoffe vorher aus oder verstärke die Abwehr.', { kind: 'raid', pid: p.id });
   }
   function retaliate(s, n, f, T, lvl) {
     s.hostility[n.f] = Math.min(5, (s.hostility[n.f] || 0) + 1);
@@ -949,14 +959,29 @@
     const v = K.resValue;
     return (v[from] * E.marketMult(s, from, now)) / (v[to] * E.marketMult(s, to, now)) * (1 - E.marketFee(s));
   };
+  /* Die Börse nimmt nur begrenzt ab: ein Kontingent im Wert der Förderung einiger Stunden, das sich über den Tag wieder füllt.
+     Zum Tauschen von Überschüssen reicht das immer. Aber wer bei guten Kursen hin- und hertauscht, vermehrt seinen Bestand nicht mehr ohne Grenze:
+     Der Gewinn hängt jetzt an der Förderung und nicht am Lagerbestand. Gerechnet wird in Erz-Wert (K.resValue). */
+  E.marketCap = function (s, now) {
+    let v = 0;
+    for (const p of s.planets) { const r = E.rates(s, p, now).prod; for (const k of D.RES) v += Math.max(0, r[k]) * K.resValue[k]; }
+    return Math.max(K.marketMin, Math.floor(v * K.marketHours));
+  };
+  E.marketInfo = function (s, from, now) {
+    const cap = E.marketCap(s, now), m = s.mkt, left = !m ? cap : clamp(m.v + cap * Math.max(0, now - m.t) / (K.marketRefillH * HOUR), 0, cap), v = K.resValue[from] || 1;
+    return { cap: cap, left: left, max: Math.floor(left / v), capRes: Math.floor(cap / v), fullIn: left >= cap ? 0 : (cap - left) / cap * K.marketRefillH * HOUR };
+  };
   E.trade = function (s, p, from, to, amt) {
     amt = Math.floor(Number(amt) || 0);
     if (from === to || D.RES.indexOf(from) < 0 || D.RES.indexOf(to) < 0) return fail('Wähle zwei verschiedene Rohstoffe');
     if (amt < 1) return fail('Menge fehlt');
     if (amt > p.res[from]) return fail('So viel ' + D.RES_NAME[from] + ' liegt nicht im Lager');
+    const mi = E.marketInfo(s, from, s.t);
+    if (amt > mi.max) return fail(mi.max < 1 ? 'Die Börse nimmt gerade nichts mehr ab. Das Kontingent füllt sich laufend wieder.' : 'Die Börse nimmt gerade nur ' + fmt(mi.max) + ' ' + D.RES_NAME[from] + ' ab');
     const got = Math.floor(amt * E.marketRate(s, from, to, s.t));
     if (got < 1) return fail('Die Menge ist zu klein');
     p.res[from] -= amt; p.res[to] += got; stat(s, 'trades'); s._dirty = true;
+    s.mkt = { v: Math.max(0, mi.left - amt * K.resValue[from]), t: s.t };
     return ok({ got: got });
   };
 

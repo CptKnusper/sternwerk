@@ -8,7 +8,7 @@
   'use strict';
   const D = {};
 
-  D.VERSION = '1.5.1';
+  D.VERSION = '1.6.0';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -31,6 +31,9 @@
     flightBase: 10, flightK: 90,                    // Flugzeit (s) = 10 + 90 × √(Distanz / Tempo)
     expeditionHold: 5 * 60e3,
     marketFee: 0.12,
+    marketHours: 6, marketRefillH: 24, marketMin: 20000,   // Börse: Kontingent im Wert von so vielen Stunden Förderung, füllt sich in so vielen Stunden wieder, mindestens so viel (in Erz gerechnet)
+    haulers: ['frachter', 'kurier'], collectMin: 2000,     // Leitstand: Diese Schiffe holen Rohstoffe ein; darunter lohnt der Flug nicht
+    evadeMargin: 90e3, storeWarnH: 8, storeWarnFill: 0.5,  // Ausweichen: so lange nach dem Angriff zurück; Ratgeber: Lager, das weniger Stunden Förderung fasst und mindestens so voll ist, gilt als knapp
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
     systems: 60, positions: 8, deepPos: 9, bossPos: 10, invPos: 11, homeSys: 6, homePos: 4,   // bossPos, invPos: Scheinplätze für Bossflotte und Schwarm der Invasion

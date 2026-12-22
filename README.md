@@ -51,6 +51,13 @@ Seit Version 1.5.1 (Ergebnis einer Durchsicht des Codes):
 - Sicherung einspielen prüft den Stand, bevor er das laufende Spiel ersetzt.
 - Fehlerprotokoll unter Mehr, Einstellungen: Geht im Spiel etwas schief, steht es dort zum Kopieren. Die Zeile erscheint nur, wenn es etwas zu zeigen gibt.
 
+Seit Version 1.6:
+
+- Rohstoffbörse mit Kontingent: Sie nimmt höchstens den Wert von sechs Stunden Förderung ab, das Kontingent füllt sich binnen eines Tages wieder. Vorher ließ sich mit den schwankenden Kursen der ganze Bestand beliebig oft hin und her tauschen und dabei vermehren.
+- Empfehlung beim Ausbau: Über der Gebäudeliste steht die Stufe, die ihre Kosten am schnellsten wieder einspielt, gerechnet mit der ganzen Förderung des Planeten samt Strom. Wird ein Lager knapp, steht es dabei. Dieselbe Rechnung steht im Blatt jeder Mine und jedes Kraftwerks.
+- Imperium als Leitstand: je Planet eine Karte mit Lager, Bauschleife und Empfehlung. Ausbauen und die ganze Gebäudeliste gehen von dort, ohne den Planeten zu wechseln. „Hierher holen“ schickt die Frachter und Kuriere aller anderen Planeten voll beladen los.
+- Hilfe bei Alarm: Die rote Leiste und die Warnung auf der Basis öffnen ein Lagebild mit Prognose (ab Sensortechnik 2). Schiffe können mit so viel Fracht wie möglich in den Tiefraum ausweichen und kehren kurz nach dem Angriff von selbst zurück.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.
@@ -97,7 +104,7 @@ Balancing-Wünsche („Schiffe billiger“, „Minen schneller“) sind fast imm
 
 Spielstände älterer Versionen bleiben gültig: `E.migrate` in `src/engine.js` ergänzt fehlende Felder. Wer neue Felder im Spielstand einführt, trägt dort den Startwert ein. Dieselbe Stelle räumt beim Laden auf (`repair`, in `src/world2.js` `E.hooks.fix`): Kennungen, die es nicht mehr gibt, fliegen aus Schleifen und Flotten, statt das Spiel anzuhalten. Wer etwas umbenennt oder entfernt, muss deshalb nichts weiter tun, sollte den Fall aber in `tools/test.js` nachstellen.
 
-Laufende Werte gehören nicht in den Text einer Ansicht. Jede Ansicht liefert ihren Inhalt als Text, und die Seite wird nur neu aufgebaut, wenn sich dieser Text ändert. Was sich jede Sekunde ändert (Restzeiten, Flottenmarker, Lagerstände), bekommt ein `data-`Attribut und wird von `U.patchLive` in `src/ui-core.js` nachgetragen. `tools/check.js` schlägt an, wenn eine Ansicht im Leerlauf trotzdem neu aufgebaut wird.
+Laufende Werte gehören nicht in den Text einer Ansicht. Jede Ansicht liefert ihren Inhalt als Text, und die Seite wird nur neu aufgebaut, wenn sich dieser Text ändert. Was sich jede Sekunde ändert (Restzeiten, Flottenmarker, Lagerstände, das Kontingent der Börse, Frachtmengen beim Ausweichen und Einsammeln), bekommt ein `data-`Attribut und wird von `U.patchLive` in `src/ui-core.js` nachgetragen. `tools/check.js` schlägt an, wenn eine Ansicht im Leerlauf trotzdem neu aufgebaut wird.
 
 ## Schrift
 

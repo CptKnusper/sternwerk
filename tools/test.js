@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert');
 const E = require('../src/world2.js');
-const D = E.D, K = D.K, MIN = 60e3, HOUR = 3600e3;
+const D = E.D, K = D.K, MIN = 60e3, HOUR = 3600e3, I = E._, MINES = ['erzmine', 'silmine', 'he3'], POWER = ['solar', 'fusion'];
 
 let seed = 12345;
 E.rand = (function () { let a = seed; return function () { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
@@ -640,6 +640,10 @@ test('Megaprojekte: Etappen, Kosten, Wirkung von Dyson-Schwarm, Werftring, Sprun
   // Tiefraumohr
   const x0 = E.expSlots(s); upTo('ohr', 3); assert.strictEqual(E.expSlots(s), x0 + 1); assert(Math.abs(E.mod(s, 'exp') - 1.3) < 1e-9);
   assert.strictEqual(s.stats.megaStages, 1 + 2 + 5 + 3);
+  /* drei Etappen warnen sechs Minuten früher: Der Angriff trifft wirklich so viel später ein, und die Meldung nennt dieselbe Frist */
+  s.tech.radar = 0; s.fleets = []; const tR = s.t; E._w.spawnRaid(s, tR, { budget: 20000, target: p, delay: 10 * MIN });
+  const raid = s.fleets.find(x => x.own === 'n'); assert.strictEqual(raid.t1 - tR, 16 * MIN, 'zehn Minuten Grundfrist plus sechs vom Tiefraumohr');
+  assert(/trifft in etwa 16 Minuten ein/.test(s.msgs[0].body), s.msgs[0].body);
 });
 
 test('Daueraufträge: Flotten fliegen von selbst weiter, warten, enden bei Verlust oder wenn sie sich nicht tragen', () => {
@@ -936,6 +940,155 @@ test('Laden räumt auf, woran der Spielkern hängen bliebe, und lässt heile Spi
   for (const bad of ['', 'null', '{}', '[]', '{"planets":[]}', '{"planets":[5],"t":1}', '{"planets":[{}],"t":"x"}', json.slice(0, 400)]) assert.throws(() => E.deserialize(bad), undefined, 'kein Spielstand: ' + bad.slice(0, 30));
   assert.strictEqual(E.tplSave(s, 'x', { wespe: Infinity }).tpl.ships.wespe, 9999999, 'Vorlagen nehmen keine unendlichen Stückzahlen');
   assert(isFinite(E.orderCreate(s, p, { to: npc, m: 'angriff', ships: { wespe: 2 }, pause: Infinity }).order.pause), 'Daueraufträge keine unendliche Pause');
+});
+
+test('Börse: Kontingent hängt an der Förderung, füllt sich wieder, Hin-und-her-Tauschen vermehrt den Bestand nicht mehr ohne Grenze', () => {
+  const s = E.newGame(T0, 5), p = rich(s, 0); s.timers.raid = 0;
+  Object.assign(p.bld, { erzmine: 14, silmine: 12, he3: 10, solar: 20, erzlager: 12, sillager: 12, he3tank: 12 });
+  const cap = E.marketCap(s, s.t), r = E.rates(s, p, s.t).prod, perH = r.erz * K.resValue.erz + r.sil * K.resValue.sil + r.he3 * K.resValue.he3;
+  assert(Math.abs(cap - perH * K.marketHours) <= 1, 'Kontingent = Förderung von ' + K.marketHours + ' Stunden in Erz-Wert');
+  assert.strictEqual(E.marketInfo(s, 'he3', s.t).max, Math.floor(cap / K.resValue.he3), 'teurere Rohstoffe: entsprechend weniger Stück');
+  p.res = { erz: cap * 3, sil: 0, he3: 0 };
+  let x = E.trade(s, p, 'erz', 'sil', cap + 1);
+  assert(!x.ok && /nur .* Erz ab/.test(x.err), 'mehr als das Kontingent nimmt die Börse nicht: ' + x.err);
+  assert(E.trade(s, p, 'erz', 'sil', Math.floor(cap * 0.75)).ok);
+  assert(Math.abs(E.marketInfo(s, 'erz', s.t).left - cap * 0.25) < 2, 'ein Viertel bleibt');
+  E.advance(s, s.t + 6 * HOUR);
+  assert(Math.abs(E.marketInfo(s, 'erz', s.t).left / E.marketCap(s, s.t) - 0.5) < 0.01, 'nach 6 Stunden ist ein Viertel nachgefüllt');
+  E.advance(s, s.t + 48 * HOUR);
+  assert.strictEqual(E.marketInfo(s, 'erz', s.t).left, E.marketCap(s, s.t), 'voller wird es nicht');
+  assert.strictEqual(E.marketInfo(s, 'erz', s.t).fullIn, 0);
+  p.res.erz = 9e9; assert(E.trade(s, p, 'erz', 'he3', E.marketInfo(s, 'erz', s.t).max).ok);
+  x = E.trade(s, p, 'erz', 'sil', 5000); assert(!x.ok && /nichts mehr ab/.test(x.err), x.err);
+  const back = E.deserialize(E.serialize(s)); assert.strictEqual(back._fixed, undefined); assert(E.marketInfo(back, 'erz', back.t).left < 5000, 'das Kontingent steht im Spielstand');
+  E.advance(s, s.t - 5 * HOUR); assert(E.marketInfo(s, 'erz', s.t).left < 5000, 'Uhr zurückstellen füllt nichts auf');
+
+  /* Das alte Schlupfloch: bei jedem guten Kurs alles tauschen. Früher wuchs so der ganze Bestand, jetzt höchstens um einen Bruchteil der Förderung. */
+  const g = E.newGame(T0, 9), q = rich(g, 0); g.timers.raid = 0; g.timers.event = 0;
+  Object.assign(q.bld, { erzmine: 14, silmine: 12, he3: 10, solar: 20, erzlager: 0, sillager: 0, he3tank: 0 });      // winzige Lager: Die Förderung bleibt stehen, es zählt nur der Handel
+  q.res = { erz: 5e7, sil: 0, he3: 0 };
+  const total = () => D.RES.reduce((a, k) => a + q.res[k] * K.resValue[k], 0), start = total(), income = E.marketCap(g, g.t) / K.marketHours;
+  for (let w = 0; w < 7 * 48; w++) {
+    E.advance(g, g.t + 30 * MIN);
+    for (const from of D.RES) for (const to of D.RES) if (from !== to && E.marketRate(g, from, to, g.t) * K.resValue[to] / K.resValue[from] >= 1.1) E.trade(g, q, from, to, Math.min(Math.floor(q.res[from]), E.marketInfo(g, from, g.t).max));
+  }
+  const gain = total() - start;
+  assert(gain < income * 24 * 7 * 0.15, 'eine Woche Spekulation bringt weniger als 15 % der Förderung dieser Woche (gebracht: ' + Math.round(gain / (income * 24 * 7) * 100) + ' %)');
+  assert(total() < start * 1.2, 'und der Bestand vervielfacht sich nicht mehr (Faktor ' + (total() / start).toFixed(2) + ')');
+});
+
+test('Ausbau-Ratgeber: die Stufe, die sich am schnellsten bezahlt macht, samt Energie und knappem Lager', () => {
+  const s = E.newGame(T0, 21), p = rich(s, 5e6);
+  Object.assign(p.bld, { erzmine: 10, silmine: 10, he3: 8, solar: 30, erzlager: 10, sillager: 10, he3tank: 10 });
+  let a = E.advise(s, p);
+  assert(['erzmine', 'silmine', 'he3'].indexOf(a.best.id) >= 0 && !a.short, 'genug Strom: eine Mine gewinnt (' + a.best.id + ')');
+  const i = E.buildInfo(s, p, a.best.id), before = E.rates(s, p, s.t).prod, val = r => r.erz * K.resValue.erz + r.sil * K.resValue.sil + r.he3 * K.resValue.he3;
+  p.bld[a.best.id]++; const after = E.rates(s, p, s.t).prod; p.bld[a.best.id]--;
+  const hours = (i.cost[0] * K.resValue.erz + i.cost[1] * K.resValue.sil + i.cost[2] * K.resValue.he3) / (val(after) - val(before));
+  assert(Math.abs(a.best.hours - hours) < 1e-6, 'Stunden = Kosten durch Mehrertrag, beides in Erz-Wert');
+  for (const id in a.all) assert(a.all[id].hours >= a.best.hours, 'nichts zahlt sich schneller aus als die Empfehlung');
+  assert.strictEqual(a.store, null, 'große Lager: kein Hinweis');
+  /* was in der Schleife steht, zählt als gebaut */
+  const lvl = a.best.lvl; assert(E.build(s, p, a.best.id).ok);
+  const b = E.advise(s, p); assert(b.all[a.best.id].lvl === lvl + 1, 'nach dem Auftrag geht es um die nächste Stufe');
+  /* zu wenig Strom: Ein Kraftwerk gewinnt von selbst */
+  p.bq = []; p.bld.solar = 12; a = E.advise(s, p);
+  assert(E.rates(s, p, s.t).factor < 1 && a.short && (a.best.id === 'solar' || a.best.id === 'fusion'), 'Strom fehlt: Empfehlung ist ein Kraftwerk (' + a.best.id + ')');
+  /* knappes Lager */
+  p.bld.solar = 30; p.bld.erzlager = 0; a = E.advise(s, p);
+  assert(a.store && a.store.id === 'erzlager' && a.store.hours < K.storeWarnH, 'ein Lager, das keine ' + K.storeWarnH + ' Stunden fasst, wird genannt');
+  p.res.erz = E.rates(s, p, s.t).cap.erz * 0.2; assert.strictEqual(E.advise(s, p).store, null, 'solange es fast leer ist, drängt nichts'); p.res.erz = 5e6;
+  /* neues Spiel: es gibt immer eine Empfehlung, gesperrte Gebäude kommen nicht vor */
+  const n = E.newGame(T0, 3), np = n.planets[0], c = E.advise(n, np);
+  assert(c && c.best.id === 'solar' && MINES.indexOf(c.best.pair) >= 0 && c.best.hours > 0 && !c.short, 'ganz am Anfang: erst Strom, gerechnet zusammen mit der ersten Mine');
+  /* Strom reicht gerade noch: Die nächste Mine würde alle drosseln. Empfohlen wird zuerst das Kraftwerk, gerechnet mit der Mine zusammen */
+  const g = E.newGame(T0, 4), gp = rich(g, 5e6); Object.assign(gp.bld, { erzmine: 6, silmine: 5, he3: 0, solar: 1 });
+  while (E.rates(g, gp, g.t).factor < 1) gp.bld.solar++;                       // so viel Solar, dass es genau reicht
+  let d = E.advise(g, gp);
+  if (!d.best.pair) { const lone = d.best; gp.bld[lone.id]++; assert(E.rates(g, gp, g.t).factor >= 1, 'eine einzelne Mine wird nur empfohlen, wenn der Strom danach noch reicht (' + lone.id + ')'); d = E.advise(g, gp); }
+  for (let k = 0; k < 6 && !d.best.pair; k++) { gp.bld[d.best.id]++; d = E.advise(g, gp); }
+  assert(d.best.pair && POWER.indexOf(d.best.id) >= 0 && !d.short, 'irgendwann reicht der Strom nicht mehr für die nächste Mine: dann erst das Kraftwerk (' + d.best.id + ' für ' + d.best.pair + ')');
+  const dry = d.all[d.best.pair]; assert(dry && dry.dry && dry.hours > d.best.hours, 'die Mine allein liefe nicht voll und rechnet sich später als das Paar');
+  gp.bld[d.best.id]++; const next = E.advise(g, gp);
+  assert(MINES.indexOf(next.best.id) >= 0 && !next.best.pair && !next.best.dry && !next.all[d.best.pair].dry, 'steht das Kraftwerk, ist eine Mine dran, und der Strom reicht dafür (' + next.best.id + ')');
+  /* dem Rat folgen: Der Strom fällt nie unter 100 %, weil das Kraftwerk immer vor der Mine kommt */
+  const h = E.newGame(T0, 5), hp = rich(h, 5e9); let low = 1;
+  for (let k = 0; k < 60; k++) { const x = E.advise(h, hp); if (!x || !x.best || x.best.info.err) break; hp.bld[x.best.id]++; low = Math.min(low, E.rates(h, hp, h.t).factor); }
+  assert(hp.bld.erzmine >= 8 && low > 0.999, 'sechzig Schritte nach Empfehlung: Erzmine ' + hp.bld.erzmine + ', Strom nie unter ' + Math.round(low * 100) + ' %');
+  np.bld.solar = 2; const c2 = E.advise(n, np);
+  assert(['erzmine', 'silmine', 'he3'].indexOf(c2.best.id) >= 0 && c2.best.hours > 0 && !c2.all.fusion, 'mit Strom: eine Mine; der gesperrte Fusionsmeiler kommt nicht vor');
+});
+
+test('Leitstand: Rohstoffe von den Kolonien einsammeln', () => {
+  const s = E.newGame(T0, 14), home = rich(s, 1e5); s.timers.raid = 0;
+  assert(/zwei Planeten/.test(E.collect(s, home).err));
+  const a = I.makePlanet(s, 'Kolonie 1', home.sys, 2, s.t), b = I.makePlanet(s, 'Kolonie 2', home.sys + 3, 5, s.t), c = I.makePlanet(s, 'Kolonie 3', home.sys + 5, 5, s.t);
+  s.planets.push(a, b, c); s.tech.computer = 1;                                   // zwei Flottenslots
+  a.res = { erz: 9000, sil: 4000, he3: 2000 }; a.ships = { frachter: 2, wespe: 5 };
+  b.res = { erz: 500000, sil: 500000, he3: 100000 }; b.ships = { frachter: 3, kurier: 2 };
+  c.res = { erz: 300, sil: 200, he3: 500 }; c.ships = { frachter: 1 };
+  let plan = E.collectPlan(s, home);
+  const row = id => plan.rows.find(r => r.p.id === id);
+  assert.strictEqual(plan.n, 2); assert(/zu wenig im Lager/.test(row(c.id).err));
+  assert.deepStrictEqual(row(a.id).ships, { frachter: 2 }, 'nur Frachter und Kuriere fliegen, Kampfschiffe bleiben');
+  assert.strictEqual(row(a.id).total, 9000 + 4000 + 2000 - row(a.id).fuel, 'passt alles in den Laderaum, kommt alles mit, bis auf den Treibstoff');
+  const capB = E.fleetStats(s, b.ships).cargo; assert(row(b.id).total <= capB && row(b.id).total > capB - 3, 'sonst anteilig bis zum Laderaum');
+  assert(Math.abs(row(b.id).cargo.erz / row(b.id).cargo.sil - 1) < 0.01, 'anteilig nach Bestand');
+  const r = E.collect(s, home); assert(r.ok && r.sent === 2 && r.total === plan.total);
+  assert.strictEqual(s.fleets.filter(f => f.m === 'transport').length, 2);
+  assert(/nichts einzusammeln/.test(E.collect(s, home).err), 'Frachter sind unterwegs, Slots belegt');
+  const before = home.res.erz + home.res.sil + home.res.he3;
+  E.advance(s, s.t + plan.last + 2000);
+  assert(Math.abs(home.res.erz + home.res.sil + home.res.he3 - before - plan.total) < 50, 'die Fracht landet im Lager des Ziels');
+  E.advance(s, s.t + plan.last + 2000); assert.strictEqual(a.ships.frachter, 2, 'die Frachter stehen wieder auf ihrer Kolonie');
+  /* ein Slot: Der größere Transport fliegt, der andere wartet */
+  s.tech.computer = 0; a.res = { erz: 9000, sil: 0, he3: 5000 }; b.res = { erz: 90000, sil: 0, he3: 5000 };
+  plan = E.collectPlan(s, home); assert.strictEqual(plan.n, 1); assert(/kein freier Flottenslot/.test(plan.rows.find(x => x.p.id === a.id).err));
+  b.ships = {}; a.res.he3 = 0; plan = E.collectPlan(s, home);
+  assert(/keine Frachter/.test(plan.rows.find(x => x.p.id === b.id).err) && /Helium-3/.test(plan.rows.find(x => x.p.id === a.id).err));
+});
+
+test('Hilfe bei Alarm: Schiffe und Fracht weichen aus und kommen kurz nach dem Angriff zurück', () => {
+  const s = E.newGame(T0, 23), p = rich(s, 0); s.timers.raid = 0;
+  Object.assign(p.bld, { erzmine: 12, silmine: 10, he3: 8, solar: 18, erzlager: 6, sillager: 6, he3tank: 6 }); p.def = { flak: 2 };
+  p.ships = { frachter: 4, kurier: 2, wespe: 10 }; p.res = { erz: 60000, sil: 40000, he3: 20000 };
+  assert(/Kein Angriff/.test(E.evade(s, p, 'fracht').err));
+  s.settings.raids = 'normal'; s.timers.protect = false; s.timers.raid = s.t + 1000; E.advance(s, s.t + 2000); s.settings.raids = 'aus';
+  const raid = E.raidsOn(s, p)[0]; assert(raid && raid.t1 > s.t + 60e3, 'ein Überfall fliegt an');
+  let plan = E.evadePlan(s, p, 'fracht');
+  assert(plan.ok && plan.ships.frachter === 4 && plan.ships.kurier === 2 && !plan.ships.wespe, 'Fracht: nur Frachter und Kuriere');
+  /* Prognose: mit einer Übermacht am Boden hält die Verteidigung, ohne alles fällt sie; der Spielstand bleibt dabei unberührt */
+  const before = E.serialize(s), weak = { ships: { wespe: 1 }, tech: 0, budget: 40000 }, strong = { ships: { kreuzer: 400 }, tech: 6, budget: 9e6 };
+  let fc = E.raidForecast(s, p, weak, null); assert(fc.hold === 1 && fc.any && fc.cap === 20000, 'eine einzelne Wespe scheitert, Beute höchstens das halbe Budget');
+  fc = E.raidForecast(s, p, strong, null); assert.strictEqual(fc.hold, 0, 'gegen 400 Kreuzer fällt die Verteidigung');
+  const bare = Object.assign({}, p, { def: {} }); fc = E.raidForecast(s, bare, weak, p.ships); assert(fc.hold === 0 && !fc.any, 'sind alle Schiffe weg und steht keine Abwehr, hält nichts');
+  assert.strictEqual(E.serialize(s), before, 'die Prognose verändert nichts');
+  assert.strictEqual(E.evadePlan(s, p, 'alle').ships.wespe, 10, 'Alle: die Kampfschiffe fliegen mit');
+  assert(plan.back >= raid.t1 + K.evadeMargin - 2 && plan.back < raid.t1 + K.evadeMargin + 2000, 'Rückkehr kurz nach dem Einschlag');
+  assert(Math.abs(plan.total + plan.left.erz + plan.left.sil + plan.left.he3 + plan.fuel - (p.res.erz + p.res.sil + p.res.he3)) < 3, 'geladen + zurückgelassen + Treibstoff = Bestand');
+  const cap = E.fleetStats(s, plan.ships).cargo; assert(plan.total <= cap && (plan.total > cap - 3 || plan.left.erz + plan.left.sil + plan.left.he3 === 0), 'voll bis zum Laderaum');
+  const r = E.evade(s, p, 'fracht'); assert(r.ok && r.fleet.m === 'ausweichen');
+  assert.strictEqual(p.ships.frachter, undefined); assert.strictEqual(p.ships.wespe, 10);
+  const exposed = p.res.erz + p.res.sil + p.res.he3;
+  assert(Math.abs(exposed - (plan.left.erz + plan.left.sil + plan.left.he3)) < 3.5, 'im Lager bleibt nur der Rest');
+  assert(/Alle Flottenslots belegt/.test(E.evadePlan(s, p, 'alle').err), 'ohne freien Slot geht es nicht');
+  E.advance(s, raid.t1 + 1000);
+  assert(!E.raidsOn(s, p).length, 'der Angriff ist durch');
+  const fl = s.fleets.find(f => f.m === 'ausweichen'); assert(fl && fl.st === 'rueck' && fl.cargo.erz === plan.cargo.erz, 'die Flotte ist auf dem Rückweg, die Fracht unberührt');
+  const rep = s.msgs.find(m => m.data && m.data.kind === 'battle' && m.data.defend); assert(rep, 'Kampfbericht der Verteidigung');
+  E.advance(s, plan.back + 2000);
+  assert(!s.fleets.some(f => f.m === 'ausweichen') && p.ships.frachter === 4 && p.ships.kurier === 2, 'alle Schiffe sind zurück');
+  assert(p.res.erz >= plan.cargo.erz && p.res.sil >= plan.cargo.sil, 'und die Fracht liegt wieder im Lager');
+  const back = E.deserialize(E.serialize(s)); assert.strictEqual(back._fixed, undefined);
+  /* zu wenig Treibstoff */
+  s.settings.raids = 'normal'; s.timers.raid = s.t + 1000; E.advance(s, s.t + 2000); s.settings.raids = 'aus'; p.res.he3 = 0;
+  assert(/Helium-3/.test(E.evadePlan(s, p, 'alle').err));
+  /* alle Schiffe samt Flaggschiff: Unterwegs zählt es weiter als vorhanden, gefallen ist es nicht */
+  p.res.he3 = 9000; p.ships.flagg = 1;
+  const wasps = p.ships.wespe, all = E.evade(s, p, 'alle');       // einige Wespen sind beim ersten Überfall gefallen
+  assert(all.ok && all.fleet.ships.flagg === 1 && wasps >= 1 && all.fleet.ships.wespe === wasps && all.fleet.ships.frachter === 4 && !Object.keys(p.ships).length, 'alles fliegt mit');
+  assert.strictEqual(E.countShips(s, 'flagg'), 1); assert.strictEqual(E.flagWhere(s).fleet, all.fleet);
+  E.advance(s, all.plan.back + 2000); assert.strictEqual(p.ships.flagg, 1, 'und kommt mit der Flotte zurück');
 });
 
 test('Belohnungen: passt sie ins Lager, und Abholen auf einem anderen Planeten', () => {

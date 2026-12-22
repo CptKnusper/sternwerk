@@ -721,5 +721,110 @@
   };
   E.planClear = function (s) { s.plan = null; s._dirty = true; return ok(); };
 
+  /* ================= Ausbau-Ratgeber =================
+     Welche Stufe macht sich auf diesem Planeten am schnellsten bezahlt? Verglichen wird die ganze Förderung vor und nach dem Ausbau,
+     in Erz-Wert und samt Energie: Fehlt Strom, bringt eine Mine wenig, und das Kraftwerk gewinnt von selbst. Was schon in der Schleife steht, zählt als gebaut.
+     Reicht der Strom gerade noch, würde die nächste Mine alle Minen drosseln. Dann wird sie zusammen mit einem Kraftwerk gerechnet,
+     und empfohlen wird zuerst das Kraftwerk (pair nennt die Mine, für die es gedacht ist). */
+  const MINES = ['erzmine', 'silmine', 'he3'], POWER = ['solar', 'fusion'], STORE = { erz: 'erzlager', sil: 'sillager', he3: 'he3tank' };
+  const worth = c => c[0] * K.resValue.erz + c[1] * K.resValue.sil + c[2] * K.resValue.he3;
+  function advCalc(s, p) {
+    const bld = {}, info = {}, one = {}, pairs = [];
+    for (const id of D.BLD_ORDER) bld[id] = E.queuedLvl(p, id);
+    const rate = b => E.rates(s, Object.assign({}, p, { bld: b }), s.t), val = r => r.prod.erz * K.resValue.erz + r.prod.sil * K.resValue.sil + r.prod.he3 * K.resValue.he3;
+    const plus = ids => { const b = Object.assign({}, bld); for (const id of ids) b[id]++; return rate(b); }, base = val(rate(bld));
+    for (const id of MINES.concat(POWER)) { const i = E.buildInfo(s, p, id); if (!i.locked) info[id] = i; }
+    for (const id in info) {
+      const r = plus([id]), gain = val(r) - base;
+      if (gain > 0.5) one[id] = { id: id, lvl: info[id].lvl, gain: gain, hours: worth(info[id].cost) / gain, info: info[id], dry: MINES.indexOf(id) >= 0 && r.factor < 1 };      // dry: Danach fehlt Strom
+    }
+    for (const m of MINES) if (info[m]) for (const e of POWER) if (info[e]) {
+      const gain = val(plus([m, e])) - base;
+      if (gain > 0.5) pairs.push({ id: e, lvl: info[e].lvl, gain: gain, hours: (worth(info[m].cost) + worth(info[e].cost)) / gain, info: info[e], pair: m, pairLvl: info[m].lvl });
+    }
+    return { one: one, pairs: pairs };
+  }
+  E.paybacks = (s, p) => advCalc(s, p).one;
+  E.advise = function (s, p) {
+    const c = advCalc(s, p), all = c.one, r = E.rates(s, p, s.t);
+    let best = null;
+    for (const id in all) if (!best || all[id].hours < best.hours) best = all[id];
+    for (const x of c.pairs) if (!best || x.hours < best.hours * 0.999) best = x;
+    /* Die beste Mine würde den Strom knapp machen: Dann kommt ihr Kraftwerk zuerst. Am Ende steht dasselbe, nur ohne die Drosselung dazwischen. */
+    if (best && !best.pair && best.dry) { let alt = null; for (const x of c.pairs) if (x.pair === best.id && (!alt || x.hours < alt.hours)) alt = x; if (alt) best = alt; }
+    if (best && best.pair && all[best.id]) best = all[best.id];             // das Kraftwerk lohnt schon für sich (Strom fehlt jetzt): dann gilt seine eigene Rechnung
+    /* Bringt gar nichts mehr Ertrag, fehlt der Strom: Ohne ihn läuft keine weitere Mine */
+    if (!best) { const i = E.buildInfo(s, p, 'solar'); if (!i.locked) best = { id: 'solar', lvl: i.lvl, gain: 0, hours: null, info: i }; }
+    /* Lager, das nicht einmal eine Nacht Förderung fasst und schon halb voll ist: das knappste nennen. Solange es fast leer ist, drängt nichts. */
+    let store = null;
+    for (const k of D.RES) if (r.prod[k] > 0 && p.res[k] >= r.cap[k] * K.storeWarnFill) { const h = r.cap[k] / r.prod[k]; if (h < K.storeWarnH && (!store || h < store.hours)) store = { id: STORE[k], res: k, hours: h, info: E.buildInfo(s, p, STORE[k]) }; }
+    if (!best && !store) return null;
+    return { best: best, store: store, short: !!best && !best.pair && POWER.indexOf(best.id) >= 0 && (r.factor < 1 || best.hours == null), all: all };
+  };
+
+  /* ================= Leitstand: Rohstoffe einsammeln =================
+     Von jedem anderen Planeten fliegen die Frachter und Kuriere, die dort stehen, voll beladen als Transport zum Zielplaneten und kehren leer zurück. */
+  E.collectPlan = function (s, target) {
+    const rows = []; let free = E.fleetSlots(s) - E.fleetsOut(s);
+    for (const p of s.planets) {
+      if (p.id === target.id) continue;
+      const ships = {}; for (const id of K.haulers) if (p.ships[id] > 0) ships[id] = p.ships[id];
+      const row = { p: p, ships: ships, cargo: { erz: 0, sil: 0, he3: 0 }, total: 0, fuel: 0, dur: 0, err: null };
+      rows.push(row);
+      if (!Object.keys(ships).length) { row.err = 'keine Frachter oder Kuriere'; continue; }
+      const st = E.fleetStats(s, ships), dist = E.dist([p.sys, p.pos], [target.sys, target.pos]);
+      row.fuel = E.fuelFor(st.fuel, dist); row.dur = E.flightMs(dist, st.speed);
+      if (E.hooks.flight) row.dur = E.hooks.flight(s, p, E.target(s, target.sys, target.pos, s.t), row.dur);
+      if (p.res.he3 < row.fuel) { row.err = 'zu wenig Helium-3 für den Flug'; continue; }
+      const have = { erz: Math.floor(p.res.erz), sil: Math.floor(p.res.sil), he3: Math.floor(p.res.he3 - row.fuel) }, sum = have.erz + have.sil + have.he3, k = sum > st.cargo ? st.cargo / sum : 1;
+      for (const r of D.RES) { row.cargo[r] = Math.floor(have[r] * k); row.total += row.cargo[r]; }
+      if (row.total < K.collectMin) row.err = 'zu wenig im Lager';
+    }
+    const good = rows.filter(r => !r.err).sort((a, b) => b.total - a.total);
+    for (const r of good) { if (free > 0) free--; else r.err = 'kein freier Flottenslot'; }
+    const go = rows.filter(r => !r.err);
+    return { rows: rows, n: go.length, total: go.reduce((a, r) => a + r.total, 0), last: go.reduce((a, r) => Math.max(a, r.dur), 0) };
+  };
+  E.collect = function (s, target) {
+    const plan = E.collectPlan(s, target); let sent = 0, total = 0;
+    if (!plan.n) return fail(s.planets.length < 2 ? 'Dafür brauchst du mindestens zwei Planeten' : 'Gerade gibt es nichts einzusammeln');
+    for (const r of plan.rows) if (!r.err) {
+      const res = E.sendFleet(s, r.p, { to: [target.sys, target.pos], m: 'transport', ships: r.ships, cargo: r.cargo });
+      if (res.ok) { sent++; total += r.total; }
+    }
+    return sent ? ok({ sent: sent, total: total, last: plan.last }) : fail('Die Transporte konnten nicht starten');
+  };
+
+  /* ================= Hilfe bei Alarm: ausweichen =================
+     Naht ein Angriff, starten Schiffe mit so viel Fracht wie möglich in den Tiefraum des eigenen Systems und kehren kurz nach dem Einschlag zurück.
+     Was nicht da ist, kann weder zerstört noch geplündert werden. Die Abwehr am Boden kämpft dann allein. mode: 'fracht' (nur Frachter und Kuriere) oder 'alle'. */
+  E.raidsOn = (s, p) => s.fleets.filter(f => f.own === 'n' && f.st === 'hin' && f.tpid === p.id).sort((a, b) => a.t1 - b.t1);
+  E.evadePlan = function (s, p, mode) {
+    const raids = E.raidsOn(s, p), o = { ok: false, mode: mode === 'alle' ? 'alle' : 'fracht', ships: {}, cargo: { erz: 0, sil: 0, he3: 0 }, total: 0, left: { erz: 0, sil: 0, he3: 0 }, fuel: 0, dur: 0, back: 0, hit: 0, cap: 0 };
+    const bad = err => { o.err = err; return o; };
+    for (const id in p.ships) if (p.ships[id] > 0 && (o.mode === 'alle' || K.haulers.indexOf(id) >= 0)) o.ships[id] = p.ships[id];
+    for (const r of D.RES) o.left[r] = Math.floor(p.res[r]);
+    if (!raids.length) return bad('Kein Angriff im Anflug');
+    o.hit = raids[raids.length - 1].t1; o.back = o.hit + K.evadeMargin;
+    if (!Object.keys(o.ships).length) return bad(o.mode === 'alle' ? 'Auf ' + p.name + ' stehen keine Schiffe' : 'Auf ' + p.name + ' stehen keine Frachter oder Kuriere');
+    const st = E.fleetStats(s, o.ships), dist = E.dist([p.sys, p.pos], [p.sys, K.deepPos]);
+    o.cap = st.cargo; o.fuel = E.fuelFor(st.fuel, dist); o.dur = Math.max(30e3, Math.ceil((o.back - s.t) / 2)); o.back = s.t + 2 * o.dur;
+    if (E.fleetsOut(s) >= E.fleetSlots(s)) return bad('Alle Flottenslots belegt');
+    if (p.res.he3 < o.fuel) return bad('Zu wenig Helium-3 für den Start: ' + fmt(o.fuel));
+    const have = { erz: Math.floor(p.res.erz), sil: Math.floor(p.res.sil), he3: Math.floor(p.res.he3 - o.fuel) }, sum = have.erz + have.sil + have.he3, k = sum > st.cargo ? st.cargo / sum : 1;
+    for (const r of D.RES) { o.cargo[r] = Math.floor(have[r] * k); o.total += o.cargo[r]; o.left[r] = have[r] - o.cargo[r]; }
+    o.ok = true;
+    return o;
+  };
+  E.evade = function (s, p, mode) {
+    const o = E.evadePlan(s, p, mode);
+    if (!o.ok) return fail(o.err);
+    for (const id in o.ships) { p.ships[id] -= o.ships[id]; if (p.ships[id] <= 0) delete p.ships[id]; }
+    p.res.he3 -= o.fuel + o.cargo.he3; p.res.erz -= o.cargo.erz; p.res.sil -= o.cargo.sil;
+    const f = { id: s.nextId++, own: 'p', m: 'ausweichen', pid: p.id, from: [p.sys, p.pos], to: [p.sys, K.deepPos], ships: o.ships, cargo: o.cargo, t0: s.t, t1: s.t + o.dur, dur: o.dur, st: 'hin' };
+    s.fleets.push(f); stat(s, 'evaded'); s._dirty = true;
+    return ok({ fleet: f, plan: o });
+  };
+
   return E;
 });

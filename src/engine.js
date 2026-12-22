@@ -396,6 +396,7 @@
     for (const k in s.npc) { const n = s.npc[k]; n.t += d; if (n.spy) n.spy.t += d; }
     if (s.boss) { for (const k of ['born', 'until', 'moveAt']) s.boss[k] += d; if (s.boss.spy) s.boss.spy.t += d; }
     if (s.flag && s.flag.until) s.flag.until += d;
+    if (s.mkt) s.mkt.t += d;
     if (E.hooks.shift) E.hooks.shift(s, d);
   }
 
@@ -518,6 +519,7 @@
       else { if (s.flag.lvl !== l) { s.flag.lvl = l; n++; } str(s.flag, 'name', 'Flaggschiff'); if (s.flag.until != null) num(s.flag, 'until', 0); }
     }
     if (s.daily != null && !(isO(s.daily) && Array.isArray(s.daily.tasks))) { s.daily = null; n++; }
+    if (s.mkt != null && !(isO(s.mkt) && fin(s.mkt.v) && fin(s.mkt.t))) { delete s.mkt; n++; }
     return n;
   }
 

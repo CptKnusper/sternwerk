@@ -5,7 +5,7 @@
   'use strict';
   const U = window.SWUI, E = U.E, D = U.D, K = D.K, ic = U.ic, esc = U.esc, num = U.num;
   const V = U.views = {};
-  const MICON = { angriff: 'waffen', spionage: 'spio', transport: 'frachter', stationieren: 'frachter', kolonie: 'siedler', bergung: 'berger', expedition: 'tief', raid: 'alarm', eroberung: 'flagg' };
+  const MICON = { angriff: 'waffen', spionage: 'spio', transport: 'frachter', stationieren: 'frachter', kolonie: 'siedler', bergung: 'berger', expedition: 'tief', raid: 'alarm', eroberung: 'flagg', ausweichen: 'weich' };
   const TECH_SHORT = { energie: '+3 % Energie je Stufe', bergbau: '+3 % Förderung je Stufe', antrieb: '+10 % Fluggeschwindigkeit je Stufe', computer: '+1 Flottenslot je Stufe', panzer: '+10 % Hülle je Stufe',
     waffen: '+10 % Angriff je Stufe', schild: '+10 % Schilde je Stufe', spio: 'Genauere Spähberichte', astro: 'Kolonien und Expeditionen', hyper: '+8 % Laderaum je Stufe',
     logistik: '+8 % Lagerraum je Stufe', recycling: '+2 Prozentpunkte Trümmer je Stufe', treibstoff: '−4 % He-3-Verbrauch je Stufe', radar: '+2 Minuten Vorwarnzeit je Stufe',
@@ -14,18 +14,19 @@
   U.MICON = MICON;
 
   /* ---------- gemeinsame Bausteine ---------- */
-  function speedBtn(kind, q) {
+  function speedBtn(kind, q, at) {
     const S = U.S, left = q.end - S.t;
     if (left < 20000) return '';
     const c = E.speedCost(left);
-    return '<button class="btn ghost sm" data-a="speed" data-k="' + kind + '"' + (S.relikte < c ? ' disabled' : '') + ' aria-label="Sofort fertigstellen für ' + c + ' Relikte">Sofort <span class="c c-relikte">' + ic('relikte') + c + '</span></button>';
+    return '<button class="btn ghost sm" data-a="speed" data-k="' + kind + '"' + (at || '') + (S.relikte < c ? ' disabled' : '') + ' aria-label="Sofort fertigstellen für ' + c + ' Relikte">Sofort <span class="c c-relikte">' + ic('relikte') + c + '</span></button>';
   }
-  function queueRows(p, kinds) {
-    const S = U.S; let h = '';
+  /* pid: Die Knöpfe gelten für diesen Planeten statt für den gewählten (Blatt im Leitstand) */
+  function queueRows(p, kinds, pid) {
+    const S = U.S, at = pid ? ' data-pid="' + pid + '"' : ''; let h = '';
     const line = (icon, title, lv, i, q, running, cancel, kind) =>
       '<div class="row cmp q"><span class="ico sm">' + ic(icon) + '</span><div class="grow"><div class="ttl">' + title + ' <span class="lv">' + lv + (running ? ', noch <span class="num" data-cd="' + q.end + '"></span>' : ', wartet') + '</span></div>' +
       (running ? '<div class="pb"><b data-pb="' + q.end + '" data-s="' + q.start + '"></b></div>' : '') +
-      '</div>' + (running && kind ? speedBtn(kind, q) : '') + '<button class="icon-btn" data-a="' + cancel + '" data-i="' + i + '" aria-label="' + title + ' abbrechen">' + ic('close') + '</button></div>';
+      '</div>' + (running && kind ? speedBtn(kind, q, at) : '') + '<button class="icon-btn" data-a="' + cancel + '" data-i="' + i + '"' + at + ' aria-label="' + title + ' abbrechen">' + ic('close') + '</button></div>';
     if (kinds.indexOf('bld') >= 0) p.bq.forEach((q, i) => { h += line(q.id, D.BLD[q.id].name, 'Stufe ' + q.lvl, i, q, i === 0, 'cancelBuild', 'bld'); });
     if (kinds.indexOf('tech') >= 0) S.rq.forEach((q, i) => { h += line(q.id, D.TECH[q.id].name, 'Stufe ' + q.lvl, i, q, i === 0, 'cancelResearch', 'tech'); });
     if (kinds.indexOf('unit') >= 0) p.sq.forEach((q, i) => {
@@ -51,7 +52,7 @@
   function fleetRow(f) {
     const S = U.S, t = E.target(S, f.to[0], f.to[1], S.t), home = E.planet(S, f.pid), eta = E.fleetEta(f), boss = f.to[1] >= K.bossPos;
     const cargo = f.cargo.erz + f.cargo.sil + f.cargo.he3;
-    const left = f.st === 'hin' ? 'Ankunft in ' + cd(eta.arrive) : f.st === 'halt' ? 'Erkundet noch ' + cd(eta.leave) : 'Auf dem Rückweg';
+    const left = f.st === 'hin' ? (f.m === 'ausweichen' ? 'Kehrt um in ' : 'Ankunft in ') + cd(eta.arrive) : f.st === 'halt' ? 'Erkundet noch ' + cd(eta.leave) : 'Auf dem Rückweg';
     const right = eta.home ? 'zu Hause in ' + cd(eta.home) : 'bleibt dort';
     return '<div class="fl"><div class="fl-h"><span class="ico sm">' + ic(MICON[f.m]) + '</span><div class="grow"><div class="ttl">' + E.MISSION[f.m] + ' <span class="lv">' + esc(destName(f, t)) + ' ' + (boss ? 'in System ' + f.to[0] : f.to[0] + ':' + f.to[1]) + '</span></div>' +
       '<div class="sub c2">' + (S.planets.length > 1 ? 'von ' + esc(home ? home.name : 'der Heimatwelt') + ', ' : '') + (f.order ? 'Dauerauftrag, ' : '') + U.unitList(f.ships, D.SHIP) + (cargo >= 1 ? ', Fracht ' + num(cargo) : '') + '</div></div>' +
@@ -69,10 +70,13 @@
   function raidCard(f) {
     const S = U.S, tp = E.planet(S, f.tpid), n = Object.keys(f.ships).reduce((a, id) => a + f.ships[id], 0);
     const who = D.FACTION[f.src] ? D.FACTION[f.src].name : f.src === 'inv' ? D.INV.name : 'Piraten';
+    const away = !!tp && S.fleets.some(x => x.own === 'p' && x.m === 'ausweichen' && x.pid === tp.id);
     return '<div class="card warn"><h3>Angriff auf ' + esc(tp ? tp.name : '?') + ' in <span class="num" data-cd="' + f.t1 + '"></span></h3>' +
       track(f, f.from ? 'aus System ' + f.from[0] : 'im Anflug', esc(tp ? tp.name : '?') + ' ' + f.to[0] + ':' + f.to[1], 'foe') + '<p>' + who + ' mit ' +
       ((S.tech.spio || 0) >= 2 ? U.unitList(f.ships, D.SHIP) : num(n) + (n === 1 ? ' Schiff' : ' Schiffen') + ' (Sensortechnik 2 zeigt die Typen)') +
-      '. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Gib sie vorher aus oder verstärke die Abwehr.</p></div>';
+      '. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager.</p>' +
+      (tp ? '<div class="foot"><button class="btn sm" data-a="evade" data-pid="' + tp.id + '">' + (away ? 'Lage ansehen' : 'Ausweichen') + '</button><span class="k grow">' +
+        (away ? 'Schiffe sind ausgewichen und kehren nach dem Angriff zurück.' : 'Lage ansehen, Schiffe und Fracht in Sicherheit bringen.') + '</span></div>' : '') + '</div>';
   }
   function missionCard() {
     const S = U.S, m = E.missionState(S);
@@ -168,8 +172,8 @@
   }
   U.effectText = effectText;
   function lockLine(miss) { return '<span class="sub">' + ic('schloss') + ' <span class="vh">Benötigt </span>' + miss.join(', ') + '</span>'; }
-  function whyNot(i) {
-    if (i.err === 'Rohstoffe fehlen') return '<span class="eta" data-eta="' + i.cost.join(',') + '"></span>';
+  function whyNot(i, pid) {
+    if (i.err === 'Rohstoffe fehlen') return '<span class="eta" data-eta="' + i.cost.join(',') + '"' + (pid ? ' data-pid="' + pid + '"' : '') + '></span>';
     return i.err ? '<span class="eta">' + i.err + '</span>' : '';
   }
   function lvText(lvl, queued, none) {
@@ -177,10 +181,28 @@
     return lvl ? 'Stufe ' + lvl + ', +' + queued + ' in Arbeit' : 'Stufe ' + queued + ' in Arbeit';
   }
   /* Zeile in den Listen: links Symbol, Name mit Stufe, darunter Kosten und Dauer (ein Tipp öffnet die Details), rechts der Knopf */
-  function upRow(k, id, name, lv, i, p, act, label, sub, inPlan) {
-    const body = i.locked ? lockLine(i.miss) : (sub ? '<span class="sub">' + sub + '</span>' : '') + '<span class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + whyNot(i) + '</span>';
-    return '<div class="row cmp' + (i.locked ? ' locked' : '') + '"><button class="rowb" data-a="info" data-k="' + k + '" data-id="' + id + '"><span class="ico">' + ic(id) + '</span><span class="grow"><span class="ttl">' + name + ' <span class="lv">' + lv + '</span></span>' + body + '</span></button>' +
-      (i.locked ? (inPlan ? '' : planBtn(k, id)) : '<button class="btn sm" data-a="' + act + '" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + label + '</button>') + '</div>';
+  /* pid: Zeile für einen anderen als den gewählten Planeten (Blatt im Leitstand). Der Knopf baut dann dort, die Zeile selbst öffnet nichts. */
+  function upRow(k, id, name, lv, i, p, act, label, sub, inPlan, pid) {
+    const body = i.locked ? lockLine(i.miss) : (sub ? '<span class="sub">' + sub + '</span>' : '') + '<span class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + whyNot(i, pid) + '</span>';
+    const left = '<span class="ico">' + ic(id) + '</span><span class="grow"><span class="ttl">' + name + ' <span class="lv">' + lv + '</span></span>' + body + '</span>';
+    return '<div class="row cmp' + (i.locked ? ' locked' : '') + '">' + (pid ? '<div class="rowb">' + left + '</div>' : '<button class="rowb" data-a="info" data-k="' + k + '" data-id="' + id + '">' + left + '</button>') +
+      (i.locked ? (inPlan || pid ? '' : planBtn(k, id)) : '<button class="btn sm" data-a="' + act + '" data-id="' + id + '"' + (pid ? ' data-pid="' + pid + '"' : '') + (i.err ? ' disabled' : '') + '>' + label + '</button>') + '</div>';
+  }
+  /* ---------- Ausbau-Ratgeber: die Stufe, die ihre Kosten am schnellsten wieder einspielt, und das Lager, das zu knapp wird ---------- */
+  /* Zeitspanne in der Schreibweise des Spiels, aber ohne Sekunden: 16 min, 3:20 h, 2,5 Tagen, 12 Tagen (steht hinter „nach“) */
+  const spanText = h => { const m = Math.round(h * 60); return m < 60 ? Math.max(1, m) + ' min' : m < 1440 ? Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' h' : h < 240 ? String(Math.round(h / 2.4) / 10).replace('.', ',') + ' Tagen' : num(Math.round(h / 24)) + ' Tagen'; };
+  U.spanText = spanText;
+  U.adviceText = adv => { const b = adv.best;
+    if (b.hours == null) return 'Ohne Strom läuft keine weitere Mine.';
+    if (b.pair) return 'Liefert den Strom für ' + D.BLD[b.pair].name + ' ' + b.pairLvl + '. Zusammen rechnet sich das nach ' + spanText(b.hours) + '.';
+    return (adv.short ? 'Behebt den Strommangel. ' : '') + 'Rechnet sich nach ' + spanText(b.hours) + '.'; };
+  U.storeText = st => { const t = Math.round(st.hours * 10); return 'Fasst nur ' + (t < 10 ? Math.max(1, Math.round(st.hours * 60)) + ' Minuten' : String(t / 10).replace('.', ',') + (t === 10 ? ' Stunde' : ' Stunden')) + ' Förderung.'; };
+  function adviceRows(p, pid) {
+    const adv = E.advise(U.S, p), rows = [];
+    if (!adv) return '';
+    if (adv.best) rows.push([adv.best, U.adviceText(adv)]);
+    if (adv.store && !adv.store.info.locked && !(adv.best && adv.best.id === adv.store.id)) rows.push([adv.store, U.storeText(adv.store)]);
+    return rows.length ? '<div class="grp">Empfehlung</div>' + rows.map(x => buildRow(p, x[0].id, pid, x[1], 'auf Stufe ' + x[0].info.lvl)).join('') : '';
   }
   /* ---------- Bauplan: ein gemerktes Ziel, für das noch etwas fehlt. Ausbau zeigt oben, was fehlt, mit den Knöpfen dazu. ---------- */
   const PLAN_TAB = { tech: 'forschung', bld: 'gebaeude', ship: 'werft', def: 'abwehr' }, TAB_NAME = { forschung: 'Forschung', gebaeude: 'Gebäude', werft: 'Werft', abwehr: 'Abwehr' };
@@ -212,18 +234,19 @@
     if (other.length) h += '<div class="plan-f">' + (mine.length ? '<span>Außerdem</span>' : '') + other.map(o => '<button class="chip sm" data-a="sub" data-v="' + o[0] + '">' + TAB_NAME[o[0]] + ' <b>' + o[1] + '</b></button>').join('') + '</div>';
     return h + '</div>';
   }
-  function buildRow(p, id) {
+  function buildRow(p, id, pid, sub, lv) {
     const i = E.buildInfo(U.S, p, id), lvl = p.bld[id] || 0, queued = i.lvl - 1 - lvl;
-    return upRow('bld', id, D.BLD[id].name, lvText(lvl, queued, 'neu'), i, p, 'build', lvl || queued ? 'Ausbauen' : 'Bauen');
+    return upRow('bld', id, D.BLD[id].name, lv || lvText(lvl, queued, 'neu'), i, p, 'build', lvl || queued ? 'Ausbauen' : 'Bauen', sub, !!sub, pid);
   }
-  function buildings(p) {
-    let h = '<div class="stat"><span>' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut</span><span>Bauschleife ' + p.bq.length + ' von ' + K.queueMax + '</span></div>' + queueRows(p, ['bld']);
+  function buildings(p, pid) {
+    let h = '<div class="stat"><span>' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern bebaut</span><span>Bauschleife ' + p.bq.length + ' von ' + K.queueMax + '</span></div>' + queueRows(p, ['bld'], pid) + adviceRows(p, pid);
     for (const g of D.BLD_GROUPS) {
       h += '<div class="grp">' + g[1] + '</div>';
-      for (const id of D.BLD_ORDER) if (D.BLD[id].grp === g[0]) h += buildRow(p, id);
+      for (const id of D.BLD_ORDER) if (D.BLD[id].grp === g[0]) h += buildRow(p, id, pid);
     }
     return h;
   }
+  U.buildings = buildings;
   /* Forschungsbaum: Kacheln in Spalten (Tiefe) und Zeilen (Äste), dazwischen Linien für die Voraussetzungen */
   const TN = { w: 164, h: 46, gx: 40, gy: 8, left: 14, band: 21 };
   function techTree(p) {
@@ -494,7 +517,11 @@
     }
     const ms = U.marketSum();
     const chips = (which, sel) => D.RES.map(k => '<button class="chip" data-a="market" data-w="' + which + '" data-v="' + k + '" aria-pressed="' + (sel === k) + '">' + ic(k) + D.RES_SHORT[k] + '</button>').join('');
+    /* Kontingent: Der Stand läuft mit (patchLive), im Text der Seite steht nur, wann es wieder voll ist. So baut sich die Seite nicht im Sekundentakt neu auf. */
+    const mi = E.marketInfo(S, mk.from, S.t), fullAt = Math.round((S.t + mi.fullIn) / 1000) * 1000;
     h += '<div class="grp">Rohstoffbörse</div><div class="sec" style="padding-top:8px"><p class="note">Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Getauscht wird im Lager von ' + esc(p.name) + '.</p>' +
+      '<div class="mq"><div class="mq-l"><span>Kontingent</span><span>noch <b data-mq="' + mk.from + '"></b> ' + D.RES_NAME[mk.from] + (mi.fullIn > 0 ? ', voll in <span class="num" data-cd="' + fullAt + '"></span>' : '') + '</span></div>' +
+      '<div class="pb"><b data-mqb="1"></b></div><p class="note">Die Börse nimmt höchstens den Wert von ' + K.marketHours + ' Stunden deiner Förderung ab. Das Kontingent füllt sich binnen eines Tages wieder.</p></div>' +
       '<div class="field" style="margin-top:10px"><label>Ich gebe</label><div class="chips">' + chips('from', mk.from) + '</div></div>' +
       '<div class="field" style="margin-top:10px"><label>Ich bekomme</label><div class="chips">' + chips('to', mk.to) + '</div></div>' +
       '<div class="field" style="margin-top:10px"><label for="q-market">Menge ' + D.RES_NAME[mk.from] + ' (im Lager: <span data-rs="' + p.id + ':' + mk.from + ':n"></span>)</label>' +
@@ -506,11 +533,11 @@
   };
   U.marketSum = function () {
     const S = U.S, p = U.cur(), mk = U.ui.market, same = mk.from === mk.to;
-    const rate = same ? 0 : E.marketRate(S, mk.from, mk.to, S.t), amt = Math.max(0, Math.floor(Number(U.ui.qty.market) || 0)), over = amt > p.res[mk.from];
-    return { ok: !same && amt >= 1 && !over && amt * rate >= 1,
+    const rate = same ? 0 : E.marketRate(S, mk.from, mk.to, S.t), amt = Math.max(0, Math.floor(Number(U.ui.qty.market) || 0)), over = amt > p.res[mk.from], much = !over && amt > E.marketInfo(S, mk.from, S.t).max;
+    return { ok: !same && amt >= 1 && !over && !much && amt * rate >= 1,
       html: (same ? '<div><span>Kurs</span><span>Wähle zwei verschiedene Rohstoffe</span></div>'
         : '<div><span>Kurs</span><span>100 ' + D.RES_SHORT[mk.from] + ' für ' + num(100 * rate) + ' ' + D.RES_SHORT[mk.to] + '</span></div>' +
-          '<div><span>Du bekommst</span><span' + (over ? ' class="err"' : '') + '>' + (over ? 'So viel liegt nicht im Lager' : num(amt * rate) + ' ' + D.RES_NAME[mk.to]) + '</span></div>') };
+          '<div><span>Du bekommst</span><span' + (over || much ? ' class="err"' : '') + '>' + (over ? 'So viel liegt nicht im Lager' : much ? 'Mehr als das Kontingent' : num(amt * rate) + ' ' + D.RES_NAME[mk.to]) + '</span></div>') };
   };
   U.marketPatch = function () {
     const ms = U.marketSum(), sum = U.$('#mkSum'), b = U.$('#mkBtn');
@@ -530,15 +557,26 @@
     }
     return h + '<div class="sec"><p class="note">Relikte bekommst du für Aufträge und Tagesaufträge, auf Expeditionen und bei Siegen über starke Gegner.</p></div>';
   };
+  /* Leitstand: je Planet eine Karte mit Lager, Bauschleife und Empfehlung. Die Knöpfe gelten für den Planeten der Karte,
+     gewechselt wird dafür nicht. Lagerstände und Restzeiten laufen über data-rs und data-cd mit. */
   MORE.imperium = function () {
-    const S = U.S, sp = E.spent(S);
+    const S = U.S, sp = E.spent(S), cur = U.cur(), many = S.planets.length > 1;
     let h = '<div class="stat"><span>' + S.planets.length + ' von ' + E.maxPlanets(S) + ' möglichen Planeten</span><span>' + num((sp.eco + sp.mil) / 1000) + ' Punkte</span></div>';
     const tot = { erz: 0, sil: 0, he3: 0 };
     for (const p of S.planets) {
-      const r = E.rates(S, p, S.t); for (const k of D.RES) tot[k] += r.prod[k];
-      h += '<button class="row tap cmp" data-a="planet" data-id="' + p.id + '"><span class="pd t-' + D.POS[p.pos].type + (p.id === U.cur().id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) + ' <span class="lv">' + p.sys + ':' + p.pos + '</span></span>' +
-        '<span class="sub">Minen ' + p.bld.erzmine + ' / ' + p.bld.silmine + ' / ' + p.bld.he3 + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern' + (p.bq.length ? ', baut' : ', Bauschleife leer') + '</span>' +
-        '<span class="cost" style="margin-top:2px">' + D.RES.map(k => '<span class="c c-' + k + '">' + ic(k) + '<span data-rs="' + p.id + ':' + k + ':s"></span></span>').join('') + '</span></span>' + ic('chev', 'go') + '</button>';
+      const r = E.rates(S, p, S.t), raid = E.raidsOn(S, p)[0], adv = E.advise(S, p), q = p.bq[0], at = ' data-pid="' + p.id + '"';
+      for (const k of D.RES) tot[k] += r.prod[k];
+      h += '<section class="lp' + (raid ? ' warn' : '') + '" aria-label="' + esc(p.name) + '">' +
+        '<button class="lp-h" data-a="planet" data-id="' + p.id + '" data-go="1"><span class="pd sm t-' + D.POS[p.pos].type + (p.id === cur.id ? ' o-own' : '') + '"></span><span class="grow"><span class="ttl">' + esc(p.name) +
+          ' <span class="lv">' + p.sys + ':' + p.pos + ', ' + E.fieldsUsed(p) + ' von ' + E.fieldsMax(p) + ' Feldern</span></span></span>' + ic('chev', 'go') + '</button>' +
+        (raid ? '<div class="lp-l warn">' + ic('alarm') + '<span class="grow">Angriff in ' + cd(raid.t1) + '</span><button class="chip sm" data-a="evade"' + at + '>Ausweichen</button></div>' : '') +
+        '<div class="lp-l"><span class="cost grow">' + D.RES.map(k => '<span class="c c-' + k + (p.res[k] >= r.cap[k] ? ' lack' : '') + '">' + ic(k) + '<span data-rs="' + p.id + ':' + k + ':s"></span>' + (p.res[k] >= r.cap[k] ? '<span class="vh"> Lager voll</span>' : '') + '</span>').join('') + '</span>' +
+          (many ? '<button class="chip sm" data-a="collect"' + at + '>Hierher holen</button>' : '') + '</div>' +
+        '<div class="lp-l">' + ic('robo') + '<span class="grow">' + (q ? D.BLD[q.id].name + ' ' + q.lvl + ', noch ' + cd(q.end) + (p.bq.length > 1 ? ', ' + (p.bq.length - 1) + ' in der Schleife' : '') : 'Bauschleife leer') + '</span>' +
+          '<button class="chip sm" data-a="pbld"' + at + '>Gebäude</button></div>' +
+        (adv && adv.best ? '<div class="lp-l">' + ic(adv.best.id) + '<span class="grow"><b>' + D.BLD[adv.best.id].name + ' auf Stufe ' + adv.best.info.lvl + '</b><span class="sub">' + U.adviceText(adv) + '</span>' + whyNot(adv.best.info, p.id) + '</span>' +
+          '<button class="btn sm" data-a="build" data-id="' + adv.best.id + '"' + at + (adv.best.info.err ? ' disabled' : '') + '>' + (adv.best.info.lvl > 1 ? 'Ausbauen' : 'Bauen') + '</button></div>' : '') +
+        '</section>';
     }
     h += '<div class="grp">Förderung aller Planeten je Stunde</div><div class="two">' + D.RES.map(k => '<div><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span><span>+' + U.short(tot[k]) + '</span></div>').join('') +
       '<div><span>Ausbau, Forschung</span><span>' + U.short(sp.eco / 1000) + '</span></div><div><span>Flotte, Abwehr</span><span>' + U.short(sp.mil / 1000) + '</span></div><div><span>Punkte gesamt</span><span>' + U.short((sp.eco + sp.mil) / 1000) + '</span></div></div>';
@@ -585,7 +623,10 @@
       sec('Ausspähen', 'Eine Spähsonde zeigt die Rohstoffe eines Ziels. Mit mehr Sonden oder besserer Sensortechnik siehst du auch Flotte und Abwehr, und vor dem Angriff gibt es eine Prognose.') +
       sec('Kolonien', 'Astrokartografie erlaubt weitere Planeten. Schick ein Siedlerschiff auf einen freien Platz. Innen ist es heiß (viel Solarenergie), außen kalt (viel Helium-3), in der Mitte gibt es die meisten Felder.') +
       sec('Expeditionen', 'Der Tiefraum jedes Systems ist ein Ziel für Expeditionen. Je weiter draußen, desto größer Funde und Gefahr. Nimm Frachter für die Funde und Kampfschiffe für Hinterhalte mit.') +
-      sec('Überfälle', 'Ab einer gewissen Größe locken deine Lager Piraten an. Eine Warnung kommt rund zehn Minuten vorher. Verteidigungsanlagen sind günstiger als Schiffe und reparieren sich nach dem Kampf größtenteils selbst.') +
+      sec('Überfälle', 'Ab einer gewissen Größe locken deine Lager Piraten an. Eine Warnung kommt rund zehn Minuten vorher. Verteidigungsanlagen sind günstiger als Schiffe und reparieren sich nach dem Kampf größtenteils selbst. Die rote Leiste oben und der Knopf „Ausweichen“ an der Warnung öffnen das Lagebild: Ab Sensortechnik 2 steht dort eine Prognose, ob deine Verteidigung hält. Schiffe, die ausweichen, starten mit so viel Fracht wie möglich in den Tiefraum und sind kurz nach dem Angriff wieder zu Hause. Was nicht da ist, kann weder zerstört noch geplündert werden; die Abwehr am Boden kämpft dann allein.') +
+      sec('Empfehlung beim Ausbau', 'Unter Ausbau, Gebäude steht oben die Stufe, die ihre Kosten am schnellsten wieder einspielt. Gerechnet wird mit der ganzen Förderung des Planeten, also auch mit dem Strom, den eine Mine braucht oder ein Kraftwerk liefert. Würde die nächste Mine den Strom knapp machen, steht zuerst das Kraftwerk da, gerechnet mit der Mine zusammen. Wer der Empfehlung folgt, hat nie zu wenig Energie. Ist ein Lager halb voll und fasst weniger als acht Stunden Förderung, steht es als zweite Zeile dabei. Im Blatt jeder Mine und jedes Kraftwerks steht die Rechnung für die nächste Stufe.') +
+      sec('Imperium', 'Unter Mehr, Imperium hat jeder Planet eine Karte mit Lager, Bauschleife und Empfehlung. „Ausbauen“ beginnt die empfohlene Stufe gleich dort, „Gebäude“ öffnet die ganze Liste des Planeten, ohne dass du ihn wechselst. „Hierher holen“ schickt von allen anderen Planeten die Frachter und Kuriere voll beladen los; sie liefern ab und kehren leer zurück. Ein Tipp auf den Namen wechselt zum Planeten.') +
+      sec('Handel', 'Unter Mehr, Handel tauschst du an der Rohstoffbörse einen Rohstoff gegen einen anderen. Die Kurse schwanken alle 30 Minuten, die Börse behält 12 % ein. Sie nimmt höchstens den Wert von ' + K.marketHours + ' Stunden deiner Förderung ab; das Kontingent füllt sich binnen eines Tages wieder. Der Wanderhändler kommt alle paar Stunden vorbei und bietet feste Geschäfte an, jedes einmal.') +
       sec('Meldungen', 'Kurze Meldungen erscheinen unten über der Tableiste und verschwinden von selbst. Sie verdecken keine Schaltfläche: Was darunter liegt, lässt sich weiter antippen. Nur Meldungen mit „Ansehen“ sind selbst ein Knopf und öffnen den Bericht.') +
       sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge. Damit schließt du laufende Bauten und Forschungen sofort ab oder kaufst beim Wanderhändler ein.');
   };
@@ -610,7 +651,7 @@
       item('diplomatie', 'diplomatie', 'Ansehen, Aufträge und Verträge mit den drei Imperien', D.DIP.order.some(f => S.dip && S.dip[f] && S.dip[f].job), 'Ein Auftrag wartet') +
       item('mega', 'mega', 'Sprungtor, Dyson-Schwarm, Werftring, Tiefraumohr', 0, '') +
       item('erfolge', 'erfolg', 'Ziele mit Relikten als Belohnung', ach, ach + ' Erfolge abholbereit') +
-      item('imperium', 'imperium', 'Alle Planeten, Förderung und Forschung im Überblick', 0, '') +
+      item('imperium', 'imperium', 'Leitstand für alle Planeten: Lager, Bauschleife, Ausbau', 0, '') +
       item('rangliste', 'rang', 'Dein Platz unter den Kommandanten des Sternenarms', 0, '') +
       item('hilfe', 'hilfe', 'Energie, Kampf, Kolonien und Expeditionen kurz erklärt', 0, '') +
       item('einstellungen', 'zahnrad', 'Name, Überfälle, Töne, Spielstand sichern', 0, '') +

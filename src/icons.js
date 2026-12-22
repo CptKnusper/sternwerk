@@ -99,6 +99,7 @@
     treibstoff: '<path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/><path d="M9.5 15a2.5 2.5 0 002.5 2.5"/>',
     radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4M16.6 15.4l.01 0"/>',
     reparatur: '<path d="M15 4a5 5 0 00-4.6 6.9L4 17.3V20h2.7l6.4-6.4A5 5 0 0020 9l-3 3-2.5-.5L14 9l3-3a5 5 0 00-2-2z"/>',
-    skip: '<path d="M5 5l9 7-9 7zM18 5v14"/>'
+    skip: '<path d="M5 5l9 7-9 7zM18 5v14"/>',
+    weich: '<path d="M7 20V9.5a5 5 0 0110 0V16"/><path d="M13 12.5l4 4 4-4"/>'
   };
 })(typeof self !== 'undefined' ? self : this);

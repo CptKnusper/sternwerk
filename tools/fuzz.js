@@ -40,6 +40,9 @@ const acts = {
   storyChoose: () => E.storyChoose(s, pick(['a', 'b', 'c'])), achClaim: () => E.achClaim(s, pick(E.achState(s)).a.id), vassalFree: () => E.vassalFree(s, pick(Object.keys(s.npc))),
   planSet: () => { const k = pick(['ship', 'def', 'bld', 'tech']); return E.planSet(s, k, pick({ ship: D.SHIP_ORDER, def: D.DEF_ORDER, bld: D.BLD_ORDER, tech: D.TECH_ORDER }[k])); }, planClear: () => E.planClear(s),
   views: () => { const p = pick(s.planets); E.rates(s, p, s.t); E.planInfo(s, p); E.missionState(s); E.dailyState(s); E.ranking(s, s.t); E.points(s); for (const id of D.BLD_ORDER) E.buildInfo(s, p, id); for (const id of D.TECH_ORDER) E.researchInfo(s, p, id); for (const id of D.SHIP_ORDER) E.unitInfo(s, p, 's', id); E.systemView(s, 1 + Math.floor(rnd() * K.systems), s.t); return { ok: true }; },
+  collect: () => E.collect(s, pick(s.planets)), evade: () => E.evade(s, pick(s.planets), pick(['fracht', 'alle', 'x', undefined])),
+  views16: () => { const p = pick(s.planets), f = s.fleets.find(x => x.own === 'n'); E.advise(s, p); E.paybacks(s, p); E.collectPlan(s, p); E.evadePlan(s, p, pick(['fracht', 'alle'])); E.marketInfo(s, pick(D.RES), s.t); E.raidsOn(s, p);
+    if (f) { const r = E.raidForecast(s, E.planet(s, f.tpid) || p, f, rnd() < 0.5 ? null : p.ships); if (!(r.hold >= 0 && r.hold <= 1 && r.cap >= 0)) throw new Error('Prognose außerhalb: ' + JSON.stringify(r)); } return { ok: true }; },
   gift: () => { const p = pick(s.planets); p.res.erz += 2e5; p.res.sil += 2e5; p.res.he3 += 1e5; s.relikte += 3; return { ok: true }; },       // damit das Spiel vorankommt
 };
 const names = Object.keys(acts);

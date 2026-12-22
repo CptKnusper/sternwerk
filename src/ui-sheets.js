@@ -68,6 +68,56 @@
       : '<p style="margin-top:12px">Für weitere Kolonien brauchst du mehr Astrokartografie.</p>') };
   };
 
+  /* ---------- Leitstand: Gebäude eines Planeten, ohne ihn zu wählen ---------- */
+  SH.pbld = function (sh) {
+    const p = E.planet(U.S, sh.pid);
+    return p ? { title: 'Gebäude auf ' + esc(p.name), body: '<div class="flush">' + U.buildings(p, p.id) + '</div>' } : null;
+  };
+  /* ---------- Leitstand: Rohstoffe der anderen Planeten hierher holen. Die Mengen laufen mit (data-cl). ---------- */
+  SH.collect = function (sh) {
+    const S = U.S, t = E.planet(S, sh.pid);
+    if (!t) return null;
+    const plan = E.collectPlan(S, t);
+    let h = '<p>Frachter und Kuriere der anderen Planeten laden, was hineinpasst, liefern auf ' + esc(t.name) + ' ab und kehren leer zurück.</p><div class="flush">';
+    for (const r of plan.rows) h += '<div class="row cmp"><span class="pd sm t-' + D.POS[r.p.pos].type + '"></span><div class="grow"><div class="ttl">' + esc(r.p.name) + ' <span class="lv">' + r.p.sys + ':' + r.p.pos + '</span></div>' +
+      '<div class="sub">' + (r.err ? r.err.charAt(0).toUpperCase() + r.err.slice(1) : U.unitList(r.ships, D.SHIP) + ', Flug ' + U.dur(r.dur)) + '</div></div>' +
+      (r.err ? '' : '<span class="when"><span data-cl="' + t.id + ':' + r.p.id + '"></span></span>') + '</div>';
+    h += '</div>';
+    const foot = plan.n ? '<div class="meta"><span>' + (plan.n === 1 ? 'Ein Transport bringt ' : plan.n + ' Transporte bringen zusammen ') + '<b data-cl="' + t.id + ':sum"></b>' + (plan.n === 1 ? ', Ankunft in ' : ', der letzte kommt in ') + U.dur(plan.last) + (plan.n === 1 ? '' : ' an') + '.</span></div>'
+      : '<div class="eta">' + (S.planets.length < 2 ? 'Dafür brauchst du mindestens zwei Planeten.' : 'Gerade gibt es nichts einzusammeln.') + '</div>';
+    return { title: 'Rohstoffe holen', body: h, foot: foot + '<button class="btn wide" data-a="collectGo" data-pid="' + t.id + '"' + (plan.n ? '' : ' disabled') + '>Losschicken</button>' };
+  };
+  /* ---------- Hilfe bei Alarm: Lagebild und Ausweichen. Die Prognose rechnet A.evade einmal beim Öffnen (sh.fc), Fracht und Rest laufen mit (data-ev). ---------- */
+  const holdText = fc => !fc.any ? ['err', 'kein Widerstand'] : fc.hold >= 0.99 ? ['okay', 'Verteidigung hält'] : fc.hold >= 0.5 ? ['', 'knapp'] : ['err', 'Verteidigung fällt'];
+  SH.evade = function (sh) {
+    const S = U.S, p = E.planet(S, sh.pid);
+    if (!p) return null;
+    const raids = E.raidsOn(S, p), f = raids[0], out = S.fleets.filter(x => x.own === 'p' && x.m === 'ausweichen' && x.pid === p.id);
+    const gone = out.length ? '<p>Schon ausgewichen: ' + out.map(x => U.unitList(x.ships, D.SHIP)).join(', ') + '. Die Schiffe kehren von selbst zurück.</p>' : '';
+    if (!f) return { title: 'Kein Angriff mehr', body: '<p>Auf ' + esc(p.name) + ' fliegt gerade niemand zu.</p>' + gone, foot: '<button class="btn wide" data-a="close">Schließen</button>' };
+    const o = E.evadePlan(S, p, sh.mode), n = Object.keys(f.ships).reduce((a, id) => a + f.ships[id], 0), see = (S.tech.spio || 0) >= 2 && !!sh.fc, any = Object.keys(o.ships).length > 0, some = Object.keys(p.ships).some(id => p.ships[id] > 0);
+    const more = '<div class="btn-row two-b"><button class="btn ghost" data-a="evadeDef" data-pid="' + p.id + '">Abwehr verstärken</button><button class="btn ghost" data-a="jump" data-v="galaxie" data-g="karte">Auf der Karte</button></div>';
+    const who = D.FACTION[f.src] ? D.FACTION[f.src].name : f.src === 'inv' ? D.INV.name : 'Piraten';
+    let h = '<p>' + who + ' mit ' + (see ? U.unitList(f.ships, D.SHIP) : num(n) + (n === 1 ? ' Schiff' : ' Schiffen')) + ', Einschlag in <span class="num" data-cd="' + f.t1 + '"></span>.' +
+      (raids.length > 1 ? ' Danach ' + (raids.length === 2 ? 'folgt ein weiterer Angriff' : 'folgen ' + (raids.length - 1) + ' weitere Angriffe') + '.' : '') + '</p>' + gone;
+    if (see) {
+      const a = holdText(sh.fc.stay), b = holdText(sh.fc[o.mode]);
+      h += '<div class="sum one" style="margin-top:0"><div><span>' + (some ? 'Bleiben alle Schiffe' : 'Die Abwehr allein') + '</span><span class="' + a[0] + '">' + a[1] + '</span></div>' +
+        (any ? '<div><span>Nach dem Ausweichen</span><span class="' + b[0] + '">' + b[1] + '</span></div>' : '') +
+        '<div><span>Beute bei Niederlage</span><span>halbes Lager, höchstens ' + U.short(sh.fc.stay.cap) + '</span></div></div>';
+    } else h += '<p>Fällt die Verteidigung, nehmen sie bis zur Hälfte des Lagers mit. Ab Sensortechnik 2 siehst du hier die Schiffstypen und eine Prognose für den Kampf.</p>';
+    if (!some) return { title: 'Angriff auf ' + esc(p.name), body: h + (out.length ? '' : '<p>Auf ' + esc(p.name) + ' stehen keine Schiffe, die ausweichen könnten. Gib Rohstoffe aus, bevor der Angriff einschlägt, oder verstärke die Abwehr.</p>'), foot: more };
+    h += '<h3>Ausweichen</h3><p>Schiffe starten mit so viel Fracht wie möglich in den Tiefraum und sind kurz nach dem Angriff wieder da. Was nicht da ist, kann weder zerstört noch geplündert werden. Die Abwehr am Boden kämpft weiter.</p>' +
+      '<div class="chips">' + [['fracht', 'Nur Frachter'], ['alle', 'Alle Schiffe']].map(c => '<button class="chip" data-a="evadeMode" data-v="' + c[0] + '" aria-pressed="' + (o.mode === c[0]) + '">' + c[1] + '</button>').join('') + '</div>';
+    if (any) h += '<div class="sum one"><div><span>Schiffe</span><span>' + U.unitList(o.ships, D.SHIP) + '</span></div>' +
+      '<div><span>Fracht an Bord</span><span><span data-ev="' + p.id + ':' + o.mode + ':total"></span> von ' + U.short(o.cap) + ' Laderaum</span></div>' +
+      '<div><span>Bleibt im Lager</span><span data-ev="' + p.id + ':' + o.mode + ':left"></span></div>' +
+      '<div><span>Helium-3 für den Start</span><span>' + num(o.fuel) + '</span></div>' +
+      '<div><span>Wieder zu Hause in</span><span class="num" data-cd="' + (o.hit + K.evadeMargin) + '"></span></div></div>';
+    return { title: 'Angriff auf ' + esc(p.name), body: h, foot: (o.err ? '<div class="eta">' + esc(o.err) + '</div>' : '') +
+      '<button class="btn wide" data-a="evadeGo"' + (o.ok ? '' : ' disabled') + '>Jetzt ausweichen</button>' + more };
+  };
+
   /* ---------- Details zu Gebäude, Forschung, Schiff, Abwehr ---------- */
   function reqLine(p, req) {
     if (!req) return '';
@@ -88,12 +138,12 @@
         const eff = e.prod != null ? num(e.prod) + ' je Std.' : e.en != null ? num(e.en) + ' Energie' : e.cap != null ? num(e.cap) : e.fields != null ? '+' + e.fields + ' Felder' : e.speed != null ? '×' + e.speed.toFixed(2).replace('.', ',') + ' Tempo' : '';
         rows += '<tr' + (l === lvl ? ' class="me"' : '') + '><td>Stufe ' + l + '</td><td>' + eff + '</td><td>' + U.short(c[0] + c[1] + c[2]) + '</td></tr>';
       }
-      const i = E.buildInfo(S, p, id), queued = i.lvl - 1 - lvl;
+      const i = E.buildInfo(S, p, id), queued = i.lvl - 1 - lvl, pay = i.locked ? null : E.paybacks(S, p)[id];
       const foot = i.locked ? planFoot('bld', id) : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
         (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
         '<button class="btn wide" data-a="build" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + (lvl || queued ? 'Ausbauen auf Stufe ' + i.lvl : 'Bauen') + '</button>';
       return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht gebaut') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Bauschleife' : '') + '. ' +
-        (i.locked ? '' : 'Stufe ' + i.lvl + ': ' + U.effectText(p, id, i.lvl) + '.') + '</p>' + reqLine(p, def.req) +
+        (i.locked ? '' : 'Stufe ' + i.lvl + ': ' + U.effectText(p, id, i.lvl).replace(/\.$/, '') + '.' + (pay ? (pay.dry ? ' Dafür reicht der Strom nicht: Allein rechnet sich das erst nach ' : ' Rechnet sich nach ') + U.spanText(pay.hours) + '.' : '')) + '</p>' + reqLine(p, def.req) +
         '<h3>Stufen</h3><table class="tbl"><thead><tr><th></th><th>Leistung</th><th>Kosten gesamt</th></tr></thead><tbody>' + rows + '</tbody></table>', foot: foot };
     }
     if (sh.k === 'tech') {
@@ -364,6 +414,9 @@
     } else if (d.kind === 'spy') {
       body += spyBlock(d.rep);
       if (d.boss ? S.boss && S.boss.id === d.boss : S.npc[d.co[0] + ':' + d.co[1]]) foot += '<button class="btn wide" data-a="sendTo" data-s="' + (d.boss ? S.boss.sys : d.co[0]) + '" data-p="' + d.co[1] + '" data-m="angriff">Angreifen</button>';
+    } else if (d.kind === 'raid') {                    // Warnung vor einem Angriff: solange er noch anfliegt, führt sie zum Lagebild
+      const q = E.planet(S, d.pid);
+      if (q && E.raidsOn(S, q).length) foot += '<button class="btn wide" data-a="evade" data-pid="' + q.id + '">Lage ansehen</button>';
     } else if (d.kind === 'boss') {
       if (S.boss) foot += '<button class="btn wide" data-a="bossGo">' + esc(S.boss.n) + ' in System ' + S.boss.sys + ' zeigen</button>';
     } else if (d.kind === 'exp') {
@@ -390,7 +443,8 @@
   A.closeBack = A.close;
   A.startGame = () => { U.S.intro = false; U.ui.sheet = null; U.save(); };
   A.planets = () => { U.ui.sheet = { type: 'planets' }; };
-  A.planet = d => { U.ui.pid = +d.id; U.ui.sheet = null; if (U.ui.uopen) { U.ui.qty[U.ui.uopen] = ''; U.ui.uopen = null; } if (U.ui.view === 'mehr') go('basis', null); };
+  /* Vom Leitstand aus (Mehr, Imperium) bleibt man beim Wechsel über die Kopfzeile dort; ein Tipp auf den Kartenkopf (data-go) führt zum Planeten */
+  A.planet = d => { U.ui.pid = +d.id; U.ui.sheet = null; if (U.ui.uopen) { U.ui.qty[U.ui.uopen] = ''; U.ui.uopen = null; } if (U.ui.view === 'mehr' && (d.go || U.ui.more !== 'imperium')) go('basis', null); };
   A.rename = () => { const p = U.cur(); U.ui.sheet = { type: 'text', title: 'Planet umbenennen', label: 'Name des Planeten', value: p.name, what: 'planet' }; };
   A.renameMe = () => { U.ui.sheet = { type: 'text', title: 'Kommandant', label: 'Dein Name in der Rangliste', value: U.S.name, what: 'me' }; };
   A.textOk = () => {
@@ -424,12 +478,36 @@
     const next = pi.steps.find(st => st.open) || pi.steps.find(st => !st.run) || pi.steps[0];
     U.ui.view = 'ausbau'; U.ui.sub = next ? (next.k === 'tech' ? 'forschung' : 'gebaeude') : U.PLAN_TAB[pi.k]; U.ui.more = null; U.ui.sheet = null;
   };
-  A.build = d => { if (say(E.build(U.S, U.cur(), d.id))) { planHit('bld', d.id); U.sfx('tap'); } };
-  A.cancelBuild = d => { say(E.cancelBuild(U.S, U.cur(), +d.i)); };
+  /* data-pid: die Aktion gilt für diesen Planeten statt für den gewählten (Leitstand) */
+  const at = d => (d.pid && E.planet(U.S, +d.pid)) || U.cur();
+  A.build = d => { const p = at(d); if (say(E.build(U.S, p, d.id))) { if (p === U.cur()) planHit('bld', d.id); U.sfx('tap'); } };
+  A.cancelBuild = d => { say(E.cancelBuild(U.S, at(d), +d.i)); };
+  A.pbld = d => { U.ui.sheet = { type: 'pbld', pid: +d.pid }; };
+  A.collect = d => { U.ui.sheet = { type: 'collect', pid: +d.pid }; };
+  A.collectGo = d => {
+    const t = E.planet(U.S, +d.pid), r = t && E.collect(U.S, t);
+    if (say(r)) { U.toast((r.sent === 1 ? 'Ein Transport ist' : r.sent + ' Transporte sind') + ' unterwegs nach ' + t.name); U.ui.sheet = null; U.sfx('launch'); U.save(); }
+  };
+  /* Lagebild öffnen: ohne data-pid für den Planeten, den der nächste Angriff trifft (Alarmleiste). Die Prognose wird hier einmal gerechnet,
+     nicht bei jedem Zeichnen: Probeläufe würfeln, und ein wechselndes Ergebnis ließe das Blatt flackern. */
+  A.evade = d => {
+    const S = U.S, p = E.planet(S, d.pid ? +d.pid : (U.hostile()[0] || {}).tpid);
+    if (!p) return;
+    const f = E.raidsOn(S, p)[0], haul = E.evadePlan(S, p, 'fracht').ships, sh = { type: 'evade', pid: p.id, mode: 'alle', fc: null };
+    if (f && (S.tech.spio || 0) >= 2) sh.fc = { stay: E.raidForecast(S, p, f, null), fracht: E.raidForecast(S, p, f, haul), alle: E.raidForecast(S, p, f, p.ships) };
+    if (sh.fc && sh.fc.stay.hold >= 0.5 && Object.keys(haul).length) sh.mode = 'fracht';        // hält die Verteidigung, reicht es, die Fracht in Sicherheit zu bringen
+    U.ui.sheet = sh;
+  };
+  A.evadeMode = d => { if (U.ui.sheet) U.ui.sheet.mode = d.v; };
+  A.evadeDef = d => { A.planet({ id: d.pid, go: 1 }); U.ui.view = 'ausbau'; U.ui.sub = 'abwehr'; U.ui.more = null; };      // zum angegriffenen Planeten wechseln, dort in die Abwehr
+  A.evadeGo = () => {
+    const sh = U.ui.sheet, p = sh && E.planet(U.S, sh.pid), r = p && E.evade(U.S, p, sh.mode);
+    if (say(r)) { const n = Object.keys(r.plan.ships).reduce((a, id) => a + r.plan.ships[id], 0); U.toast((n === 1 ? 'Ein Schiff weicht' : num(n) + ' Schiffe weichen') + ' aus, zurück in ' + U.dur(2 * r.plan.dur)); U.ui.sheet = null; U.sfx('launch'); U.save(); }
+  };
   A.research = d => { if (say(E.research(U.S, U.cur(), d.id))) { planHit('tech', d.id); U.sfx('tap'); } };
   A.cancelResearch = d => { say(E.cancelResearch(U.S, +d.i)); };
   A.cancelUnit = d => { say(E.cancelProduce(U.S, U.cur(), +d.i)); };
-  A.speed = d => { say(E.speedUp(U.S, d.k, U.cur())); };
+  A.speed = d => { say(E.speedUp(U.S, d.k, at(d))); };
   A.qty = d => {
     const p = U.cur(), k = d.k, q = U.ui.qty;
     let max = 9999;
@@ -562,7 +640,7 @@
   A.delMsg = d => { U.S.msgs = U.S.msgs.filter(m => m.id !== +d.id); U.ui.sheet = null; };
 
   A.market = d => { U.ui.market[d.w] = d.v; if (d.w === 'from') U.ui.qty.market = ''; };
-  A.marketPct = d => { const p = U.cur(); U.ui.qty.market = String(Math.floor(p.res[U.ui.market.from] * Number(d.v) / 100)) || ''; };
+  A.marketPct = d => { const p = U.cur(), from = U.ui.market.from; U.ui.qty.market = String(Math.min(Math.floor(p.res[from] * Number(d.v) / 100), E.marketInfo(U.S, from, U.S.t).max)) || ''; };   // nie mehr, als die Börse gerade abnimmt
   A.trade = () => {
     const mk = U.ui.market, r = E.trade(U.S, U.cur(), mk.from, mk.to, int(U.ui.qty.market));
     if (say(r)) { U.toast(num(r.got) + ' ' + D.RES_NAME[mk.to] + ' erhalten'); U.ui.qty.market = ''; }

@@ -334,15 +334,30 @@
       const a = +el.dataset.s, b = +el.dataset.pb;
       el.style.width = (b > a ? Math.max(0, Math.min(100, (now - a) / (b - a) * 100)) : 100).toFixed(1) + '%';
     });
-    document.querySelectorAll('[data-eta]').forEach(el => setText(el, U.etaText(p, el.dataset.eta.split(',').map(Number))));
+    document.querySelectorAll('[data-eta]').forEach(el => setText(el, U.etaText(el.dataset.pid ? E.planet(U.S, +el.dataset.pid) || p : p, el.dataset.eta.split(',').map(Number))));      // data-pid: ein anderer als der gewählte Planet
     document.querySelectorAll('[data-etas]').forEach(el => setText(el, U.etaShort(p, el.dataset.etas.split(',').map(Number))));
     document.querySelectorAll('[data-trk]').forEach(el => {
       const f = U.S.fleets.find(x => x.id === +el.dataset.trk);
       if (f) el.style.setProperty('--k', (E.fleetFrac(f, now) * 100).toFixed(2) + '%');
     });
+    document.querySelectorAll('[data-mq]').forEach(el => setText(el, U.short(E.marketInfo(U.S, el.dataset.mq, now).max)));          // Börse: was sie von diesem Rohstoff noch abnimmt
+    document.querySelectorAll('[data-mqb]').forEach(el => { const mi = E.marketInfo(U.S, 'erz', now); el.style.width = (mi.left / mi.cap * 100).toFixed(1) + '%'; });
     document.querySelectorAll('[data-rs]').forEach(el => {            // Lagerstand eines Planeten: Planet, Rohstoff, Schreibweise (n = ausgeschrieben, s = kurz)
       const a = el.dataset.rs.split(':'), q = E.planet(U.S, +a[0]);
       if (q) setText(el, a[2] === 'n' ? U.num(q.res[a[1]]) : U.short(q.res[a[1]]));
+    });
+    const evc = {}, clc = {};
+    document.querySelectorAll('[data-ev]').forEach(el => {            // Ausweichen: Planet, Auswahl, Feld (total = Fracht an Bord, left = was im Lager bleibt)
+      const a = el.dataset.ev.split(':'), q = E.planet(U.S, +a[0]);
+      if (!q) return;
+      const o = evc[a[0] + a[1]] || (evc[a[0] + a[1]] = E.evadePlan(U.S, q, a[1]));
+      setText(el, U.short(a[2] === 'total' ? o.total : o.left.erz + o.left.sil + o.left.he3));
+    });
+    document.querySelectorAll('[data-cl]').forEach(el => {            // Einsammeln: Zielplanet, dann der Planet der Zeile oder „sum“ für alles zusammen
+      const a = el.dataset.cl.split(':'), q = E.planet(U.S, +a[0]);
+      if (!q) return;
+      const plan = clc[a[0]] || (clc[a[0]] = E.collectPlan(U.S, q)), row = a[1] === 'sum' ? plan : plan.rows.find(r => r.p.id === +a[1]);
+      if (row) setText(el, U.short(row.total));
     });
     const full = document.querySelectorAll('[data-full]');
     if (full.length) {
