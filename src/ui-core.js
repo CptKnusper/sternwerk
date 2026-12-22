@@ -5,7 +5,7 @@
   const E = window.SW, D = E.D, K = D.K;
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
-  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false };
+  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null };
   const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup';
 
   /* ---------- Helfer ---------- */
@@ -86,6 +86,12 @@
     if (e.cap) return D.RES_NAME[e.cap] + '-Lager zu klein';
     if (e.never) return 'Förderung reicht nicht';
     return e.ms > 0 ? 'reicht in ' + U.dur(e.ms) : '';
+  };
+  U.etaShort = function (p, cost) {             // dasselbe in zwei kurzen Zeilen, für den Platz rechts in einer Werftzeile
+    const e = U.eta(p, cost);
+    if (e.cap) return 'Lager\nzu klein';
+    if (e.never) return 'Förderung\nfehlt';
+    return e.ms > 0 ? 'reicht in\n' + U.dur(e.ms) : '';
   };
 
   /* ---------- Speichern ---------- */
@@ -204,7 +210,7 @@
     const t = S.rq[0];
     if (t || S.planets.some(x => x.bld.labor > 0)) slots.push(slot('labor', 'Labor', 'forschung', t ? D.TECH[t.id].name + ' Stufe ' + t.lvl : '', t ? t.start : 0, t ? t.end : 0, S.rq.length - 1));
     const u = p.sq[0];                                // die ganze Serie: vom ersten bis zum letzten Stück
-    if (u || p.bld.werft > 0) slots.push(slot('werft', 'Werft', u && u.k === 'd' ? 'abwehr' : 'werft', u ? u.n + '× ' + E.unitDef(u.k, u.id).name : '',
+    if (u || p.bld.werft > 0) slots.push(slot('werft', 'Werft', u && u.k === 'd' ? 'abwehr' : 'werft', u ? U.num(u.n) + '× ' + E.unitDef(u.k, u.id).name : '',
       u ? u.next - (u.done + 1) * u.unit : 0, u ? u.next + (u.n - u.done - 1) * u.unit : 0, p.sq.length - 1));
     const html = slots.join('');
     if (html !== U._jobs) { U._jobs = html; $('#jobs').innerHTML = html; }
@@ -223,10 +229,11 @@
   /* ---------- Zeichnen: Ansicht, Blatt, laufende Werte ---------- */
   const typing = root => { const a = document.activeElement; return a && root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
   U.renderMain = function (force) {
+    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
+    if (U._view !== key && ui.uopen) { ui.qty[ui.uopen] = ''; ui.uopen = null; }                           // andere Seite: die offene Werftzeile klappt zu
     const main = $('#main'), html = U.views[U.ui.view]();
     if (html === U._main && !force) return;
     if (!force && typing(main)) return;              // nicht unter den Fingern neu zeichnen
-    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
     const top = U._view === key ? main.scrollTop : 0;
     U._main = html; U._view = key;
     main.innerHTML = html; main.scrollTop = top;
@@ -266,6 +273,7 @@
       el.style.width = (b > a ? Math.max(0, Math.min(100, (now - a) / (b - a) * 100)) : 100).toFixed(1) + '%';
     });
     document.querySelectorAll('[data-eta]').forEach(el => setText(el, U.etaText(p, el.dataset.eta.split(',').map(Number))));
+    document.querySelectorAll('[data-etas]').forEach(el => setText(el, U.etaShort(p, el.dataset.etas.split(',').map(Number))));
     document.querySelectorAll('[data-trk]').forEach(el => {
       const f = U.S.fleets.find(x => x.id === +el.dataset.trk);
       if (f) el.style.setProperty('--k', (E.fleetFrac(f, now) * 100).toFixed(2) + '%');
@@ -277,7 +285,15 @@
     }
   };
   U.renderAll = function (force) {
+    U.planCheck();
     U.renderHeader(); U.renderTabs(); U.renderMain(force); U.renderSheet(force); U.patchLive(); U.placeToasts();
+  };
+  /* Bauplan: einmal melden, sobald nichts mehr fehlt */
+  U.planCheck = function () {
+    const pl = U.S.plan;
+    if (!pl || pl.told) return;
+    const pi = E.planInfo(U.S, U.cur());
+    if (pi && pi.done) { pl.told = true; U.toast('Bauplan erfüllt: ' + pi.name + ' ist jetzt möglich'); if (U.sfx) U.sfx('done'); }
   };
   U.open = function (type, o) { U.ui.sheet = Object.assign({ type: type }, o || {}); U.renderSheet(true); U.patchLive(); U.placeToasts(); };
   U.close = function () { U.ui.sheet = null; U.renderSheet(true); U.placeToasts(); };

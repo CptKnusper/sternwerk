@@ -79,6 +79,7 @@
     alarm: '<path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18l.01 0"/>',
     check: '<path d="M4 12l5 5L20 6"/>',
     schloss: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+    merk: '<path d="M7 4h10v16l-5-4.2L7 20z"/>',
     truemmer: '<path d="M4 8l4-3 3 3-3 4zM14 5l5 2-2 4-4-2zM7 16l4-2 3 4-4 3zM16 14l4 2-2 4z"/>',
     tief: '<path d="M12 12l.01 0M12 3a9 9 0 019 9M3 12a9 9 0 009 9M12 7a5 5 0 00-5 5M17 12a5 5 0 01-5 5"/>',
     stift: '<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>',

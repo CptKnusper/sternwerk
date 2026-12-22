@@ -660,5 +660,47 @@
     if (s.inv) for (const n of s.inv.nodes) { n.raidAt += d; if (n.spy) n.spy.t += d; }
   };
 
+  /* ================= Bauplan ================= */
+  /* Ein gemerktes Ziel (Schiff, Abwehranlage, Gebäude oder Technologie) und alles, was dafür noch fehlt.
+     Die Voraussetzungen werden bis zum Grund aufgelöst: Braucht eine fehlende Technologie selbst ein höheres Labor,
+     steht das Labor mit auf der Liste. Reihenfolge: zuerst, was anderes freischaltet. Gebäude zählen auf dem Planeten p. */
+  const PLAN_TB = { ship: D.SHIP, def: D.DEF, bld: D.BLD, tech: D.TECH };
+  E.planSteps = function (s, p, req) {
+    const need = {}, order = [];
+    const visit = function (k, id, lvl) {
+      const key = k + ':' + id, have = k === 'bld' ? (p.bld[id] || 0) : (s.tech[id] || 0);
+      if (have >= lvl) return;
+      if (need[key]) { need[key].need = Math.max(need[key].need, lvl); return; }
+      const st = need[key] = { k: k, id: id, need: lvl, have: have }, r = (k === 'bld' ? D.BLD : D.TECH)[id].req || {};
+      for (const b in (r.bld || {})) visit('bld', b, r.bld[b]);
+      for (const t in (r.tech || {})) visit('tech', t, r.tech[t]);
+      order.push(st);                                       // erst nach den eigenen Voraussetzungen
+    };
+    for (const b in ((req || {}).bld || {})) visit('bld', b, req.bld[b]);
+    for (const t in ((req || {}).tech || {})) visit('tech', t, req.tech[t]);
+    return order;
+  };
+  E.planInfo = function (s, p) {
+    const pl = s.plan;
+    if (!pl || !PLAN_TB[pl.k] || !PLAN_TB[pl.k][pl.id]) return null;
+    const def = PLAN_TB[pl.k][pl.id], steps = E.planSteps(s, p, def.req);
+    for (const st of steps) {
+      const d = (st.k === 'bld' ? D.BLD : D.TECH)[st.id];
+      st.name = d.name;
+      st.queued = st.k === 'bld' ? p.bq.filter(q => q.id === st.id).length : s.rq.filter(q => q.id === st.id).length;   // Stufen, die schon in der Schleife stehen
+      st.run = st.have + st.queued >= st.need;                                                                          // die fehlende Stufe ist schon unterwegs
+      st.open = !st.run && !E.reqMissing(s, p, d.req).length;                                                           // lässt sich jetzt beginnen
+    }
+    return { k: pl.k, id: pl.id, name: def.name, steps: steps, tech: steps.filter(x => x.k === 'tech').length, bld: steps.filter(x => x.k === 'bld').length,
+      run: steps.filter(x => x.run).length, done: !steps.length };
+  };
+  E.planSet = function (s, k, id) {
+    if (!PLAN_TB[k] || !PLAN_TB[k][id]) return fail('Unbekanntes Ziel');
+    s.plan = { k: k, id: id };
+    s._dirty = true;
+    return ok();
+  };
+  E.planClear = function (s) { s.plan = null; s._dirty = true; return ok(); };
+
   return E;
 });

@@ -61,11 +61,12 @@ fs.mkdirSync(outDir, { recursive: true });
     await tap('[data-a="sub"][data-v="forschung"]'); await shot('forschung');
     await tap('[data-a="sub"][data-v="werft"]');
     await shot('werft');
-    await tap('[data-a="info"][data-id="wespe"]');                    // Stückzahl und Bauen stehen im Blatt der Einheit
-    await page.locator('.sheet-foot [data-q="s:wespe"]').fill('12').catch(() => errors.push('Eingabe Wespe fehlgeschlagen'));
-    await shot('werft-blatt');
-    await tap('#unitBtn');
-    if (await page.locator('.sheet').count()) errors.push('Blatt der Wespe bleibt nach dem Bauen offen');
+    await tap('[data-a="uadd"][data-k="s:wespe"]');                   // „+“ klappt die Zeile auf, die Stückzahl lässt sich auch tippen
+    await page.locator('#main [data-q="s:wespe"]').fill('12').catch(() => errors.push('Eingabe Wespe fehlgeschlagen'));
+    await shot('werft-offen');
+    await tap('#main .row.unit.open [data-a="produce"]');
+    if (await page.locator('#main .row.unit.open').count()) errors.push('Zeile der Wespe bleibt nach dem Bauen offen');
+    if (!(await page.evaluate(() => SWUI.cur().sq.some(q => q.id === 'wespe' && q.n === 12)))) errors.push('12 Wespen sind nicht in der Werftschleife');
     await tap('[data-a="sub"][data-v="abwehr"]'); await shot('abwehr');
     await tab('flotte'); await shot('flotte');
     await tab('galaxie'); await tap('[data-a="gview"][data-v="system"]'); await shot('galaxie');

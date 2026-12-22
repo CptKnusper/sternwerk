@@ -38,7 +38,8 @@ Seit Version 1.5 (neuer Aufbau, deutlich weniger Scrollen):
 - Kopfzeile in zwei Zeilen statt drei: Planet, laufende Arbeiten (Bau, Labor, Werft) und Nachrichten oben, darunter Erz, Silikat, Helium-3, Energie und Relikte mit der Förderung je Stunde. Ein Tipp auf einen Vorrat zeigt Förderung, Lagergröße und „voll in“.
 - Meldungen erscheinen unten über der Tableiste und lassen Tipps durch. Sie verdecken weder den Planetenwechsel noch Schaltflächen.
 - Galaxie: Umschalter und Pfeile zum Systemwechsel stehen in einer Leiste, die beim Scrollen oben bleibt; Wischen wechselt das System. Besetzte Plätze als Zeilen, freie als Felder, der Tiefraum als Knopf.
-- Ausbau: zweizeilige Zeilen mit Stufe, Kosten und Dauer. Schiffe und Abwehr öffnen ein Blatt mit Modell, Werten und Stückzahl.
+- Ausbau: zweizeilige Zeilen mit Stufe, Kosten und Dauer. Schiffe und Abwehr baut man gleich in der Liste: „+“ oder „max“ klappt Stückzahl und Bauknopf auf (zwei Tipps wie zuvor). Modell und Werte stehen im Blatt hinter der Zeile, die Zahl am Bild ist der Bestand.
+- Bauplan: An gesperrten Schiffen, Abwehranlagen, Gebäuden und Technologien steht „merken“. Ausbau zeigt dann oben, was für dieses Ziel noch fehlt, bis zum Grund aufgelöst. Unter Forschung und Gebäude stehen die fehlenden Stufen gleich mit dem Knopf zum Beginnen, Punkte an den Reitern und gelbe Ecken im Forschungsbaum zeigen, wo. Ohne Raumwerft bleibt die Schiffsliste sichtbar, damit sich schon ein Ziel merken lässt.
 - Basis: schmaler Planetenkopf über der Werksansicht, Entscheidung, Invasion und Händler als Hinweiszeilen, Flotten in Kurzform.
 - Flotte: Schiffe auf dem Planeten als Raster, Daueraufträge und Vorlagen je eine Zeile mit Blatt dahinter.
 - Mehr: Übersicht als Schalttafel in zwei Spalten, Unterseiten mit fester Titelleiste und Zurück. Diplomatie und Erfolge mit Reitern, Spielhilfe zum Aufklappen.

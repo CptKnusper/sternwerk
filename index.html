@@ -110,7 +110,7 @@ h3 { font: 600 17px/1.25 var(--f-body); margin: 0; }
 
 .row { display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--hair); min-height: 56px; }
 .row.tap { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--hair); text-align: left; }
-.row.locked { opacity: .55; }
+.row.locked > .rowb { opacity: .55; }      /* der Knopf zum Merken daneben bleibt klar */
 .row .ttl, .fl .ttl { font-weight: 600; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .row .ttl .lv, .fl .ttl .lv { font-weight: 400; color: var(--mute); font-size: 15px; }
 .row .sub, .fl .sub { color: var(--mute); font-size: 14.5px; line-height: 1.3; }
@@ -455,6 +455,31 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .row.q { min-height: 44px; padding-top: 6px; padding-bottom: 6px; }
 .row.q .pb { margin-top: 4px; height: 3px; }
 .rowb { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; background: none; border: 0; text-align: left; }
+/* Werft und Abwehr: rechts „+“ und „max“, darunter klappt die Stückzahl mit dem Bauknopf auf. Die Zahl am Bild ist der Bestand. */
+.row.unit { flex-wrap: wrap; gap: 8px; }
+.row.unit .rowb { flex: 1 1 0; }
+.row.unit .mtile.sm { position: relative; width: 56px; }
+.mtile .cnt { position: absolute; right: -5px; bottom: -6px; min-width: 18px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--plate); box-shadow: 0 0 0 1.5px var(--hull); color: var(--ivory); font: 600 11.5px/16px var(--f-body); font-style: normal; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+.row.unit .ttl .t { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.row.unit .ttl .t .ic { width: 13px; height: 13px; }
+.uq { flex: none; display: inline-flex; gap: 6px; }
+.qb { position: relative; min-width: 36px; height: 36px; padding: 0 9px; border: 0; border-radius: var(--r); background: var(--plate); color: var(--ivory); font: 600 14.5px var(--f-body); display: inline-grid; place-items: center; }
+.qb::after { content: ""; position: absolute; inset: -8px -3px; }      /* Trefferfläche bis an den Zeilenrand, ohne dass der Knopf größer aussieht */
+.qb .ic { width: 16px; height: 16px; }
+.uw { flex: none; text-align: right; line-height: 1.2; white-space: pre-line; }
+.uctl { flex: 0 0 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.uctl .btn { margin-left: auto; min-height: 38px; }
+.row.unit.open { background: var(--deck); }
+/* Bauplan: Knopf an gesperrten Zeilen, Block oben im Ausbau, gelbe Ecke im Forschungsbaum */
+.qb.pin { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; background: none; box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
+.qb.pin.on { background: var(--ivory); color: #12272F; box-shadow: none; font-weight: 600; }
+.plan { background: var(--deck); border-left: 3px solid var(--signal); border-bottom: 1px solid var(--line); }
+.plan.done { border-left-color: var(--go); }
+.plan-h { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 8px 6px 13px; }
+.plan .row { padding-left: 13px; border-top: 1px solid var(--hair); border-bottom: 0; }
+.plan-f { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 7px 13px 8px; border-top: 1px solid var(--hair); color: var(--mute); font-size: 14.5px; }
+.plan-f .chip b { font-weight: 600; color: var(--signal); }
+.tn.goal::after { content: ""; position: absolute; top: 0; right: 0; border: 8px solid var(--signal); border-left-color: transparent; border-bottom-color: transparent; }
 .sub.c2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .when { flex: none; color: var(--mute); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Statuszeile unter einem Umschalter: ein Satz, rechts höchstens ein kleiner Schalter */
@@ -492,6 +517,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .fbar::-webkit-scrollbar { display: none; }
 .fbar .chip { flex: none; min-height: 32px; }
 .seg .st { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--line); vertical-align: 2px; }
+.seg.nw button { white-space: nowrap; }                 /* der Punkt bleibt neben dem Wort, auch auf schmalen Schirmen */
 .seg .st.easy { background: var(--go); } .seg .st.mid { background: var(--signal); } .seg .st.hard { background: var(--alarm); }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; padding: 2px 16px 0; }
 .two div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 15px; }
@@ -506,7 +532,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 /* Stückzahl im Blatt einer Einheit */
 .sheet-foot .unit-ctl { margin-top: 0; }
 .sheet-foot .meta { margin-top: 0; }
-@media (max-width: 349px) { .tgl button { padding: 0 8px; font-size: 14px; } .nav-b { width: 36px; } .gbar .sys b { font-size: 17px; } .tile { font-size: 15px; padding: 0 6px 0 10px; gap: 8px; } .hg { padding-left: 10px; gap: 7px; } .hg .mtile.sm { width: 40px; } .hg b { font-size: 14.5px; } .sticky .seg button .mute { display: block; } .sub.c2 { -webkit-line-clamp: 3; } }
+@media (max-width: 349px) { .seg.nw .st { margin-left: 4px; } .plan .nx { display: none; } .tgl button { padding: 0 8px; font-size: 14px; } .nav-b { width: 36px; } .gbar .sys b { font-size: 17px; } .tile { font-size: 15px; padding: 0 6px 0 10px; gap: 8px; } .hg { padding-left: 10px; gap: 7px; } .hg .mtile.sm { width: 40px; } .hg b { font-size: 14.5px; } .sticky .seg button .mute { display: block; } .sub.c2 { -webkit-line-clamp: 3; }
+  .row.unit { gap: 6px; } .row.unit .rowb { gap: 8px; } .row.unit .mtile.sm { width: 40px; } .uq { gap: 4px; } .qb { min-width: 32px; padding: 0 7px; } .row.unit .cost { gap: 6px; font-size: 13px; } .row.unit .cost .ic { width: 13px; height: 13px; } .row.unit .ttl { font-size: 15px; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
@@ -583,6 +610,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 <symbol id="i-alarm" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18l.01 0"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
 <symbol id="i-schloss" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+<symbol id="i-merk" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4.2L7 20z"/></symbol>
 <symbol id="i-truemmer" viewBox="0 0 24 24"><path d="M4 8l4-3 3 3-3 4zM14 5l5 2-2 4-4-2zM7 16l4-2 3 4-4 3zM16 14l4 2-2 4z"/></symbol>
 <symbol id="i-tief" viewBox="0 0 24 24"><path d="M12 12l.01 0M12 3a9 9 0 019 9M3 12a9 9 0 009 9M12 7a5 5 0 00-5 5M17 12a5 5 0 01-5 5"/></symbol>
 <symbol id="i-stift" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/></symbol>
@@ -3340,6 +3368,48 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (s.inv) for (const n of s.inv.nodes) { n.raidAt += d; if (n.spy) n.spy.t += d; }
   };
 
+  /* ================= Bauplan ================= */
+  /* Ein gemerktes Ziel (Schiff, Abwehranlage, Gebäude oder Technologie) und alles, was dafür noch fehlt.
+     Die Voraussetzungen werden bis zum Grund aufgelöst: Braucht eine fehlende Technologie selbst ein höheres Labor,
+     steht das Labor mit auf der Liste. Reihenfolge: zuerst, was anderes freischaltet. Gebäude zählen auf dem Planeten p. */
+  const PLAN_TB = { ship: D.SHIP, def: D.DEF, bld: D.BLD, tech: D.TECH };
+  E.planSteps = function (s, p, req) {
+    const need = {}, order = [];
+    const visit = function (k, id, lvl) {
+      const key = k + ':' + id, have = k === 'bld' ? (p.bld[id] || 0) : (s.tech[id] || 0);
+      if (have >= lvl) return;
+      if (need[key]) { need[key].need = Math.max(need[key].need, lvl); return; }
+      const st = need[key] = { k: k, id: id, need: lvl, have: have }, r = (k === 'bld' ? D.BLD : D.TECH)[id].req || {};
+      for (const b in (r.bld || {})) visit('bld', b, r.bld[b]);
+      for (const t in (r.tech || {})) visit('tech', t, r.tech[t]);
+      order.push(st);                                       // erst nach den eigenen Voraussetzungen
+    };
+    for (const b in ((req || {}).bld || {})) visit('bld', b, req.bld[b]);
+    for (const t in ((req || {}).tech || {})) visit('tech', t, req.tech[t]);
+    return order;
+  };
+  E.planInfo = function (s, p) {
+    const pl = s.plan;
+    if (!pl || !PLAN_TB[pl.k] || !PLAN_TB[pl.k][pl.id]) return null;
+    const def = PLAN_TB[pl.k][pl.id], steps = E.planSteps(s, p, def.req);
+    for (const st of steps) {
+      const d = (st.k === 'bld' ? D.BLD : D.TECH)[st.id];
+      st.name = d.name;
+      st.queued = st.k === 'bld' ? p.bq.filter(q => q.id === st.id).length : s.rq.filter(q => q.id === st.id).length;   // Stufen, die schon in der Schleife stehen
+      st.run = st.have + st.queued >= st.need;                                                                          // die fehlende Stufe ist schon unterwegs
+      st.open = !st.run && !E.reqMissing(s, p, d.req).length;                                                           // lässt sich jetzt beginnen
+    }
+    return { k: pl.k, id: pl.id, name: def.name, steps: steps, tech: steps.filter(x => x.k === 'tech').length, bld: steps.filter(x => x.k === 'bld').length,
+      run: steps.filter(x => x.run).length, done: !steps.length };
+  };
+  E.planSet = function (s, k, id) {
+    if (!PLAN_TB[k] || !PLAN_TB[k][id]) return fail('Unbekanntes Ziel');
+    s.plan = { k: k, id: id };
+    s._dirty = true;
+    return ok();
+  };
+  E.planClear = function (s) { s.plan = null; s._dirty = true; return ok(); };
+
   return E;
 });
 
@@ -3711,7 +3781,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   const E = window.SW, D = E.D, K = D.K;
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
-  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false };
+  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null };
   const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup';
 
   /* ---------- Helfer ---------- */
@@ -3792,6 +3862,12 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (e.cap) return D.RES_NAME[e.cap] + '-Lager zu klein';
     if (e.never) return 'Förderung reicht nicht';
     return e.ms > 0 ? 'reicht in ' + U.dur(e.ms) : '';
+  };
+  U.etaShort = function (p, cost) {             // dasselbe in zwei kurzen Zeilen, für den Platz rechts in einer Werftzeile
+    const e = U.eta(p, cost);
+    if (e.cap) return 'Lager\nzu klein';
+    if (e.never) return 'Förderung\nfehlt';
+    return e.ms > 0 ? 'reicht in\n' + U.dur(e.ms) : '';
   };
 
   /* ---------- Speichern ---------- */
@@ -3910,7 +3986,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const t = S.rq[0];
     if (t || S.planets.some(x => x.bld.labor > 0)) slots.push(slot('labor', 'Labor', 'forschung', t ? D.TECH[t.id].name + ' Stufe ' + t.lvl : '', t ? t.start : 0, t ? t.end : 0, S.rq.length - 1));
     const u = p.sq[0];                                // die ganze Serie: vom ersten bis zum letzten Stück
-    if (u || p.bld.werft > 0) slots.push(slot('werft', 'Werft', u && u.k === 'd' ? 'abwehr' : 'werft', u ? u.n + '× ' + E.unitDef(u.k, u.id).name : '',
+    if (u || p.bld.werft > 0) slots.push(slot('werft', 'Werft', u && u.k === 'd' ? 'abwehr' : 'werft', u ? U.num(u.n) + '× ' + E.unitDef(u.k, u.id).name : '',
       u ? u.next - (u.done + 1) * u.unit : 0, u ? u.next + (u.n - u.done - 1) * u.unit : 0, p.sq.length - 1));
     const html = slots.join('');
     if (html !== U._jobs) { U._jobs = html; $('#jobs').innerHTML = html; }
@@ -3929,10 +4005,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   /* ---------- Zeichnen: Ansicht, Blatt, laufende Werte ---------- */
   const typing = root => { const a = document.activeElement; return a && root.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
   U.renderMain = function (force) {
+    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
+    if (U._view !== key && ui.uopen) { ui.qty[ui.uopen] = ''; ui.uopen = null; }                           // andere Seite: die offene Werftzeile klappt zu
     const main = $('#main'), html = U.views[U.ui.view]();
     if (html === U._main && !force) return;
     if (!force && typing(main)) return;              // nicht unter den Fingern neu zeichnen
-    const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
     const top = U._view === key ? main.scrollTop : 0;
     U._main = html; U._view = key;
     main.innerHTML = html; main.scrollTop = top;
@@ -3972,6 +4049,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       el.style.width = (b > a ? Math.max(0, Math.min(100, (now - a) / (b - a) * 100)) : 100).toFixed(1) + '%';
     });
     document.querySelectorAll('[data-eta]').forEach(el => setText(el, U.etaText(p, el.dataset.eta.split(',').map(Number))));
+    document.querySelectorAll('[data-etas]').forEach(el => setText(el, U.etaShort(p, el.dataset.etas.split(',').map(Number))));
     document.querySelectorAll('[data-trk]').forEach(el => {
       const f = U.S.fleets.find(x => x.id === +el.dataset.trk);
       if (f) el.style.setProperty('--k', (E.fleetFrac(f, now) * 100).toFixed(2) + '%');
@@ -3983,7 +4061,15 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     }
   };
   U.renderAll = function (force) {
+    U.planCheck();
     U.renderHeader(); U.renderTabs(); U.renderMain(force); U.renderSheet(force); U.patchLive(); U.placeToasts();
+  };
+  /* Bauplan: einmal melden, sobald nichts mehr fehlt */
+  U.planCheck = function () {
+    const pl = U.S.plan;
+    if (!pl || pl.told) return;
+    const pi = E.planInfo(U.S, U.cur());
+    if (pi && pi.done) { pl.told = true; U.toast('Bauplan erfüllt: ' + pi.name + ' ist jetzt möglich'); if (U.sfx) U.sfx('done'); }
   };
   U.open = function (type, o) { U.ui.sheet = Object.assign({ type: type }, o || {}); U.renderSheet(true); U.patchLive(); U.placeToasts(); };
   U.close = function () { U.ui.sheet = null; U.renderSheet(true); U.placeToasts(); };
@@ -5371,7 +5457,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (kinds.indexOf('tech') >= 0) S.rq.forEach((q, i) => { h += line(q.id, D.TECH[q.id].name, 'Stufe ' + q.lvl, i, q, i === 0, 'cancelResearch', 'tech'); });
     if (kinds.indexOf('unit') >= 0) p.sq.forEach((q, i) => {
       const def = E.unitDef(q.k, q.id), end = q.next + (q.n - q.done - 1) * q.unit;       // die ganze Serie, wie in der Kopfzeile
-      h += '<div class="row cmp q"><span class="mtile sm">' + U.mthumb(q.id) + '</span><div class="grow"><div class="ttl">' + q.n + '× ' + def.name + ' <span class="lv">' +
+      h += '<div class="row cmp q"><span class="mtile sm">' + U.mthumb(q.id) + '</span><div class="grow"><div class="ttl">' + num(q.n) + '× ' + def.name + ' <span class="lv">' +
         (i === 0 ? q.done + ' fertig, alle in <span class="num" data-cd="' + end + '"></span>' : 'wartet') + '</span></div>' +
         (i === 0 ? '<div class="pb"><b data-pb="' + end + '" data-s="' + (q.next - (q.done + 1) * q.unit) + '"></b></div>' : '') +
         '</div><button class="icon-btn" data-a="cancelUnit" data-i="' + i + '" aria-label="' + def.name + ' abbrechen">' + ic('close') + '</button></div>';
@@ -5474,6 +5560,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     for (const f of U.hostile()) h += raidCard(f);
     if (r.factor < 1) h += notice('warn', 'en', 'Zu wenig Energie', 'Die Minen laufen nur mit ' + Math.round(r.factor * 100) + ' %.', 'data-a="info" data-k="bld" data-id="solar"', 'Solarfeld');
     h += U.x.basis();
+    const pi = E.planInfo(S, p);
+    if (pi) h += notice(pi.done ? '' : 'plain', 'merk', 'Bauplan: ' + pi.name, U.planText(pi, p), 'data-a="planGo"', '');
     h += missionCard();
     if (S.trader) h += notice('', 'haendler', 'Wanderhändler angedockt', 'Er bleibt noch ' + cd(S.trader.until) + '.', 'data-a="go" data-v="haendler"', 'Angebote');
     const q = queueRows(p, ['bld', 'tech', 'unit']);
@@ -5504,7 +5592,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return '';
   }
   U.effectText = effectText;
-  function lockLine(miss) { return '<span class="sub">' + ic('schloss') + ' Benötigt ' + miss.join(', ') + '</span>'; }
+  function lockLine(miss) { return '<span class="sub">' + ic('schloss') + ' <span class="vh">Benötigt </span>' + miss.join(', ') + '</span>'; }
   function whyNot(i) {
     if (i.err === 'Rohstoffe fehlen') return '<span class="eta" data-eta="' + i.cost.join(',') + '"></span>';
     return i.err ? '<span class="eta">' + i.err + '</span>' : '';
@@ -5514,10 +5602,40 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return lvl ? 'Stufe ' + lvl + ', +' + queued + ' in Arbeit' : 'Stufe ' + queued + ' in Arbeit';
   }
   /* Zeile in den Listen: links Symbol, Name mit Stufe, darunter Kosten und Dauer (ein Tipp öffnet die Details), rechts der Knopf */
-  function upRow(k, id, name, lv, i, p, act, label, sub) {
+  function upRow(k, id, name, lv, i, p, act, label, sub, inPlan) {
     const body = i.locked ? lockLine(i.miss) : (sub ? '<span class="sub">' + sub + '</span>' : '') + '<span class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + whyNot(i) + '</span>';
     return '<div class="row cmp' + (i.locked ? ' locked' : '') + '"><button class="rowb" data-a="info" data-k="' + k + '" data-id="' + id + '"><span class="ico">' + ic(id) + '</span><span class="grow"><span class="ttl">' + name + ' <span class="lv">' + lv + '</span></span>' + body + '</span></button>' +
-      (i.locked ? '' : '<button class="btn sm" data-a="' + act + '" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + label + '</button>') + '</div>';
+      (i.locked ? (inPlan ? '' : planBtn(k, id)) : '<button class="btn sm" data-a="' + act + '" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + label + '</button>') + '</div>';
+  }
+  /* ---------- Bauplan: ein gemerktes Ziel, für das noch etwas fehlt. Ausbau zeigt oben, was fehlt, mit den Knöpfen dazu. ---------- */
+  const PLAN_TAB = { tech: 'forschung', bld: 'gebaeude', ship: 'werft', def: 'abwehr' }, TAB_NAME = { forschung: 'Forschung', gebaeude: 'Gebäude', werft: 'Werft', abwehr: 'Abwehr' };
+  const TAB_GO = { forschung: 'Zur Forschung', gebaeude: 'Zu den Gebäuden', werft: 'Zur Werft', abwehr: 'Zur Abwehr' };
+  U.PLAN_TAB = PLAN_TAB;
+  function planBtn(k, id) {                               // an gesperrten Zeilen: als Ziel merken oder wieder lösen
+    const pl = U.S.plan, on = !!pl && pl.k === k && pl.id === id;
+    return '<button class="qb pin' + (on ? ' on' : '') + '" data-a="planSet" data-k="' + k + '" data-id="' + id + '" aria-pressed="' + on + '">' + ic('merk') + (on ? 'gemerkt' : 'merken') + '</button>';
+  }
+  U.planWhat = pi => [pi.tech ? (pi.tech === 1 ? 'eine Forschung' : pi.tech + ' Forschungen') : '', pi.bld ? (pi.bld === 1 ? 'ein Gebäude' : pi.bld + ' Gebäude') : ''].filter(Boolean).join(' und ');
+  U.planText = (pi, p) => pi.done ? 'Alle Voraussetzungen sind erfüllt.' : (pi.steps.length === 1 ? 'Es fehlt noch ' : 'Es fehlen noch ') + U.planWhat(pi) + (pi.bld && U.S.planets.length > 1 ? ' auf ' + esc(p.name) : '') + '.' +
+    (!pi.run ? '' : pi.steps.length === 1 ? ' Schon in Arbeit.' : pi.run === pi.steps.length ? ' Alles davon ist in Arbeit.' : pi.run === 1 ? ' Eines davon ist in Arbeit.' : ' ' + pi.run + ' davon sind in Arbeit.');
+  function planBlock(p, sub) {
+    const S = U.S, pi = E.planInfo(S, p);
+    if (!pi) return '';
+    const home = PLAN_TAB[pi.k];
+    const head = extra => '<div class="plan-h"><span class="ico sm">' + ic('merk') + '</span><div class="grow"><div class="ttl">Bauplan: ' + pi.name + '</div><div class="sub">' + U.planText(pi, p) + '</div></div>' + extra +
+      '<button class="icon-btn" data-a="planClear" aria-label="Bauplan lösen">' + ic('close') + '</button></div>';
+    if (pi.done) return '<div class="plan done">' + head(sub === home ? '' : '<button class="btn sm" data-a="planGo">' + TAB_GO[home] + '</button>') + '</div>';
+    /* Hier stehen nur die Schritte, die noch zu beginnen sind. Was schon läuft, steht darunter in der Schleife und im Satz oben. */
+    const kind = sub === 'forschung' ? 'tech' : sub === 'gebaeude' ? 'bld' : '', mine = pi.steps.filter(st => st.k === kind && !st.run);
+    if (sub !== home && !pi.steps.some(st => st.k === kind)) return '';      // hier fehlt nichts dafür: Die Punkte an den Reitern zeigen, wo
+    let h = '<div class="plan">' + head('');
+    for (const st of mine) {
+      const bld = st.k === 'bld', i = bld ? E.buildInfo(S, p, st.id) : E.researchInfo(S, p, st.id);
+      h += upRow(st.k, st.id, st.name, '<span class="nx">Stufe </span>' + st.have + ' von ' + st.need + (st.queued ? ', +' + st.queued + ' in Arbeit' : ''), i, p, bld ? 'build' : 'research', bld ? (st.have || st.queued ? 'Ausbauen' : 'Bauen') : 'Erforschen', '', true);
+    }
+    const other = [['forschung', pi.tech], ['gebaeude', pi.bld]].filter(o => o[1] && o[0] !== sub);
+    if (other.length) h += '<div class="plan-f">' + (mine.length ? '<span>Außerdem</span>' : '') + other.map(o => '<button class="chip sm" data-a="sub" data-v="' + o[0] + '">' + TAB_NAME[o[0]] + ' <b>' + o[1] + '</b></button>').join('') + '</div>';
+    return h + '</div>';
   }
   function buildRow(p, id) {
     const i = E.buildInfo(U.S, p, id), lvl = p.bld[id] || 0, queued = i.lvl - 1 - lvl;
@@ -5538,14 +5656,16 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     let y = 0;
     for (let r = 0; r <= 6; r++) { if (T.bands.some(b => b[1] === r)) y += TN.band; rowY[r] = y; y += TN.h + TN.gy; }
     const H = y, X = c => TN.left + c * (TN.w + TN.gx), W = X(3) + TN.w + 14, R = 7;
+    const pi = E.planInfo(S, p), goal = {};               // Bauplan: diese Technologien fehlen noch, mit der nötigen Stufe
+    if (pi) { for (const st of pi.steps) if (st.k === 'tech') goal[st.id] = st.need; if (pi.k === 'tech' && !pi.done) goal[pi.id] = goal[pi.id] || 1; }
     let nodes = '', off = '', on = '';
     for (const id of D.TECH_ORDER) {
       const at = T.at[id], x = X(at[0]), ny = rowY[at[1]], def = D.TECH[id], i = E.researchInfo(S, p, id), lvl = S.tech[id] || 0, qi = S.rq.findIndex(q => q.id === id);
       const maxed = !!def.max && lvl >= def.max;
-      const cls = qi >= 0 ? ' run' : i.locked ? ' lock' : maxed ? ' max' : !i.err ? ' can' : '';
+      const cls = (qi >= 0 ? ' run' : i.locked ? ' lock' : maxed ? ' max' : !i.err ? ' can' : '') + (goal[id] ? ' goal' : '');
       const sub = qi === 0 ? 'Stufe ' + S.rq[0].lvl + ' in <span class="num" data-cd="' + S.rq[0].end + '"></span>' : qi > 0 ? 'Stufe ' + S.rq[qi].lvl + ' geplant'
-        : i.locked ? ic('schloss') + i.miss[0] : maxed ? 'Stufe ' + lvl + ', Höchststufe' : lvl ? 'Stufe ' + lvl : 'unerforscht';
-      nodes += '<button class="tn' + cls + '" style="left:' + x + 'px;top:' + ny + 'px" data-a="info" data-k="tech" data-id="' + id + '">' + ic(id) + '<span><b>' + def.name + '</b><i>' + sub + '</i></span>' +
+        : i.locked ? ic('schloss') + i.miss[0] : maxed ? 'Stufe ' + lvl + ', Höchststufe' : goal[id] ? 'Stufe ' + lvl + ' von ' + goal[id] : lvl ? 'Stufe ' + lvl : 'unerforscht';
+      nodes += '<button class="tn' + cls + '" style="left:' + x + 'px;top:' + ny + 'px" data-a="info" data-k="tech" data-id="' + id + '">' + ic(id) + '<span><b>' + def.name + (goal[id] ? '<span class="vh">, im Bauplan</span>' : '') + '</b><i>' + sub + '</i></span>' +
         (qi === 0 ? '<u><s data-pb="' + S.rq[0].end + '" data-s="' + S.rq[0].start + '"></s></u>' : '') + '</button>';
       for (const from in (def.req.tech || {})) {
         if (T.skip[id] && T.skip[id][from]) continue;
@@ -5573,31 +5693,46 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     }
     return h;
   }
-  function qtyCtl(k, max) {
+  function qtyCtl(k) {
     const v = U.ui.qty[k] || '';
     return '<span class="qty"><button data-a="qty" data-k="' + k + '" data-d="-1" aria-label="Weniger">' + ic('minus') + '</button>' +
-      '<input id="q-' + k.replace(':', '-') + '" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="' + k + '" data-max="' + max + '" value="' + esc(v) + '" placeholder="0" aria-label="Anzahl">' +
+      '<input id="q-' + k.replace(':', '-') + '" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-q="' + k + '" value="' + esc(v) + '" placeholder="0" aria-label="Anzahl">' +
       '<button data-a="qty" data-k="' + k + '" data-d="1" aria-label="Mehr">' + ic('plus') + '</button></span>';
   }
   U.qtyCtl = qtyCtl;
-  /* Schiff oder Abwehranlage: die ganze Zeile öffnet das Blatt mit Bild, Werten und der Stückzahl zum Bauen */
+  /* Schiff oder Abwehranlage. Links öffnet ein Tipp das Blatt mit Bild und Werten, rechts wird gleich gebaut:
+     „+“ zählt ein Stück dazu, „max“ nimmt alles, was das Lager hergibt. Dann klappt die Zeile auf und zeigt Stückzahl,
+     Summe und den Knopf zum Bauen. Offen ist immer nur eine Zeile (U.ui.uopen). Die Zahl am Bild ist der Bestand. */
   function unitRow(p, kind, id) {
-    const S = U.S, def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), have = (kind === 's' ? p.ships[id] : p.def[id]) || 0;
-    const body = i.locked ? lockLine(i.miss) : '<span class="meta">' + U.cost(def.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + (i.err && i.err !== 'Rohstoffe fehlen' ? '<span class="eta">' + i.err + '</span>' : '') + '</span>';
-    return '<button class="row tap cmp unit' + (i.locked ? ' locked' : '') + '" data-a="info" data-k="' + (kind === 's' ? 'ship' : 'def') + '" data-id="' + id + '"><span class="mtile sm">' + U.mthumb(id) + '</span>' +
-      '<span class="grow"><span class="ttl">' + def.name + (have ? ' <span class="lv num">' + num(have) + ' vorhanden</span>' : '') + '</span>' + body + '</span>' +
-      ic('chev', 'go') + '</button>';
+    const S = U.S, def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), have = (kind === 's' ? p.ships[id] : p.def[id]) || 0, k = kind + ':' + id;
+    const open = U.ui.uopen === k && !i.err, q = open ? Math.max(0, Math.floor(Number(U.ui.qty[k]) || 0)) : 0, n = Math.max(1, q);
+    const body = i.locked ? lockLine(i.miss) : '<span class="meta" data-uc>' + U.cost(def.cost, p, n) + (i.err && i.err !== 'Rohstoffe fehlen' ? '<span class="eta">' + i.err + '</span>' : '') + '</span>';
+    const info = '<button class="rowb" data-a="info" data-k="' + (kind === 's' ? 'ship' : 'def') + '" data-id="' + id + '"><span class="mtile sm">' + U.mthumb(id) + (have ? '<i class="cnt" aria-hidden="true">' + (have >= 1e4 ? U.short(have) : num(have)) + '</i>' : '') + '</span>' +
+      '<span class="grow"><span class="ttl">' + def.name + (have ? '<span class="vh">, ' + num(have) + ' vorhanden</span>' : '') + (i.locked ? '' : ' <span class="lv t" data-ut>' + ic('uhr') + U.dur(i.time * n) + '</span>') + '</span>' + body + '</span></button>';
+    const quick = i.locked ? planBtn(kind === 's' ? 'ship' : 'def', id) : i.err === 'Rohstoffe fehlen' ? '<span class="uw eta" data-etas="' + def.cost.join(',') + '"></span>' : i.err ? '' :
+      '<span class="uq"><button class="qb" data-a="uadd" data-k="' + k + '" aria-label="' + def.name + ': ein Stück mehr">' + ic('plus') + '</button>' +
+      '<button class="qb" data-a="umax" data-k="' + k + '" aria-label="' + def.name + ': so viele wie möglich">max</button></span>';
+    const ctl = open ? '<span class="uctl">' + qtyCtl(k) + '<button class="chip" data-a="qty" data-k="' + k + '" data-d="10">+10</button>' +
+      '<button class="btn" data-a="produce" data-k="' + kind + '" data-id="' + id + '"' + (q < 1 || q > i.max ? ' disabled' : '') + '>' + (q > 1 ? num(q) + ' Stück bauen' : 'Bauen') + '</button></span>' : '';
+    return '<div class="row cmp unit' + (i.locked ? ' locked' : '') + (open ? ' open' : '') + '">' + info + quick + ctl + '</div>';
   }
   function units(p, kind) {
-    if (!(p.bld.werft > 0)) return '<div class="card"><h3>Keine Raumwerft auf ' + esc(p.name) + '</h3><p>Schiffe und Verteidigungsanlagen entstehen in der Raumwerft. Sie braucht eine Montagehalle der Stufe 2.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
-    let h = queueRows(p, ['unit']);
+    /* Ohne Werft bleibt die Liste stehen: So lässt sich schon ein Schiff als Bauplan merken. */
+    let h = p.bld.werft > 0 ? queueRows(p, ['unit']) : '<div class="card" style="margin-bottom:10px"><h3>Keine Raumwerft auf ' + esc(p.name) + '</h3><p>Schiffe und Verteidigungsanlagen entstehen in der Raumwerft. Sie braucht eine Montagehalle der Stufe 2.</p><div class="foot"><button class="btn ghost sm" data-a="sub" data-v="gebaeude">Zu den Gebäuden</button></div></div>';
     for (const id of (kind === 's' ? D.SHIP_ORDER.filter(x => !D.SHIP[x].unique) : D.DEF_ORDER)) h += unitRow(p, kind, id);
     return h;
   }
   V.ausbau = function () {
-    const ui = U.ui, p = U.cur();
-    let h = '<div class="seg" role="tablist">' + [['gebaeude', 'Gebäude'], ['forschung', 'Forschung'], ['werft', 'Werft'], ['abwehr', 'Abwehr']].map(t =>
-      '<button role="tab" data-a="sub" data-v="' + t[0] + '" aria-selected="' + (ui.sub === t[0]) + '">' + t[1] + '</button>').join('') + '</div>';
+    const ui = U.ui, p = U.cur(), pi = E.planInfo(U.S, p);
+    const dot = t => {                                    // Punkt am Reiter: Dort fehlt noch etwas für den Bauplan (gelb: lässt sich jetzt beginnen)
+      if (!pi) return '';
+      if (pi.done) return t === PLAN_TAB[pi.k] ? '<i class="st easy"></i><span class="vh">, Bauplan erfüllt</span>' : '';
+      const mine = pi.steps.filter(st => st.k === (t === 'forschung' ? 'tech' : t === 'gebaeude' ? 'bld' : ''));
+      return mine.length ? '<i class="st' + (mine.some(st => st.open) ? ' mid' : '') + '"></i><span class="vh">, ' + (mine.every(st => st.run) ? 'für den Bauplan in Arbeit' : 'fehlt für den Bauplan') + '</span>' : '';
+    };
+    let h = '<div class="seg nw" role="tablist">' + [['gebaeude', 'Gebäude'], ['forschung', 'Forschung'], ['werft', 'Werft'], ['abwehr', 'Abwehr']].map(t =>
+      '<button role="tab" data-a="sub" data-v="' + t[0] + '" aria-selected="' + (ui.sub === t[0]) + '">' + t[1] + dot(t[0]) + '</button>').join('') + '</div>';
+    h += planBlock(p, ui.sub);
     if (ui.sub === 'gebaeude') h += buildings(p);
     else if (ui.sub === 'forschung') h += research(p);
     else h += units(p, ui.sub === 'werft' ? 's' : 'd');
@@ -5861,10 +5996,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       sec('Energie', 'Jede Mine braucht Strom. Steht bei der Energie ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
       sec('Forschung', 'Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager des gewählten Planeten, das Tempo bestimmt das Labor dort. Der Baum hat drei Äste: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet über dem Baum um.') +
-      sec('Ausbau, Werft und Abwehr', 'In den Listen stehen je Zeile Stufe, Kosten und Dauer. Ein Tipp auf die Zeile öffnet die Einzelheiten: bei Gebäuden und Technologien, was die nächste Stufe bringt, bei Schiffen und Abwehranlagen das Modell mit allen Werten und unten die Stückzahl zum Bauen. Abwehr bleibt am Boden und schützt nur ihren Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.') +
+      sec('Ausbau, Werft und Abwehr', 'In den Listen stehen je Zeile Stufe, Kosten und Dauer. Ein Tipp auf die Zeile öffnet die Einzelheiten: bei Gebäuden und Technologien, was die nächste Stufe bringt, bei Schiffen und Abwehranlagen das Modell mit allen Werten. Schiffe und Abwehr baust du gleich in der Liste: „+“ zählt ein Stück dazu, „max“ nimmt alles, was das Lager hergibt, darunter erscheinen Stückzahl, Summe und der Knopf zum Bauen. Die kleine Zahl am Bild ist dein Bestand. Abwehr bleibt am Boden und schützt nur ihren Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.') +
       sec('Offiziere', 'Unter Mehr, Offiziere heuerst du fünf Fachleute mit Relikten an und beförderst sie bis Rang 3. Ihre Boni gelten dauerhaft und für alle Planeten.') +
       sec('Flaggschiff', 'Unter Flotte stellst du ab Raumwerft 5 ein einziges Flaggschiff in Dienst und rüstest es bis Stufe ' + D.FLAG.max + ' auf. Jede Stufe hebt Angriff, Schild und Hülle um ein Viertel, und alle Schiffe derselben Flotte schießen je Stufe 3 % stärker, solange es im Gefecht steht. Fällt es, wird es geborgen und steht nach kurzer Zeit wieder auf der Heimatwelt, die Stufe bleibt.') +
       sec('Bossflotten', 'Ab und zu zieht ein starker Piratenverband durch den Sternenarm. Die Karte zeigt ihn als roten Stern. Er wandert alle paar Minuten ein System weiter und verschwindet nach etwa ' + D.BOSS.lifeH + ' Stunden. Schäden bleiben zwischen deinen Angriffen bestehen, du kannst ihn also in mehreren Wellen zermürben. Wer ihn zerschlägt, bekommt seine Ladung und Relikte.') +
+      sec('Bauplan', 'Fehlt dir für ein Schiff, eine Abwehranlage, ein Gebäude oder eine Technologie noch etwas, tippe an der gesperrten Zeile auf „merken“. Im Forschungsbaum tippst du die Technologie an und wählst „Als Bauplan merken“. Unter Ausbau steht dann oben dein Bauplan mit allem, was dafür fehlt, bis zum Grund aufgelöst: Braucht eine fehlende Technologie selbst ein höheres Labor, steht das Labor mit drin. Unter Forschung und Gebäude stehen die fehlenden Stufen mit dem Knopf zum Beginnen; was schon läuft, findest du in der Schleife darunter. Ein Punkt am Reiter zeigt, wo noch etwas fehlt (gelb: lässt sich jetzt beginnen), und im Forschungsbaum tragen die betroffenen Technologien eine gelbe Ecke. Gebäude zählen auf dem Planeten, den du gerade gewählt hast. Ist alles erreicht, meldet sich das Spiel. Gemerkt wird immer ein Ziel; ein neues ersetzt das alte, das Kreuz löst es.') +
       sec('Flotten', 'Tippe in der Galaxie ein Ziel an und wähle den Auftrag. Jeder Flug kostet Helium-3. Die langsamste Einheit bestimmt das Tempo, der Leitrechner die Zahl gleichzeitiger Flotten. Unterwegs zeigt jede Flotte ihre Strecke mit der Zeit bis zur Ankunft und bis sie wieder zu Hause ist. Unter Flotte stehen oben die Flotten unterwegs, darunter die Schiffe auf dem gewählten Planeten.') +
       sec('Schiffe und Abwehr ansehen', 'Jedes Schiff und jede Abwehranlage hat ein eigenes Modell. Tippe in der Werft, in der Abwehr oder unter Flotte auf die Zeile, dann öffnet sich das Blatt mit großer Ansicht, Länge und allen Werten. Im Kampf und über der Werksansicht siehst du dieselben Umrisse wieder.') +
       sec('Galaxie', 'Die Karte zeigt den ganzen Sternenarm vom Rand bis zum Kern. Tippe ein System an, um es zu wählen, und ein zweites Mal, um seine Planeten zu öffnen. Dort kreisen sie um ihre Sonne, und ein Tipp auf einen Planeten öffnet ihn als Ziel. Die Leiste mit den Pfeilen bleibt beim Scrollen oben stehen: Die Pfeile wechseln zum Nachbarsystem, Wischen nach links oder rechts tut dasselbe. Der Streifen darunter ist der ganze Sternenarm, Striche sind Gegner, gelbe Punkte deine Welten; Tippen oder Ziehen springt dorthin, das Haus daneben zurück zum gewählten Planeten. Besetzte Plätze stehen als Zeilen in der Liste, freie als kleine Felder mit Platz und Feldzahl. Flotten ziehen als Lichtpunkte ihre Bahn: gelb auf dem Hinflug, hell auf dem Rückweg, rot bei einem Angriff auf dich.') +
@@ -5969,6 +6105,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     for (const id in (req.tech || {})) parts.push('<span class="' + ((S.tech[id] || 0) >= req.tech[id] ? 'okay' : 'err') + '">' + D.TECH[id].name + ' ' + req.tech[id] + '</span>');
     return '<h3>Voraussetzungen</h3><p>' + parts.join(', ') + '</p>';
   }
+  const planFoot = (k, id) => { const pl = U.S.plan, on = !!pl && pl.k === k && pl.id === id;
+    return '<button class="btn ghost wide" data-a="planSet" data-k="' + k + '" data-id="' + id + '">' + ic('merk') + (on ? 'Bauplan lösen' : 'Als Bauplan merken') + '</button>'; };
   SH.info = function (sh) {
     const S = U.S, p = U.cur(), id = sh.id;
     if (sh.k === 'bld') {
@@ -5980,7 +6118,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
         rows += '<tr' + (l === lvl ? ' class="me"' : '') + '><td>Stufe ' + l + '</td><td>' + eff + '</td><td>' + U.short(c[0] + c[1] + c[2]) + '</td></tr>';
       }
       const i = E.buildInfo(S, p, id), queued = i.lvl - 1 - lvl;
-      const foot = i.locked ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
+      const foot = i.locked ? planFoot('bld', id) : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
         (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
         '<button class="btn wide" data-a="build" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + (lvl || queued ? 'Ausbauen auf Stufe ' + i.lvl : 'Bauen') + '</button>';
       return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht gebaut') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Bauschleife' : '') + '. ' +
@@ -5993,7 +6131,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       for (const tb of [D.TECH, D.BLD, D.SHIP, D.DEF]) for (const k in tb) { const need = tb[k].req && tb[k].req.tech && tb[k].req.tech[id]; if (need) opens.push([need, tb[k].name]); }
       opens.sort((a, b) => a[0] - b[0]);
       const list = opens.length ? '<h3>Schaltet frei</h3><p>' + opens.map(o => '<span class="' + (lvl >= o[0] ? 'okay' : '') + '">' + o[1] + ' (Stufe ' + o[0] + ')</span>').join(', ') + '</p>' : '';
-      const foot = i.locked || maxed ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
+      const foot = i.locked ? planFoot('tech', id) : maxed ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
         (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
         '<button class="btn wide" data-a="research" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>Erforschen: Stufe ' + i.lvl + '</button>';
       return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht erforscht') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Forschungsschleife' : '') +
@@ -6008,8 +6146,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     /* Fußzeile: Stückzahl wählen und bauen. Die Summe darunter rechnet beim Tippen mit (patchUnit). */
     const kind = ship ? 's' : 'd', k = kind + ':' + id, ui = E.unitInfo(S, p, kind, id), have = (ship ? p.ships[id] : p.def[id]) || 0, q = int(U.ui.qty[k]);
     let foot = '';
-    if (!(p.bld.werft > 0)) foot = '<div class="eta">Auf ' + esc(p.name) + ' steht keine Raumwerft.</div>';
-    else if (!ui.locked) foot = (ui.err && ui.err !== 'Rohstoffe fehlen' ? '<div class="eta">' + ui.err + '</div>' : '<div class="unit-ctl">' + U.qtyCtl(k, ui.max) +
+    if (!(p.bld.werft > 0)) foot = '<div class="eta">Auf ' + esc(p.name) + ' steht keine Raumwerft.</div>' + (ui.locked ? planFoot(sh.k, id) : '');
+    else if (ui.locked) foot = planFoot(sh.k, id);
+    else foot = (ui.err && ui.err !== 'Rohstoffe fehlen' ? '<div class="eta">' + ui.err + '</div>' : '<div class="unit-ctl">' + U.qtyCtl(k) +
         '<button class="chip" data-a="qty" data-k="' + k + '" data-d="10"' + (ui.max < 1 ? ' disabled' : '') + '>+10</button>' +
         '<button class="chip" data-a="qty" data-k="' + k + '" data-d="max"' + (ui.max < 1 ? ' disabled' : '') + '>max. ' + num(ui.max) + '</button></div>' +
         '<div class="meta" id="unitSum">' + U.cost(def.cost, p, Math.max(1, q)) + '<span class="t">' + ic('uhr') + U.dur(ui.time * Math.max(1, q)) + '</span></div>' +
@@ -6280,7 +6419,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   A.closeBack = A.close;
   A.startGame = () => { U.S.intro = false; U.ui.sheet = null; U.save(); };
   A.planets = () => { U.ui.sheet = { type: 'planets' }; };
-  A.planet = d => { U.ui.pid = +d.id; U.ui.sheet = null; if (U.ui.view === 'mehr') go('basis', null); };
+  A.planet = d => { U.ui.pid = +d.id; U.ui.sheet = null; if (U.ui.uopen) { U.ui.qty[U.ui.uopen] = ''; U.ui.uopen = null; } if (U.ui.view === 'mehr') go('basis', null); };
   A.rename = () => { const p = U.cur(); U.ui.sheet = { type: 'text', title: 'Planet umbenennen', label: 'Name des Planeten', value: p.name, what: 'planet' }; };
   A.renameMe = () => { U.ui.sheet = { type: 'text', title: 'Kommandant', label: 'Dein Name in der Rangliste', value: U.S.name, what: 'me' }; };
   A.textOk = () => {
@@ -6299,9 +6438,24 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   A.music = d => { U.S.settings.music = d.v === 'an'; U.save(); if (U.musicSync) U.musicSync(); };
   A.bossGo = () => { const b = U.S.boss; if (!b) { U.ui.sheet = null; return; } U.ui.view = 'galaxie'; U.ui.more = null; U.ui.gsys = b.sys; U.ui.sheet = { type: 'target', sys: b.sys, pos: K.bossPos }; };
 
-  A.build = d => { if (say(E.build(U.S, U.cur(), d.id))) U.sfx('tap'); };
+  /* Bauplan: ein Ziel merken, für das noch Voraussetzungen fehlen. Wird das Ziel selbst gebaut, ist der Plan erledigt. */
+  const planHit = (k, id) => { const pl = U.S.plan; if (pl && pl.k === k && pl.id === id) E.planClear(U.S); };
+  A.planSet = d => {
+    const S = U.S, on = S.plan && S.plan.k === d.k && S.plan.id === d.id;
+    if (on) { E.planClear(S); U.toast('Bauplan gelöst'); }
+    else if (say(E.planSet(S, d.k, d.id))) { const pi = E.planInfo(S, U.cur()); U.toast(pi.done ? 'Bauplan gemerkt. Dafür fehlt nichts mehr.' : 'Bauplan gemerkt: ' + (pi.steps.length === 1 ? 'es fehlt ' : 'es fehlen ') + U.planWhat(pi)); U.sfx('tap'); }
+    if (U.ui.sheet && U.ui.sheet.type === 'info') U.ui.sheet = null;
+    U.save();
+  };
+  A.planClear = () => { E.planClear(U.S); U.save(); };
+  A.planGo = () => {                                    // dorthin, wo es weitergeht: zum ersten Schritt, der sich beginnen lässt, sonst zum Ziel
+    const pi = E.planInfo(U.S, U.cur()); if (!pi) return;
+    const next = pi.steps.find(st => st.open) || pi.steps.find(st => !st.run) || pi.steps[0];
+    U.ui.view = 'ausbau'; U.ui.sub = next ? (next.k === 'tech' ? 'forschung' : 'gebaeude') : U.PLAN_TAB[pi.k]; U.ui.more = null; U.ui.sheet = null;
+  };
+  A.build = d => { if (say(E.build(U.S, U.cur(), d.id))) { planHit('bld', d.id); U.sfx('tap'); } };
   A.cancelBuild = d => { say(E.cancelBuild(U.S, U.cur(), +d.i)); };
-  A.research = d => { if (say(E.research(U.S, U.cur(), d.id))) U.sfx('tap'); };
+  A.research = d => { if (say(E.research(U.S, U.cur(), d.id))) { planHit('tech', d.id); U.sfx('tap'); } };
   A.cancelResearch = d => { say(E.cancelResearch(U.S, +d.i)); };
   A.cancelUnit = d => { say(E.cancelProduce(U.S, U.cur(), +d.i)); };
   A.speed = d => { say(E.speedUp(U.S, d.k, U.cur())); };
@@ -6312,10 +6466,20 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     else if (k.indexOf('s:') === 0 || k.indexOf('d:') === 0) max = E.unitInfo(U.S, p, k[0], k.slice(2)).max;
     const v = d.d === 'max' ? max : Math.max(0, Math.min(max, int(q[k]) + Number(d.d)));
     q[k] = v ? String(v) : '';
+    if (!v && U.ui.uopen === k && !U.ui.sheet) U.ui.uopen = null;       // in der Liste bis auf null heruntergezählt: Zeile klappt zu
   };
+  /* Werft und Abwehr: gleich in der Liste bauen. „+“ und „max“ öffnen die Zeile mit Stückzahl und Bauknopf; offen ist immer nur eine. */
+  const unitOpen = k => {
+    const ui = U.ui;
+    if (ui.uopen !== k) { if (ui.uopen) ui.qty[ui.uopen] = ''; ui.qty[k] = ''; }
+    ui.uopen = k; U._reveal = '.row.unit.open';
+    return E.unitInfo(U.S, U.cur(), k[0], k.slice(2)).max;
+  };
+  A.uadd = d => { const max = unitOpen(d.k), v = Math.min(max, int(U.ui.qty[d.k]) + 1); U.ui.qty[d.k] = v ? String(v) : ''; if (!v) U.ui.uopen = null; };
+  A.umax = d => { const max = unitOpen(d.k); U.ui.qty[d.k] = max >= 1 ? String(max) : ''; if (max < 1) U.ui.uopen = null; };
   A.produce = d => {
     const k = d.k + ':' + d.id, n = int(U.ui.qty[k]);
-    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.ui.sheet = null; U.toast(num(n) + '× ' + E.unitDef(d.k, d.id).name + ' in Auftrag'); U.sfx('tap'); }
+    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.ui.uopen = null; U.ui.sheet = null; planHit(d.k === 's' ? 'ship' : 'def', d.id); U.toast(num(n) + '× ' + E.unitDef(d.k, d.id).name + ' in Auftrag'); U.sfx('tap'); }
   };
   A.prodOpen = () => { U.ui.sheet = { type: 'prod' }; };
   A.legend = () => { U.ui.legend = !U.ui.legend; };
@@ -6356,10 +6520,12 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   };
   A.info = d => {
     U.ui.sheet = d.id === 'flagg' ? { type: 'flag' } : { type: 'info', k: d.k, id: d.id };
-    if (d.id !== 'flagg' && (d.k === 'ship' || d.k === 'def')) {         // Stückzahl im Blatt: mit einem Stück anfangen, wenn es dafür reicht
-      const kind = d.k === 'ship' ? 's' : 'd', i = E.unitInfo(U.S, U.cur(), kind, d.id);
-      U.ui.qty[kind + ':' + d.id] = !i.err && i.max >= 1 ? '1' : '';
+    if (d.id !== 'flagg' && (d.k === 'ship' || d.k === 'def')) {         // Stückzahl im Blatt: die aus der Liste übernehmen, sonst mit einem Stück anfangen, wenn es dafür reicht
+      const kind = d.k === 'ship' ? 's' : 'd', k = kind + ':' + d.id, i = E.unitInfo(U.S, U.cur(), kind, d.id), keep = U.ui.uopen === k && int(U.ui.qty[k]) > 0;
+      if (U.ui.uopen && U.ui.uopen !== k) U.ui.qty[U.ui.uopen] = '';
+      if (!keep) U.ui.qty[k] = !i.err && i.max >= 1 ? '1' : '';
     }
+    U.ui.uopen = null;                                                    // die Liste darunter klappt zu, es gibt die Stückzahl nur einmal
   };
   A.missionGo = () => { const m = E.missionState(U.S); if (!m) return; const g = U.MGO[m.m.c[0]]; U.ui.view = g[0]; if (g[1]) U.ui.sub = g[1]; U.ui.more = null; if (g[0] === 'galaxie') U.ui.gview = 'system'; };
 
@@ -6448,10 +6614,12 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   A.doReset = () => { U.newGame(); U.ui.sheet = { type: 'welcome' }; };
 
   /* ================= Eingaben verdrahten ================= */
-  function patchUnit(k) {                       // Kosten, Zeit und Knopf im Blatt einer Einheit an die getippte Stückzahl anpassen
-    const S = U.S, p = U.cur(), kind = k[0], id = k.slice(2), def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), q = int(U.ui.qty[k]);
-    const meta = U.$('#unitSum'), b = U.$('#unitBtn');
-    if (meta) meta.innerHTML = U.cost(def.cost, p, Math.max(1, q)) + '<span class="t">' + ic('uhr') + U.dur(i.time * Math.max(1, q)) + '</span>';
+  function patchUnit(k) {                       // Kosten, Zeit und Knopf an die getippte Stückzahl anpassen: im Blatt einer Einheit oder in der offenen Zeile der Liste
+    const S = U.S, p = U.cur(), kind = k[0], id = k.slice(2), def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), q = int(U.ui.qty[k]), n = Math.max(1, q);
+    const cost = U.cost(def.cost, p, n), time = ic('uhr') + U.dur(i.time * n);
+    const row = U.ui.sheet ? null : U.$('.row.unit.open'), meta = U.$('#unitSum'), b = row ? U.$('[data-a="produce"]', row) : U.$('#unitBtn');
+    if (row) { const c = U.$('[data-uc]', row), t = U.$('[data-ut]', row); if (c) c.innerHTML = cost; if (t) t.innerHTML = time; }
+    else if (meta) meta.innerHTML = cost + '<span class="t">' + time + '</span>';
     if (b) { b.disabled = !!i.err || q < 1 || q > i.max; b.textContent = q > 1 ? num(q) + ' Stück bauen' : 'Bauen'; }
   }
   U.bind = function () {
@@ -6465,6 +6633,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       E.advance(U.S, Date.now());
       A[a](el.dataset, el, e);
       U.renderAll(true);
+      if (U._reveal) {                              // was gerade aufgeklappt wurde, soll ganz zu sehen sein
+        const o = document.querySelector(U._reveal), m = U.$('#main'); U._reveal = null;
+        if (o && m) { const over = o.getBoundingClientRect().bottom - m.getBoundingClientRect().bottom + 12; if (over > 0) m.scrollTop += over; }
+      }
     });
     document.addEventListener('input', e => {
       const el = e.target;

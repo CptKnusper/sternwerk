@@ -851,6 +851,56 @@ test('Version 1.4: Speichern, alte Spielstände, Uhr zurückstellen', () => {
   if (snap.node) assert.strictEqual(g.inv.nodes[0].raidAt, snap.node - HOUR);
 });
 
+test('Bauplan: fehlende Voraussetzungen bis zum Grund, in der richtigen Reihenfolge', () => {
+  const s = E.newGame(T0, 77), p = rich(s, 5e7);
+  assert.strictEqual(E.planInfo(s, p), null, 'ohne Bauplan gibt es nichts zu zeigen');
+  assert(!E.planSet(s, 'ship', 'gibtsnicht').ok && !s.plan, 'unbekanntes Ziel wird abgelehnt');
+  assert(E.planSet(s, 'ship', 'dread').ok);
+  let pi = E.planInfo(s, p);
+  assert.strictEqual(pi.name, 'Dreadnought');
+  const key = st => st.k + ':' + st.id, keys = pi.steps.map(key);
+  for (const want of ['bld:werft', 'tech:hyper', 'tech:waffen', 'tech:schild']) assert(keys.indexOf(want) >= 0, want + ' fehlt im Bauplan');
+  assert(keys.indexOf('bld:labor') >= 0 && keys.indexOf('tech:energie') >= 0 && keys.indexOf('bld:robo') >= 0, 'auch was die Voraussetzungen selbst brauchen, steht drin: ' + keys.join(' '));
+  assert.strictEqual(new Set(keys).size, keys.length, 'kein Schritt doppelt');
+  assert.strictEqual(pi.tech + pi.bld, pi.steps.length);
+  assert.strictEqual(pi.steps.find(st => st.id === 'werft').need, 9);
+  assert.strictEqual(pi.steps.find(st => st.id === 'hyper').need, 4);
+  /* Reihenfolge: Was ein Schritt selbst braucht, steht vor ihm. Und der höchste verlangte Wert zählt. */
+  pi.steps.forEach((st, i) => {
+    const r = (st.k === 'bld' ? D.BLD : D.TECH)[st.id].req || {};
+    for (const b in (r.bld || {})) if ((p.bld[b] || 0) < r.bld[b]) { const j = keys.indexOf('bld:' + b); assert(j >= 0 && j < i, D.BLD[b].name + ' muss vor ' + st.name + ' stehen'); assert(pi.steps[j].need >= r.bld[b]); }
+    for (const x in (r.tech || {})) if ((s.tech[x] || 0) < r.tech[x]) { const j = keys.indexOf('tech:' + x); assert(j >= 0 && j < i, D.TECH[x].name + ' muss vor ' + st.name + ' stehen'); assert(pi.steps[j].need >= r.tech[x]); }
+    assert.strictEqual(st.open, !E.reqMissing(s, p, (st.k === 'bld' ? D.BLD : D.TECH)[st.id].req).length);
+  });
+  assert(pi.steps[0].open, 'der erste Schritt lässt sich sofort beginnen');
+  assert(!pi.done);
+  /* Fortschritt: Schleife zählt als „in Arbeit“, fertige Stufen verschwinden von der Liste */
+  const first = pi.steps[0];
+  assert((first.k === 'bld' ? E.build(s, p, first.id) : E.research(s, p, first.id)).ok);
+  const again = () => E.planInfo(s, p).steps.find(st => key(st) === key(first));
+  assert.strictEqual(again().queued, 1);
+  assert.strictEqual(again().run, first.have + 1 >= first.need, 'läuft erst, wenn die verlangte Stufe in der Schleife steht');
+  for (let n = 0; n < 6 && !again().run; n++) assert((first.k === 'bld' ? E.build(s, p, first.id) : E.research(s, p, first.id)).ok);
+  assert(again().run && !again().open, 'die verlangte Stufe ist unterwegs: nichts mehr zu beginnen');
+  assert.strictEqual(E.planInfo(s, p).run, 1);
+  assert.strictEqual(E.planInfo(s, p).steps.length, pi.steps.length, 'was läuft, fehlt weiterhin, bis es fertig ist');
+  for (const st of pi.steps) { if (st.k === 'bld') p.bld[st.id] = st.need; else s.tech[st.id] = st.need; }
+  pi = E.planInfo(s, p);
+  assert(pi.done && !pi.steps.length, 'alles erreicht: Bauplan erfüllt');
+  assert(!E.unitInfo(s, p, 's', 'dread').locked, 'und das Schiff ist wirklich freigeschaltet');
+  /* Gebäude zählen je Planet; Technologie und Gebäude als Ziel; speichern und lösen */
+  const col = { bld: {}, bq: [] };
+  assert(E.planSteps(s, col, D.SHIP.dread.req).some(st => st.id === 'werft' && st.need === 9), 'auf einer Kolonie ohne Werft fehlt sie wieder');
+  assert(E.planSet(s, 'bld', 'terra').ok);
+  pi = E.planInfo(s, p);
+  assert(pi.steps.some(st => st.id === 'nani') && pi.steps.findIndex(st => st.id === 'robo') < pi.steps.findIndex(st => st.id === 'nani'), 'Terraformer: Montagehalle vor Nanitenschmiede');
+  const s2 = E.deserialize(E.serialize(s));
+  assert.deepStrictEqual(s2.plan, { k: 'bld', id: 'terra' });
+  assert(E.planSet(s, 'tech', 'hyper').ok && E.planInfo(s, p).k === 'tech');
+  E.planClear(s);
+  assert.strictEqual(E.planInfo(s, p), null);
+});
+
 test('Belohnungen: passt sie ins Lager, und Abholen auf einem anderen Planeten', () => {
   const s = E.newGame(T0, 97), p = rich(s, 1000);
   const cap = E.rates(s, p, s.t).cap;

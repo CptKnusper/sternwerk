@@ -61,6 +61,8 @@
     for (const id in (req.tech || {})) parts.push('<span class="' + ((S.tech[id] || 0) >= req.tech[id] ? 'okay' : 'err') + '">' + D.TECH[id].name + ' ' + req.tech[id] + '</span>');
     return '<h3>Voraussetzungen</h3><p>' + parts.join(', ') + '</p>';
   }
+  const planFoot = (k, id) => { const pl = U.S.plan, on = !!pl && pl.k === k && pl.id === id;
+    return '<button class="btn ghost wide" data-a="planSet" data-k="' + k + '" data-id="' + id + '">' + ic('merk') + (on ? 'Bauplan lösen' : 'Als Bauplan merken') + '</button>'; };
   SH.info = function (sh) {
     const S = U.S, p = U.cur(), id = sh.id;
     if (sh.k === 'bld') {
@@ -72,7 +74,7 @@
         rows += '<tr' + (l === lvl ? ' class="me"' : '') + '><td>Stufe ' + l + '</td><td>' + eff + '</td><td>' + U.short(c[0] + c[1] + c[2]) + '</td></tr>';
       }
       const i = E.buildInfo(S, p, id), queued = i.lvl - 1 - lvl;
-      const foot = i.locked ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
+      const foot = i.locked ? planFoot('bld', id) : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
         (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
         '<button class="btn wide" data-a="build" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + (lvl || queued ? 'Ausbauen auf Stufe ' + i.lvl : 'Bauen') + '</button>';
       return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht gebaut') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Bauschleife' : '') + '. ' +
@@ -85,7 +87,7 @@
       for (const tb of [D.TECH, D.BLD, D.SHIP, D.DEF]) for (const k in tb) { const need = tb[k].req && tb[k].req.tech && tb[k].req.tech[id]; if (need) opens.push([need, tb[k].name]); }
       opens.sort((a, b) => a[0] - b[0]);
       const list = opens.length ? '<h3>Schaltet frei</h3><p>' + opens.map(o => '<span class="' + (lvl >= o[0] ? 'okay' : '') + '">' + o[1] + ' (Stufe ' + o[0] + ')</span>').join(', ') + '</p>' : '';
-      const foot = i.locked || maxed ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
+      const foot = i.locked ? planFoot('tech', id) : maxed ? '' : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
         (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
         '<button class="btn wide" data-a="research" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>Erforschen: Stufe ' + i.lvl + '</button>';
       return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht erforscht') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Forschungsschleife' : '') +
@@ -100,8 +102,9 @@
     /* Fußzeile: Stückzahl wählen und bauen. Die Summe darunter rechnet beim Tippen mit (patchUnit). */
     const kind = ship ? 's' : 'd', k = kind + ':' + id, ui = E.unitInfo(S, p, kind, id), have = (ship ? p.ships[id] : p.def[id]) || 0, q = int(U.ui.qty[k]);
     let foot = '';
-    if (!(p.bld.werft > 0)) foot = '<div class="eta">Auf ' + esc(p.name) + ' steht keine Raumwerft.</div>';
-    else if (!ui.locked) foot = (ui.err && ui.err !== 'Rohstoffe fehlen' ? '<div class="eta">' + ui.err + '</div>' : '<div class="unit-ctl">' + U.qtyCtl(k, ui.max) +
+    if (!(p.bld.werft > 0)) foot = '<div class="eta">Auf ' + esc(p.name) + ' steht keine Raumwerft.</div>' + (ui.locked ? planFoot(sh.k, id) : '');
+    else if (ui.locked) foot = planFoot(sh.k, id);
+    else foot = (ui.err && ui.err !== 'Rohstoffe fehlen' ? '<div class="eta">' + ui.err + '</div>' : '<div class="unit-ctl">' + U.qtyCtl(k) +
         '<button class="chip" data-a="qty" data-k="' + k + '" data-d="10"' + (ui.max < 1 ? ' disabled' : '') + '>+10</button>' +
         '<button class="chip" data-a="qty" data-k="' + k + '" data-d="max"' + (ui.max < 1 ? ' disabled' : '') + '>max. ' + num(ui.max) + '</button></div>' +
         '<div class="meta" id="unitSum">' + U.cost(def.cost, p, Math.max(1, q)) + '<span class="t">' + ic('uhr') + U.dur(ui.time * Math.max(1, q)) + '</span></div>' +
@@ -372,7 +375,7 @@
   A.closeBack = A.close;
   A.startGame = () => { U.S.intro = false; U.ui.sheet = null; U.save(); };
   A.planets = () => { U.ui.sheet = { type: 'planets' }; };
-  A.planet = d => { U.ui.pid = +d.id; U.ui.sheet = null; if (U.ui.view === 'mehr') go('basis', null); };
+  A.planet = d => { U.ui.pid = +d.id; U.ui.sheet = null; if (U.ui.uopen) { U.ui.qty[U.ui.uopen] = ''; U.ui.uopen = null; } if (U.ui.view === 'mehr') go('basis', null); };
   A.rename = () => { const p = U.cur(); U.ui.sheet = { type: 'text', title: 'Planet umbenennen', label: 'Name des Planeten', value: p.name, what: 'planet' }; };
   A.renameMe = () => { U.ui.sheet = { type: 'text', title: 'Kommandant', label: 'Dein Name in der Rangliste', value: U.S.name, what: 'me' }; };
   A.textOk = () => {
@@ -391,9 +394,24 @@
   A.music = d => { U.S.settings.music = d.v === 'an'; U.save(); if (U.musicSync) U.musicSync(); };
   A.bossGo = () => { const b = U.S.boss; if (!b) { U.ui.sheet = null; return; } U.ui.view = 'galaxie'; U.ui.more = null; U.ui.gsys = b.sys; U.ui.sheet = { type: 'target', sys: b.sys, pos: K.bossPos }; };
 
-  A.build = d => { if (say(E.build(U.S, U.cur(), d.id))) U.sfx('tap'); };
+  /* Bauplan: ein Ziel merken, für das noch Voraussetzungen fehlen. Wird das Ziel selbst gebaut, ist der Plan erledigt. */
+  const planHit = (k, id) => { const pl = U.S.plan; if (pl && pl.k === k && pl.id === id) E.planClear(U.S); };
+  A.planSet = d => {
+    const S = U.S, on = S.plan && S.plan.k === d.k && S.plan.id === d.id;
+    if (on) { E.planClear(S); U.toast('Bauplan gelöst'); }
+    else if (say(E.planSet(S, d.k, d.id))) { const pi = E.planInfo(S, U.cur()); U.toast(pi.done ? 'Bauplan gemerkt. Dafür fehlt nichts mehr.' : 'Bauplan gemerkt: ' + (pi.steps.length === 1 ? 'es fehlt ' : 'es fehlen ') + U.planWhat(pi)); U.sfx('tap'); }
+    if (U.ui.sheet && U.ui.sheet.type === 'info') U.ui.sheet = null;
+    U.save();
+  };
+  A.planClear = () => { E.planClear(U.S); U.save(); };
+  A.planGo = () => {                                    // dorthin, wo es weitergeht: zum ersten Schritt, der sich beginnen lässt, sonst zum Ziel
+    const pi = E.planInfo(U.S, U.cur()); if (!pi) return;
+    const next = pi.steps.find(st => st.open) || pi.steps.find(st => !st.run) || pi.steps[0];
+    U.ui.view = 'ausbau'; U.ui.sub = next ? (next.k === 'tech' ? 'forschung' : 'gebaeude') : U.PLAN_TAB[pi.k]; U.ui.more = null; U.ui.sheet = null;
+  };
+  A.build = d => { if (say(E.build(U.S, U.cur(), d.id))) { planHit('bld', d.id); U.sfx('tap'); } };
   A.cancelBuild = d => { say(E.cancelBuild(U.S, U.cur(), +d.i)); };
-  A.research = d => { if (say(E.research(U.S, U.cur(), d.id))) U.sfx('tap'); };
+  A.research = d => { if (say(E.research(U.S, U.cur(), d.id))) { planHit('tech', d.id); U.sfx('tap'); } };
   A.cancelResearch = d => { say(E.cancelResearch(U.S, +d.i)); };
   A.cancelUnit = d => { say(E.cancelProduce(U.S, U.cur(), +d.i)); };
   A.speed = d => { say(E.speedUp(U.S, d.k, U.cur())); };
@@ -404,10 +422,20 @@
     else if (k.indexOf('s:') === 0 || k.indexOf('d:') === 0) max = E.unitInfo(U.S, p, k[0], k.slice(2)).max;
     const v = d.d === 'max' ? max : Math.max(0, Math.min(max, int(q[k]) + Number(d.d)));
     q[k] = v ? String(v) : '';
+    if (!v && U.ui.uopen === k && !U.ui.sheet) U.ui.uopen = null;       // in der Liste bis auf null heruntergezählt: Zeile klappt zu
   };
+  /* Werft und Abwehr: gleich in der Liste bauen. „+“ und „max“ öffnen die Zeile mit Stückzahl und Bauknopf; offen ist immer nur eine. */
+  const unitOpen = k => {
+    const ui = U.ui;
+    if (ui.uopen !== k) { if (ui.uopen) ui.qty[ui.uopen] = ''; ui.qty[k] = ''; }
+    ui.uopen = k; U._reveal = '.row.unit.open';
+    return E.unitInfo(U.S, U.cur(), k[0], k.slice(2)).max;
+  };
+  A.uadd = d => { const max = unitOpen(d.k), v = Math.min(max, int(U.ui.qty[d.k]) + 1); U.ui.qty[d.k] = v ? String(v) : ''; if (!v) U.ui.uopen = null; };
+  A.umax = d => { const max = unitOpen(d.k); U.ui.qty[d.k] = max >= 1 ? String(max) : ''; if (max < 1) U.ui.uopen = null; };
   A.produce = d => {
     const k = d.k + ':' + d.id, n = int(U.ui.qty[k]);
-    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.ui.sheet = null; U.toast(num(n) + '× ' + E.unitDef(d.k, d.id).name + ' in Auftrag'); U.sfx('tap'); }
+    if (say(E.produce(U.S, U.cur(), d.k, d.id, n))) { U.ui.qty[k] = ''; U.ui.uopen = null; U.ui.sheet = null; planHit(d.k === 's' ? 'ship' : 'def', d.id); U.toast(num(n) + '× ' + E.unitDef(d.k, d.id).name + ' in Auftrag'); U.sfx('tap'); }
   };
   A.prodOpen = () => { U.ui.sheet = { type: 'prod' }; };
   A.legend = () => { U.ui.legend = !U.ui.legend; };
@@ -448,10 +476,12 @@
   };
   A.info = d => {
     U.ui.sheet = d.id === 'flagg' ? { type: 'flag' } : { type: 'info', k: d.k, id: d.id };
-    if (d.id !== 'flagg' && (d.k === 'ship' || d.k === 'def')) {         // Stückzahl im Blatt: mit einem Stück anfangen, wenn es dafür reicht
-      const kind = d.k === 'ship' ? 's' : 'd', i = E.unitInfo(U.S, U.cur(), kind, d.id);
-      U.ui.qty[kind + ':' + d.id] = !i.err && i.max >= 1 ? '1' : '';
+    if (d.id !== 'flagg' && (d.k === 'ship' || d.k === 'def')) {         // Stückzahl im Blatt: die aus der Liste übernehmen, sonst mit einem Stück anfangen, wenn es dafür reicht
+      const kind = d.k === 'ship' ? 's' : 'd', k = kind + ':' + d.id, i = E.unitInfo(U.S, U.cur(), kind, d.id), keep = U.ui.uopen === k && int(U.ui.qty[k]) > 0;
+      if (U.ui.uopen && U.ui.uopen !== k) U.ui.qty[U.ui.uopen] = '';
+      if (!keep) U.ui.qty[k] = !i.err && i.max >= 1 ? '1' : '';
     }
+    U.ui.uopen = null;                                                    // die Liste darunter klappt zu, es gibt die Stückzahl nur einmal
   };
   A.missionGo = () => { const m = E.missionState(U.S); if (!m) return; const g = U.MGO[m.m.c[0]]; U.ui.view = g[0]; if (g[1]) U.ui.sub = g[1]; U.ui.more = null; if (g[0] === 'galaxie') U.ui.gview = 'system'; };
 
@@ -540,10 +570,12 @@
   A.doReset = () => { U.newGame(); U.ui.sheet = { type: 'welcome' }; };
 
   /* ================= Eingaben verdrahten ================= */
-  function patchUnit(k) {                       // Kosten, Zeit und Knopf im Blatt einer Einheit an die getippte Stückzahl anpassen
-    const S = U.S, p = U.cur(), kind = k[0], id = k.slice(2), def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), q = int(U.ui.qty[k]);
-    const meta = U.$('#unitSum'), b = U.$('#unitBtn');
-    if (meta) meta.innerHTML = U.cost(def.cost, p, Math.max(1, q)) + '<span class="t">' + ic('uhr') + U.dur(i.time * Math.max(1, q)) + '</span>';
+  function patchUnit(k) {                       // Kosten, Zeit und Knopf an die getippte Stückzahl anpassen: im Blatt einer Einheit oder in der offenen Zeile der Liste
+    const S = U.S, p = U.cur(), kind = k[0], id = k.slice(2), def = E.unitDef(kind, id), i = E.unitInfo(S, p, kind, id), q = int(U.ui.qty[k]), n = Math.max(1, q);
+    const cost = U.cost(def.cost, p, n), time = ic('uhr') + U.dur(i.time * n);
+    const row = U.ui.sheet ? null : U.$('.row.unit.open'), meta = U.$('#unitSum'), b = row ? U.$('[data-a="produce"]', row) : U.$('#unitBtn');
+    if (row) { const c = U.$('[data-uc]', row), t = U.$('[data-ut]', row); if (c) c.innerHTML = cost; if (t) t.innerHTML = time; }
+    else if (meta) meta.innerHTML = cost + '<span class="t">' + time + '</span>';
     if (b) { b.disabled = !!i.err || q < 1 || q > i.max; b.textContent = q > 1 ? num(q) + ' Stück bauen' : 'Bauen'; }
   }
   U.bind = function () {
@@ -557,6 +589,10 @@
       E.advance(U.S, Date.now());
       A[a](el.dataset, el, e);
       U.renderAll(true);
+      if (U._reveal) {                              // was gerade aufgeklappt wurde, soll ganz zu sehen sein
+        const o = document.querySelector(U._reveal), m = U.$('#main'); U._reveal = null;
+        if (o && m) { const over = o.getBoundingClientRect().bottom - m.getBoundingClientRect().bottom + 12; if (over > 0) m.scrollTop += over; }
+      }
     });
     document.addEventListener('input', e => {
       const el = e.target;
