@@ -5,7 +5,7 @@
   const E = window.SW, D = E.D, K = D.K;
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
-  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null, qtab: 'auf', swOpen: null };
+  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null, qtab: 'auf', swOpen: null, fresh: {} };
   /* Spielstand, stündliche Sicherung, ältere Sicherung (etwa ein Tag), deren Zeitstempel, ein Stand, der sich nicht laden ließ, und das Fehlerprotokoll */
   const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup', BAK2_KEY = 'sternwerk:backup2', BAK_T = 'sternwerk:backup:t', BROKEN_KEY = 'sternwerk:kaputt', ERR_KEY = 'sternwerk:fehler';
 
@@ -198,7 +198,7 @@
     else if (msgId) { el.dataset.a = 'msg'; el.dataset.id = msgId; el.insertAdjacentHTML('beforeend', '<span>Ansehen</span>'); }
     box.appendChild(el);
     U.placeToasts();
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, act ? 6000 : msgId ? 4900 : 3000);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, act ? act.ms || 6000 : msgId ? 4900 : 3000);
     return el;
   };
   /* Meldungen stehen unten: über der Tableiste, bei offenem Blatt über dessen Fußzeile.
@@ -295,7 +295,7 @@
   U.renderMain = function (force) {
     const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter, ui.qtab].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
     if (U._view !== key && ui.uopen) { ui.qty[ui.uopen] = ''; ui.uopen = null; }                           // andere Seite: die offene Werftzeile klappt zu
-    if (U._view !== key) ui.swOpen = null;                                                                 // und eine aufgewischte Nachricht auch
+    if (U._view !== key) { ui.swOpen = null; if (ui.view !== 'mehr' || ui.more !== 'nachrichten') ui.fresh = {}; }      // und eine aufgewischte Nachricht auch; die Punkte für „neu“ gelten für einen Besuch der Liste, über ihre Filter hinweg
     const main = $('#main'), html = U.views[U.ui.view]();
     if (html === U._main && !force) return;
     if (!force && (typing(main) || U.dragging)) return;      // nicht unter den Fingern neu zeichnen
@@ -371,8 +371,23 @@
       full.forEach(el => { const k = el.dataset.full; setText(el, p.res[k] >= r.cap[k] ? 'voll' : r.prod[k] > 0 ? U.dur((r.cap[k] - p.res[k]) / r.prod[k] * 3600e3) : 'nie'); });
     }
   };
+  /* Gesehen ist gelesen. Vor dem Zeichnen wird vermerkt, was der Spieler jetzt vor sich hat: die Nachrichtenliste (alles, was ihr Filter
+     zeigt, auch die älteren hinter „ältere zeigen“) und die Zeilen im Blatt „Während du weg warst“. Jede Zeile sagt, worum es geht, also muss
+     niemand eine Nachricht öffnen, nur damit sie als gelesen gilt. Das geschieht hier und nicht in den Ansichten, damit die Zahl am
+     Briefumschlag schon im selben Bild stimmt. ui.fresh merkt sich, was in der Liste eben erst gesehen wurde: Diese Zeilen behalten ihren
+     Punkt, solange die Liste offen ist. */
+  U.markSeen = function () {
+    const ui = U.ui, S = U.S, sh = ui.sheet;
+    if (ui.view === 'mehr' && ui.more === 'nachrichten') {
+      const f = ui.filter, fresh = ui.fresh || (ui.fresh = {});
+      for (const m of S.msgs) if (!m.read && !m.seen && (f === 'alle' || U.msgCat(m) === f)) { m.seen = true; fresh[m.id] = 1; S._dirty = true; }
+    }
+    if (sh && sh.type === 'away' && Array.isArray(sh.news) && sh.news.length) {
+      for (const m of S.msgs) if (!m.seen && sh.news.indexOf(m.id) >= 0) { m.seen = true; S._dirty = true; }
+    }
+  };
   U.renderAll = function (force) {
-    U.planCheck();
+    U.planCheck(); U.markSeen();
     U.renderHeader(); U.renderTabs(); U.renderMain(force); U.renderSheet(force); U.patchLive(); U.placeToasts();
   };
   /* Bauplan: einmal melden, sobald nichts mehr fehlt */
@@ -460,11 +475,11 @@
   };
 
   /* ---------- Takt ---------- */
-  let ticks = 0, hiddenAt = 0;
+  let ticks = 0;
   U.tick = function () {
     if (!U.S) return;
     try {
-      if (Date.now() - U.S.t > 3 * 60e3 && !U.ui.sheet) { U.catchUp(); U.renderAll(true); return; }   // Gerät hat geschlafen
+      if (Date.now() - U.S.t > 3 * 60e3) { const had = U.ui.sheet; U.catchUp(); U.renderAll(U.ui.sheet !== had); return; }   // Gerät hat geschlafen
       E.advance(U.S, Date.now());
       flushLog();
       U.renderAll();
@@ -472,16 +487,37 @@
       if (++ticks % 5 === 0) { U.save(); if (U.drawWerk) U.drawWerk(); }      // Füllstände in der Werksansicht nachziehen
     } catch (e) { U.fail(e, 'Takt'); }
   };
-  /* Nach längerer Abwesenheit: alles nachrechnen und zusammenfassen statt mit Meldungen zu überschütten */
+  /* Nach einer Abwesenheit: aufholen, Routine-Meldungen zum Schichtbericht bündeln (world2.js) und alles Neue im Blatt
+     „Während du weg warst“ zeigen. Was dort steht, gilt als gesehen (U.markSeen vermerkt es, sobald das Blatt wirklich gezeigt wird):
+     Niemand soll morgens ein Dutzend Meldungen einzeln antippen müssen.
+     War beim Weggehen ein Blatt offen (ein Bericht, eine halb zusammengestellte Flotte), bleibt es stehen; das Blatt zur Abwesenheit
+     kommt dann, sobald es geschlossen wird. Ohne Abwesenheit ist das hier ein gewöhnlicher Rechenschritt. */
   U.catchUp = function () {
-    const S = U.S, now = Date.now(), away = now - S.t;
+    const S = U.S, now = Date.now(), away = now - S.t, wasAway = away > 3 * 60e3;
     const before = {}; for (const k of D.RES) before[k] = S.planets.reduce((a, p) => a + p.res[k], 0);
-    const unread0 = E.unread(S);
+    const id0 = S.nextId, t0 = S.t;
     E.advance(S, now);
-    const log = flushLog(away > 3 * 60e3);
-    if (away > 3 * 60e3 && !S.intro) {
+    if (wasAway) E.foldAway(S, id0, t0);
+    const log = flushLog(wasAway);
+    if (wasAway && !S.intro) {
       const diff = {}; for (const k of D.RES) diff[k] = S.planets.reduce((a, p) => a + p.res[k], 0) - before[k];
-      U.ui.sheet = { type: 'away', away: away, diff: diff, log: log.filter(l => l.type === 'bau' || l.type === 'forschung').slice(-8), news: E.unread(S) - unread0 };
+      const sheet = { type: 'away', away: away, diff: diff, log: log.filter(l => l.type === 'bau' || l.type === 'forschung').slice(-8), news: S.msgs.filter(m => m.id >= id0 && !m.read && !m.seen).map(m => m.id) };
+      const cur = U.ui.sheet;
+      if (!cur || cur.type === 'away') U.ui.sheet = sheet;
+      else if (!cur.back || cur.back.type === 'away') cur.back = sheet;
+    }
+  };
+  /* Worum es in einer Nachricht geht, für Listen: der erste Satz, bei sehr kurzem ersten Satz auch der zweite */
+  U.gist = function (m) {
+    const b = String(m.body || '');
+    if (m.data && m.data.kind === 'digest') return b;
+    let end = 0;
+    for (;;) {
+      const i = b.slice(end).search(/[.!?](\s|$)/);
+      if (i < 0) return b;
+      end += i + 1;
+      if (end >= 36 || end >= b.length) return b.slice(0, end);
+      end++;
     }
   };
   function boot(hot) {
@@ -493,8 +529,8 @@
     U.save();
     setInterval(U.tick, 1000);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { hiddenAt = Date.now(); U.save(); }
-      else if (U.S) { if (hiddenAt && Date.now() - hiddenAt > 3 * 60e3 && !U.ui.sheet) U.catchUp(); else E.advance(U.S, Date.now()); U.renderAll(true); }
+      if (document.hidden) U.save();
+      else if (U.S) { U.catchUp(); U.renderAll(true); }
     });
     window.addEventListener('pagehide', U.save);
     window.addEventListener('resize', U.drawCanvases);

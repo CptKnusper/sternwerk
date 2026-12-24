@@ -8,7 +8,7 @@
   'use strict';
   const D = {};
 
-  D.VERSION = '1.7.0';
+  D.VERSION = '1.7.1';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -38,7 +38,8 @@
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
     systems: 60, positions: 8, deepPos: 9, bossPos: 10, invPos: 11, homeSys: 6, homePos: 4,   // bossPos, invPos: Scheinplätze für Bossflotte und Schwarm der Invasion
-    msgMax: 80
+    msgMax: 80,
+    foldMin: 3                                                // ab so vielen Routine-Meldungen während einer Abwesenheit entsteht ein Schichtbericht
   };
 
   /* ---------- Gebäude ---------- */
@@ -318,10 +319,10 @@
 
   /* ---------- Zufallsereignisse ---------- */
   D.EVENTS = [
-    { id: 'solar',    w: 20, mins: 30, key: 'solar', mult: 1.4, global: true, t: 'Sonneneruption', d: 'Alle Solarfelder liefern 30 Minuten lang 40 % mehr Energie.' },
-    { id: 'erzader',  w: 20, mins: 45, key: 'erz',   mult: 1.3, t: 'Erzader entdeckt', d: 'Die Erzminen auf {p} fördern 45 Minuten lang 30 % mehr.' },
-    { id: 'silfund',  w: 15, mins: 45, key: 'sil',   mult: 1.3, t: 'Reine Silikatschicht', d: 'Das Silikatwerk auf {p} fördert 45 Minuten lang 30 % mehr.' },
-    { id: 'gaswolke', w: 15, mins: 45, key: 'he3',   mult: 1.4, t: 'Heliumwolke', d: 'Die He-3-Sammler auf {p} fördern 45 Minuten lang 40 % mehr.' },
+    { id: 'solar',    w: 20, mins: 30, key: 'solar', mult: 1.4, global: true, t: 'Sonneneruption', d: 'Alle Solarfelder liefern 30 Minuten lang 40\u00a0% mehr Energie.' },
+    { id: 'erzader',  w: 20, mins: 45, key: 'erz',   mult: 1.3, t: 'Erzader entdeckt', d: 'Die Erzminen auf {p} fördern 45 Minuten lang 30\u00a0% mehr.' },
+    { id: 'silfund',  w: 15, mins: 45, key: 'sil',   mult: 1.3, t: 'Reine Silikatschicht', d: 'Das Silikatwerk auf {p} fördert 45 Minuten lang 30\u00a0% mehr.' },
+    { id: 'gaswolke', w: 15, mins: 45, key: 'he3',   mult: 1.4, t: 'Heliumwolke', d: 'Die He-3-Sammler auf {p} fördern 45 Minuten lang 40\u00a0% mehr.' },
     { id: 'meteor',   w: 15, t: 'Meteoritenschauer', d: 'Über {p} ist ein Trümmerfeld entstanden. Ein Bergungsschiff kann es einsammeln.' },
     { id: 'haendler', w: 15, t: 'Wanderhändler', d: 'Ein Wanderhändler hat angedockt und bleibt 45 Minuten (Mehr → Händler).' }
   ];

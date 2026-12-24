@@ -54,6 +54,10 @@ const acts = {
     if (!(m.n.welt <= K.markWorlds && m.min.trm >= K.markTrmMin && m.min.beute >= K.markLootMin)) throw new Error('Kartenzeichen: ' + JSON.stringify(m.n) + JSON.stringify(m.min));
     const w = E.wayList(s); for (const x of w) if ([0, 1, 2].indexOf(x.st) < 0) throw new Error('Wegweiser: ' + x.w.id + ' ' + x.st);
     E.swapInfo(s); if (!(E.claimable(s) >= 0)) throw new Error('claimable'); return { ok: true }; },
+  fold: () => { const n0 = s.msgs.length, r = E.foldAway(s, rnd() < 0.7 ? s.nextId - Math.floor(rnd() * 60) : junkNum(), s.t - 3600e3);      // Schichtbericht über die letzten Meldungen
+    if (r.n && (s.msgs.length !== n0 - r.n + 1 || s.msgs[0] !== r.digest || r.digest.data.items.reduce((a, i) => a + i.n, 0) !== r.n)) throw new Error('Schichtbericht zählt falsch: ' + r.n + ' / ' + n0 + ' → ' + s.msgs.length);
+    for (let i = 1; i < s.msgs.length; i++) if (s.msgs[i].id >= s.msgs[i - 1].id) throw new Error('Nachrichten nicht mehr nach Nummer geordnet bei ' + i);
+    if (!(E.unread(s) >= 0 && E.unread(s) <= s.msgs.length)) throw new Error('unread'); return { ok: true }; },
   gift: () => { const p = pick(s.planets); p.res.erz += 2e5; p.res.sil += 2e5; p.res.he3 += 1e5; s.relikte += 3; return { ok: true }; },       // damit das Spiel vorankommt
 };
 const names = Object.keys(acts);

@@ -68,6 +68,12 @@ Seit Version 1.7:
 - Nachrichten: nach links wischen löscht, „Rückgängig“ holt zurück.
 - Vier neue Erfolge für erfüllte Kontrakte und erreichte Dienstgrade.
 
+Seit Version 1.7.1:
+
+- Schichtbericht: Was während einer Abwesenheit geschieht und weder eine Entscheidung braucht noch einen Verlust meldet (Zufallsereignisse, ein Händler oder eine Bossflotte, die schon wieder fort sind, Erfolgsmeldungen der Daueraufträge), wird zu einer einzigen Nachricht gebündelt (`E.foldAway`, ab drei Meldungen; gleiche Meldungen zusammengezählt, Beute und Verluste summiert). Überfälle, Niederlagen, Entscheidungen und alles, was noch eine Gelegenheit ist, bleiben einzeln. Die Warnung vor einem Angriff verschwindet, sobald der Kampfbericht da ist.
+- Nachrichtenliste: Kurzfassung in jeder Zeile; gesehen gilt als gelesen (`seen` neben `read`, vermerkt von `U.markSeen` vor dem Zeichnen); „Leeren“ löscht alles, was der Filter zeigt, mit „Rückgängig“.
+- Das Blatt „Während du weg warst“ zeigt gleich, was eingegangen ist. War beim Weggehen ein anderes Blatt offen, bleibt es stehen, und das Blatt zur Abwesenheit kommt beim Schließen.
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.

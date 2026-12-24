@@ -107,6 +107,7 @@
     weg: '<path d="M12 21V3.500M12 5h6l2.500 2.500L18 10h-6M12 12H7l-2.500 2.500L7 17h5"/>',
     tausch: '<path d="M4 8h15l-3.500-3.500M20 16H5l3.500 3.500"/>',
     loeschen: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.500 10.500v6M13.500 10.500v6"/>',
-    beute: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>'
+    beute: '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>',
+    bericht: '<path d="M9 3.500h6v3H9zM9 5H5.500v16h13V5H15M8.500 11h7M8.500 14.500h7M8.500 18h4"/>'      // Schichtbericht
   };
 })(typeof self !== 'undefined' ? self : this);

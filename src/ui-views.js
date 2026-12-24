@@ -502,25 +502,31 @@
   /* ================= Mehr ================= */
   const MORE = {};
   const CAT = { kampf: 'kampf', alarm: 'kampf', spio: 'flotte', flotte: 'flotte', expedition: 'flotte', ereignis: 'ereignis', system: 'ereignis' };
+  U.msgCat = m => CAT[m.type];
   const MSG_ICON = { kampf: 'waffen', alarm: 'alarm', spio: 'spio', flotte: 't_flotte', expedition: 'tief', ereignis: 'en', system: 'funk' };
   /* Unterseiten geben entweder HTML zurück oder { head, body }: head bleibt mit der Titelleiste oben stehen. */
   MORE.nachrichten = function () {
     const S = U.S, f = U.ui.filter;
     const head = '<div class="chips fbar">' +
-      [['alle', 'Alle'], ['kampf', 'Kämpfe'], ['flotte', 'Flotten'], ['ereignis', 'Ereignisse']].map(c => '<button class="chip" data-a="filter" data-v="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('') +
-      (E.unread(S) ? '<button class="chip" data-a="readAll">Alle gelesen</button>' : '') + '</div>';
+      [['alle', 'Alle'], ['kampf', 'Kämpfe'], ['flotte', 'Flotten'], ['ereignis', 'Ereignisse']].map(c => '<button class="chip" data-a="filter" data-v="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('') + '</div>';
     const list = S.msgs.filter(m => f === 'alle' || CAT[m.type] === f);
-    if (!list.length) return { head: head, body: '<p class="empty">Hier ist noch nichts eingegangen.</p>' };
-    const cap = U.ui.msgAll ? list.length : 40;
+    if (!list.length) return { head: head, body: '<p class="empty">' + (f === 'alle' || !S.msgs.length ? 'Keine Nachrichten.' : 'Keine Nachrichten in dieser Auswahl.') + '</p>' };
+    const cap = U.ui.msgAll ? list.length : 40, fresh = U.ui.fresh || {};      // was eben erst gesehen wurde, trägt für diesen Besuch einen Punkt (U.markSeen, ui-core.js)
+    const act = '<button class="btn ghost sm" data-a="delAll" aria-label="' + (list.length === 1 ? 'Die angezeigte Nachricht löschen' : 'Alle ' + list.length + ' angezeigten Nachrichten löschen') + '">' + ic('loeschen') + 'Leeren</button>';
     let h = '';
     /* Jede Zeile lässt sich nach links wischen (ui-sheets.js): Dahinter liegt „Löschen“. Solange die Zeile zu ist, bleibt der Knopf dahinter auch für Vorleser verborgen;
        „Nachricht löschen“ steht für alle, die nicht wischen, im geöffneten Blatt. */
     for (const m of list.slice(0, cap)) h += '<div class="swr' + (U.ui.swOpen === m.id ? ' open' : '') + '" data-sw="' + m.id + '">' +
       '<button class="swr-del" data-a="delMsg" data-id="' + m.id + '" tabindex="-1" aria-hidden="' + (U.ui.swOpen !== m.id) + '" aria-label="Nachricht löschen: ' + esc(m.title) + '"><span>' + ic('loeschen') + 'Löschen</span></button>' +
-      '<button class="row tap cmp q' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span></span>' +
-      '<span class="when">' + U.clock(m.t) + '</span></button></div>';
+      U.msgRow(m, !m.read && !!fresh[m.id]) + '</div>';
     if (list.length > cap) h += '<div class="act-row"><button class="btn ghost" data-a="msgAll">' + (list.length - cap) + ' ältere zeigen</button></div>';
-    return { head: head, body: (S.settings.swiped ? '' : '<p class="tip">' + ic('loeschen') + 'Nach links wischen löscht eine Nachricht.</p>') + h };
+    return { head: head, act: act, body: (S.settings.swiped ? '' : '<p class="tip">' + ic('loeschen') + 'Nach links wischen löscht eine Nachricht.</p>') + h };
+  };
+  /* Zeile einer Nachricht: Symbol, Titel, Kurzfassung, Uhrzeit. Auch das Blatt „Während du weg warst“ benutzt sie. */
+  U.msgRow = function (m, dot, attrs) {
+    const g = U.gist(m);
+    return '<button class="row tap cmp q' + (dot ? ' msg-unread' : '') + '" data-a="msg" data-id="' + m.id + '"' + (attrs || '') + '><span class="ico sm">' + ic(m.data && m.data.kind === 'digest' ? 'bericht' : MSG_ICON[m.type] || 'funk') + '</span>' +
+      '<span class="grow"><span class="ttl">' + esc(m.title) + '</span>' + (g ? '<span class="sub c2">' + esc(g) + '</span>' : '') + '</span><span class="when">' + U.clock(m.t) + '</span></button>';
   };
   /* Die Seite „Aufträge“ (Laufbahn, Kontrakte, Tagesaufträge, Wegweiser) steht in ui-quest.js */
   MORE.haendler = function () {
@@ -654,7 +660,9 @@
       sec('Kontrakte', 'Unter Mehr, Aufträge stehen immer drei Kontrakte, ab Dienstgrad 5 vier. Sie richten sich nach deinem Stand: eine Mine ausbauen, forschen, Schiffe bauen, ein stärkeres Piratennest schlagen, Trümmer bergen. Eine Frist gibt es nicht. Für jeden abgeholten rückt ein neuer nach. Die Belohnung wächst mit deiner Förderung, ist aber nie höher als die Hälfte dessen, was das Ziel selbst kostet. Passt dir ein Kontrakt nicht, tippe ihn an und tausche ihn: einmal am Tag frei, danach für ein Relikt. Ist die Auftragskette durch, steht auf der Basis der Kontrakt, der am weitesten ist.') +
       sec('Wegweiser', 'Der dritte Reiter unter Mehr, Aufträge. Wegweiser sind einmalige Aufgaben, die zu Dingen führen, die man leicht übersieht: Flaggschiff, Module, Offiziere, Flottenvorlagen, Daueraufträge, Diplomatie, Megaprojekte, die Sicherung des Spielstands. Sie erscheinen, sobald dein Werk so weit ist. „Zeigen“ führt an die richtige Stelle. Hast du etwas davon schon getan, wartet die Belohnung bereits.') +
       sec('Meldungen', 'Kurze Meldungen erscheinen unten über der Tableiste und verschwinden von selbst. Sie verdecken keine Schaltfläche: Was darunter liegt, lässt sich weiter antippen. Nur Meldungen mit „Ansehen“ oder „Rückgängig“ sind selbst ein Knopf.') +
-      sec('Nachrichten löschen', 'Wisch eine Nachricht in der Liste nach links: Ein kurzer Zug legt „Löschen“ frei, ein weiter Zug löscht beim Loslassen sofort. Ein paar Sekunden lang holt „Rückgängig“ sie zurück. Wer nicht wischen mag, findet „Nachricht löschen“ auch im geöffneten Bericht.') +
+      sec('Nachrichten', 'Jede Zeile der Liste sagt gleich, worum es geht. Öffnen musst du eine Nachricht nur, wenn du mehr wissen willst, etwa den Kampfverlauf. Was du in der Liste oder im Blatt „Während du weg warst“ gesehen hast, gilt als gelesen: Die Zahl am Briefumschlag verschwindet von selbst. Der gelbe Punkt zeigt, was seit deinem letzten Blick neu ist.') +
+      sec('Schichtbericht', 'Warst du länger weg, fasst das Spiel alles zusammen, was keine Entscheidung braucht und keinen Verlust meldet: Erzadern, Sonneneruptionen, einen Wanderhändler oder eine Bossflotte, die schon wieder fort sind, und die Erfolgsmeldungen deiner Daueraufträge. Daraus wird eine einzige Nachricht, gleiche Meldungen zusammengezählt. Überfälle, Niederlagen und Entscheidungen bleiben einzeln stehen. Die Warnung vor einem Angriff verschwindet, sobald der Kampfbericht da ist.') +
+      sec('Nachrichten löschen', 'Wisch eine Nachricht in der Liste nach links: Ein kurzer Zug legt „Löschen“ frei, ein weiter Zug löscht beim Loslassen sofort. „Leeren“ oben rechts löscht alles, was die Liste gerade zeigt, mit einem Filter also nur diese Sorte. Ein paar Sekunden lang holt „Rückgängig“ das Gelöschte zurück. Wer nicht wischen mag, findet „Nachricht löschen“ auch im geöffneten Bericht.') +
       sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge, Kontrakte und jeden neuen Dienstgrad. Damit schließt du laufende Bauten und Forschungen sofort ab, heuerst Offiziere an oder kaufst beim Wanderhändler ein.');
   };
   U.MORE = MORE;
@@ -664,7 +672,7 @@
     const S = U.S, ui = U.ui;
     if (ui.more && MORE[ui.more]) {                     // Unterseite: Titelleiste mit Zurück bleibt oben stehen
       const r = MORE[ui.more](), head = r && r.head ? r.head : '', body = r && r.body != null ? r.body : r;
-      return '<div class="sticky"><div class="pbar"><button class="nav-b" data-a="more" data-v="" aria-label="Zurück zur Übersicht">' + ic('back') + '</button><h2>' + TITLE[ui.more] + '</h2></div>' + head + '</div>' + body;
+      return '<div class="sticky"><div class="pbar"><button class="nav-b" data-a="more" data-v="" aria-label="Zurück zur Übersicht">' + ic('back') + '</button><h2>' + TITLE[ui.more] + '</h2>' + (r && r.act ? r.act : '') + '</div>' + head + '</div>' + body;
     }
     const un = E.unread(S), cl = E.claimable(S), ach = E.achOpen(S);
     /* Marke an der Kachel: eine Zahl, wenn etwas zu zählen ist, sonst ein Punkt. Was sie bedeutet, steht für Vorleser im Namen der Kachel. */

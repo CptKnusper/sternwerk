@@ -201,7 +201,8 @@
     (s._log || (s._log = [])).push(e); s._dirty = true;
   }
   function stat(s, key, n) { s.stats[key] = (s.stats[key] || 0) + (n == null ? 1 : n); }
-  E.unread = s => s.msgs.reduce((a, m) => a + (m.read ? 0 : 1), 0);
+  /* read: geöffnet. seen: in der Liste oder im Bericht nach der Abwesenheit gesehen, ohne sie zu öffnen. Beides zählt als erledigt. */
+  E.unread = s => s.msgs.reduce((a, m) => a + (m.read || m.seen ? 0 : 1), 0);
 
   /* ---------- Gebäude ---------- */
   E.queuedLvl = (p, id) => (p.bld[id] || 0) + p.bq.filter(q => q.id === id).length;

@@ -612,6 +612,22 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .lg .ring { width: 11px; height: 11px; border: 2px solid var(--alarm); }
 @media (prefers-reduced-motion: reduce) { .swr > .row, .swr.gone, .swr-del span { transition: none; } }
 
+/* ---------- Version 1.7.1: Nachrichten mit Kurzfassung, Schichtbericht ---------- */
+.row[data-a="msg"] { align-items: flex-start; }
+.row[data-a="msg"] .ico { margin-top: 1px; }
+.row[data-a="msg"] .when { margin-top: 3px; }
+.row[data-a="msg"] .sub { margin-top: 1px; }
+.pbar .btn { flex: none; gap: 6px; }
+.pbar .btn .ic { width: 16px; height: 16px; }
+.away-n { margin-top: 2px; border-top: 1px solid var(--hair); }
+.away-n .sub.c2 { -webkit-line-clamp: 4; }
+.dg { margin: 10px 0 12px; border-top: 1px solid var(--hair); }
+.dg-i { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.dg-n { flex: none; width: 30px; color: var(--signal); font-weight: 600; text-align: right; }
+.dg-i .ttl { font-weight: 600; }
+.dg-i .sub { color: var(--mute); font-size: 14.5px; line-height: 1.3; margin-top: 1px; }
+.dg-i .when { margin-top: 2px; white-space: normal; }
+
 </style>
 </head>
 <body>
@@ -712,6 +728,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 <symbol id="i-tausch" viewBox="0 0 24 24"><path d="M4 8h15l-3.500-3.500M20 16H5l3.500 3.500"/></symbol>
 <symbol id="i-loeschen" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13M10.500 10.500v6M13.500 10.500v6"/></symbol>
 <symbol id="i-beute" viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/></symbol>
+<symbol id="i-bericht" viewBox="0 0 24 24"><path d="M9 3.500h6v3H9zM9 5H5.500v16h13V5H15M8.500 11h7M8.500 14.500h7M8.500 18h4"/></symbol>
 <symbol id="m-sonde" viewBox="0 0 200 64"><path class="m-ln" d="M92,32L70,32"/><path class="m-h2" d="M63,28.5h8v7h-8Z"/><path class="m-gl" d="M94,23L98,6L108,6L104,23Z"/><path class="m-gl" d="M94,41L98,58L108,58L104,41Z"/><path class="m-ln" d="M96,14.5L106,14.5M96,49.5L106,49.5M99,23L103,6M99,41L103,58"/><path class="m-h1" d="M91,28L95,23L105,23L109,28L109,36L105,41L95,41L91,36Z"/><path class="m-h3" d="M109,29L113,27.5L113,36.5L109,35Z"/><path class="m-h2" d="M117,19Q108,32 117,45L120.5,45Q112.5,32 120.5,19Z"/><path class="m-ln" d="M113,32L126,32"/><path class="m-li" d="M125.3,32a1.7,1.7 0 1 0 3.4,0a1.7,1.7 0 1 0 -3.4,0Z"/><path class="m-li" d="M97.6,32a2.4,2.4 0 1 0 4.8,0a2.4,2.4 0 1 0 -4.8,0Z"/><path class="m-bl" d="M62.7,27.6a1.3,1.3 0 1 0 2.6,0a1.3,1.3 0 1 0 -2.6,0Z"/></symbol>
 <symbol id="m-kurier" viewBox="0 0 200 64"><path class="m-ex" d="M42,30.700000000000003L24,34.2L42,37.7Z"/><path class="m-ln" d="M108,25.5L108,15M103,15L113,15"/><path class="m-h2" d="M64,25.5h62v5.5h-62Z"/><path class="m-c1" d="M70,31.5h23v13.5h-23Z"/><path class="m-c2" d="M95,31.5h23v13.5h-23Z"/><path class="m-ln" d="M77.7,31.5L77.7,45M85.3,31.5L85.3,45M102.7,31.5L102.7,45M110.3,31.5L110.3,45"/><path class="m-h1" d="M66,22L50,24L46,28L46,40.5L50,44.5L66,44.5Z"/><path class="m-h1" d="M156,36L151,28L141,24L124,24L124,43L147,43L154,40.5Z"/><path class="m-gl" d="M149.5,29.5L141,26.2L130,26.2L130,31.5L150.8,32.3Z"/><path class="m-ln" d="M124,35.5L153.5,36"/><path class="m-ac" d="M50,33.4h14v1.6h-14Z"/><path class="m-en" d="M41,28.5h5.5v11.5h-5.5Z"/><path class="m-li" d="M106.8,14.4a1.2,1.2 0 1 0 2.4,0a1.2,1.2 0 1 0 -2.4,0Z"/></symbol>
 <symbol id="m-wespe" viewBox="0 0 200 64"><path class="m-ex" d="M48,29.200000000000003L28,32.2L48,35.2Z"/><path class="m-gn" d="M140,33.6L162,33.6"/><path class="m-h2" d="M98,25.5L72,7L63,7L84,25.5Z"/><path class="m-h2" d="M95,37.5L80,51L73,51L84,38Z"/><path class="m-h1" d="M152,32.5L128,27L112,25L100,24.5L86,28L72,22.5L58,23.5L52,27.5L52,37L58,41L72,42L86,36.5L104,38.5L128,37Z"/><path class="m-ac" d="M61,23.3L64.5,23L64.5,41.6L61,41.2ZM67.5,22.8L71,22.6L71,42L67.5,41.8Z"/><path class="m-gl" d="M126,27.6L112,25.8L103,25.6L107,30L124,30.6Z"/><path class="m-ln" d="M86,28L86,36.5M112,25.2L110,38.4"/><path class="m-en" d="M47,28h5.5v8.5h-5.5Z"/><path class="m-li" d="M63.3,7.6a1.2,1.2 0 1 0 2.4,0a1.2,1.2 0 1 0 -2.4,0Z"/></symbol>
@@ -771,7 +788,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   'use strict';
   const D = {};
 
-  D.VERSION = '1.7.0';
+  D.VERSION = '1.7.1';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -801,7 +818,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
     systems: 60, positions: 8, deepPos: 9, bossPos: 10, invPos: 11, homeSys: 6, homePos: 4,   // bossPos, invPos: Scheinplätze für Bossflotte und Schwarm der Invasion
-    msgMax: 80
+    msgMax: 80,
+    foldMin: 3                                                // ab so vielen Routine-Meldungen während einer Abwesenheit entsteht ein Schichtbericht
   };
 
   /* ---------- Gebäude ---------- */
@@ -1081,10 +1099,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 
   /* ---------- Zufallsereignisse ---------- */
   D.EVENTS = [
-    { id: 'solar',    w: 20, mins: 30, key: 'solar', mult: 1.4, global: true, t: 'Sonneneruption', d: 'Alle Solarfelder liefern 30 Minuten lang 40 % mehr Energie.' },
-    { id: 'erzader',  w: 20, mins: 45, key: 'erz',   mult: 1.3, t: 'Erzader entdeckt', d: 'Die Erzminen auf {p} fördern 45 Minuten lang 30 % mehr.' },
-    { id: 'silfund',  w: 15, mins: 45, key: 'sil',   mult: 1.3, t: 'Reine Silikatschicht', d: 'Das Silikatwerk auf {p} fördert 45 Minuten lang 30 % mehr.' },
-    { id: 'gaswolke', w: 15, mins: 45, key: 'he3',   mult: 1.4, t: 'Heliumwolke', d: 'Die He-3-Sammler auf {p} fördern 45 Minuten lang 40 % mehr.' },
+    { id: 'solar',    w: 20, mins: 30, key: 'solar', mult: 1.4, global: true, t: 'Sonneneruption', d: 'Alle Solarfelder liefern 30 Minuten lang 40\u00a0% mehr Energie.' },
+    { id: 'erzader',  w: 20, mins: 45, key: 'erz',   mult: 1.3, t: 'Erzader entdeckt', d: 'Die Erzminen auf {p} fördern 45 Minuten lang 30\u00a0% mehr.' },
+    { id: 'silfund',  w: 15, mins: 45, key: 'sil',   mult: 1.3, t: 'Reine Silikatschicht', d: 'Das Silikatwerk auf {p} fördert 45 Minuten lang 30\u00a0% mehr.' },
+    { id: 'gaswolke', w: 15, mins: 45, key: 'he3',   mult: 1.4, t: 'Heliumwolke', d: 'Die He-3-Sammler auf {p} fördern 45 Minuten lang 40\u00a0% mehr.' },
     { id: 'meteor',   w: 15, t: 'Meteoritenschauer', d: 'Über {p} ist ein Trümmerfeld entstanden. Ein Bergungsschiff kann es einsammeln.' },
     { id: 'haendler', w: 15, t: 'Wanderhändler', d: 'Ein Wanderhändler hat angedockt und bleibt 45 Minuten (Mehr → Händler).' }
   ];
@@ -1501,7 +1519,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     (s._log || (s._log = [])).push(e); s._dirty = true;
   }
   function stat(s, key, n) { s.stats[key] = (s.stats[key] || 0) + (n == null ? 1 : n); }
-  E.unread = s => s.msgs.reduce((a, m) => a + (m.read ? 0 : 1), 0);
+  /* read: geöffnet. seen: in der Liste oder im Bericht nach der Abwesenheit gesehen, ohne sie zu öffnen. Beides zählt als erledigt. */
+  E.unread = s => s.msgs.reduce((a, m) => a + (m.read || m.seen ? 0 : 1), 0);
 
   /* ---------- Gebäude ---------- */
   E.queuedLvl = (p, id) => (p.bld[id] || 0) + p.bq.filter(q => q.id === id).length;
@@ -2254,7 +2273,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const rest = d.erz + d.sil >= 2;
     if (!rest) delete s.debris[k];
     stat(s, 'recycledRuns'); stat(s, 'recycled', e + si);
-    msg(s, 'flotte', 'Trümmerfeld ' + coord(f.to) + ' abgebaut', 'Geborgen: ' + fmt(e) + ' Erz und ' + fmt(si) + ' Silikat.' + (rest ? ' Es ist noch etwas übrig.' : ''));
+    msg(s, 'flotte', 'Trümmerfeld ' + coord(f.to) + ' abgebaut', 'Geborgen: ' + fmt(e) + ' Erz und ' + fmt(si) + ' Silikat.' + (rest ? ' Es ist noch etwas übrig.' : ''),
+      f.order ? { kind: 'haul', order: f.order, got: { erz: e, sil: si, he3: 0 } } : undefined);
     back(s, f, T);
   }
 
@@ -2266,7 +2286,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (n.k === 'wrack') {
       const got = takeLoot(s, f, n.r, 1), left = n.r[0] + n.r[1] + n.r[2];
       stat(s, 'looted', got.erz + got.sil + got.he3);
-      msg(s, 'flotte', 'Außenposten geplündert ' + co, 'Niemand zu Hause. Mitgenommen: ' + lootText(got) + '.' + (left >= 3 ? ' Es liegt noch mehr dort. Bring beim nächsten Mal mehr Laderaum mit.' : ''));
+      msg(s, 'flotte', 'Außenposten geplündert ' + co, 'Niemand zu Hause. Mitgenommen: ' + lootText(got) + '.' + (left >= 3 ? ' Es liegt noch mehr dort. Bring beim nächsten Mal mehr Laderaum mit.' : ''),
+        f.order ? { kind: 'haul', order: f.order, got: got } : undefined);
       if (left < 3) delete s.npc[k];
       return back(s, f, T);
     }
@@ -2279,6 +2300,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     n.spy = null;
     const data = { kind: 'battle', co: f.to, name: n.n, lvl: lvl, r: r, debris: deb };
     if (fixed) data.fixed = fixed;
+    if (f.order) data.order = f.order;                    // Flug eines Dauerauftrags (für den Schichtbericht, world2.js)
     if (r.winner === 'att') {
       data.loot = takeLoot(s, f, n.r, K.lootShare);
       n.b = (n.b || 0) + 1;
@@ -2597,10 +2619,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const fl = fleetForBudget(o.budget), p = o.target, from = o.from || raidOrigin(s, p);
     o.delay += Math.min(10, s.tech.radar || 0) * 2 * MIN;                 // Tiefenradar: Angreifer werden früher entdeckt
     o.delay += E.hooks.raidDelay ? E.hooks.raidDelay(s) : 0;              // Tiefraumohr. Muss vor dem Start der Flotte stehen: Sonst nennt die Meldung eine Frist, die der Angriff nicht einhält.
-    s.fleets.push({ id: s.nextId++, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, from: from, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
+    const fid = s.nextId++;
+    s.fleets.push({ id: fid, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, from: from, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
     const who = D.FACTION[o.src] ? 'Eine Flotte ' + D.FACTION[o.src].adj : o.src === 'inv' ? 'Ein Verband der Stillen' : 'Eine Piratenflotte';
     msg(s, 'alarm', 'Angriff auf ' + p.name + ' im Anflug',
-      who + ' aus System ' + from[0] + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Die rote Leiste oben zeigt die Lage: Dort kannst du mit Schiffen und Fracht ausweichen. Sonst gib die Rohstoffe vorher aus oder verstärke die Abwehr.', { kind: 'raid', pid: p.id });
+      who + ' aus System ' + from[0] + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Die rote Leiste oben zeigt die Lage: Dort kannst du mit Schiffen und Fracht ausweichen. Sonst gib die Rohstoffe vorher aus oder verstärke die Abwehr.', { kind: 'raid', pid: p.id, fid: fid });
   }
   function retaliate(s, n, f, T, lvl) {
     s.hostility[n.f] = Math.min(5, (s.hostility[n.f] || 0) + 1);
@@ -2639,6 +2662,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       title = 'Angriff abgewehrt: ' + p.name;
       body = who + ' sind an deiner Verteidigung gescheitert.' + (data.debris.erz + data.debris.sil > 0 ? ' Über dem Planeten treibt jetzt ein Trümmerfeld.' : '');
     }
+    /* Die Warnung „im Anflug“ hat ausgedient, sobald der Bericht da ist: Zwei Nachrichten für einen Überfall sind eine zu viel.
+       Warnungen aus älteren Spielständen kennen ihre Flotte nicht; sie gehen, wenn auf den Planeten sonst nichts mehr zuläuft. */
+    const more = s.fleets.some(x => x.own === 'n' && x.st === 'hin' && x.tpid === p.id);
+    s.msgs = s.msgs.filter(m => !(m.data && m.data.kind === 'raid' && (m.data.fid === f.id || (m.data.fid == null && m.data.pid === p.id && !more))));
     msg(s, 'kampf', title, body, data);
   }
 
@@ -2784,7 +2811,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       msg(s, 'ereignis', e.t, e.d.replace('{p}', p.name));
     } else if (e.id === 'haendler') {
       spawnTrader(s, T);
-      msg(s, 'ereignis', e.t, e.d);
+      s.trader.mid = msg(s, 'ereignis', e.t, e.d).id;      // solange er am Dock liegt, bleibt seine Meldung einzeln stehen (Schichtbericht, world2.js)
     }
   }
   E.hooks.timer = function (s, name, T) {
@@ -3773,6 +3800,76 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return ok({ fleet: f, plan: o });
   };
 
+  /* ================= Schichtbericht: Nachrichten einer Abwesenheit bündeln =================
+     Wer morgens zurückkommt, soll nicht ein Dutzend Meldungen einzeln durchgehen. Was während der Abwesenheit geschah und weder eine
+     Entscheidung braucht noch einen Verlust meldet, wandert in eine einzige Nachricht, den Schichtbericht:
+     Zufallsereignisse (Erzader, Sonneneruption, ein Händler, der schon weitergezogen ist), eine Bossflotte, die schon wieder fort ist,
+     und die Erfolgsmeldungen der Daueraufträge. Überfälle, Niederlagen, Entscheidungen und alles, was noch eine Gelegenheit ist, bleiben einzeln stehen.
+     Die Oberfläche ruft E.foldAway nach dem Aufholen auf. sinceId: die erste Nummer, die während der Abwesenheit vergeben wurde; from: ihr Beginn. */
+  const EVT = Object.create(null);                        // nach Überschrift; ohne Vorfahren, damit eine Nachricht namens „constructor“ aus einem eingespielten Spielstand nichts trifft
+  for (const e of D.EVENTS) EVT[e.t] = e.id;
+  function routine(s, m) {
+    const d = m.data;
+    if (!d) return m.type === 'ereignis' && !!EVT[m.title] && !(s.trader && s.trader.mid === m.id && s.trader.until > s.t);      // ein Händler, der noch am Dock liegt, ist eine Gelegenheit
+    if (d.kind === 'boss') return !(s.boss && s.boss.born === m.t);            // nur, wenn der Verband nicht mehr da ist
+    if (d.order) return d.kind === 'haul' || (d.kind === 'battle' && !!d.r && d.r.winner === 'att' && !d.conq);
+    return false;
+  }
+  /* eigene Schiffe, die ein gewonnener Kampf gekostet hat (was die Feldreparatur zurückgebracht hat, zählt nicht) */
+  function shipsLost(d) {
+    const a = d && d.r && d.r.att;
+    if (!a || !a.before) return 0;
+    let n = 0;
+    for (const id in a.before) n += Math.max(0, (a.before[id] || 0) - ((a.after && a.after[id]) || 0));
+    if (d.fixed) for (const id in d.fixed) n -= d.fixed[id] || 0;
+    return Math.max(0, Math.round(n) || 0);
+  }
+  /* Mehrere Wortlaute derselben Meldung (Erzader auf zwei Planeten) zu einem Text: jeden Satz einmal, erst alle ersten Sätze, dann die zweiten.
+     So steht ein gemeinsamer Schlusssatz nur einmal da. Getrennt wird nur an Satzzeichen vor einem Leerraum, also nicht in „1.234“. */
+  function sentences(t) {
+    const out = [];
+    let rest = String(t);
+    for (;;) {
+      const i = rest.search(/[.!?]\s/);
+      if (i < 0) { if (rest) out.push(rest); return out; }
+      out.push(rest.slice(0, i + 1)); rest = rest.slice(i + 1).replace(/^\s+/, '');
+    }
+  }
+  function mergeTexts(texts) {
+    if (texts.length < 2) return texts[0] || '';
+    const parts = texts.map(sentences), out = [], max = parts.reduce((a, p) => Math.max(a, p.length), 0);
+    for (let i = 0; i < max; i++) for (const p of parts) if (p[i] && out.indexOf(p[i]) < 0) out.push(p[i]);
+    return out.join(' ');
+  }
+  E.foldAway = function (s, sinceId, from) {
+    ensure(s);
+    const rt = s.msgs.filter(m => m.id >= sinceId && !m.read && routine(s, m)).sort((a, b) => a.id - b.id);
+    if (rt.length < K.foldMin) return { n: 0, digest: null };
+    const groups = [], by = Object.create(null);
+    for (const m of rt) {                                 // gleiche Meldungen zusammenzählen, in der Reihenfolge, in der sie zuerst kamen
+      let g = by[m.title];
+      if (!g) { g = by[m.title] = { title: m.title, n: 0, t0: m.t, t1: m.t, texts: [], sum: null, lost: 0, kind: m.data ? m.data.kind : EVT[m.title] }; groups.push(g); }
+      g.n++; g.t1 = m.t;
+      if (m.data && m.data.kind === 'battle') g.lost += shipsLost(m.data);
+      if (m.body && g.texts.indexOf(m.body) < 0) g.texts.push(m.body);      // dieselbe Meldung für verschiedene Planeten: jeden Wortlaut einmal
+      const got = m.data && (m.data.got || m.data.loot);
+      if (got) { g.sum = g.sum || { erz: 0, sil: 0, he3: 0 }; for (const k of D.RES) g.sum[k] += got[k] || 0; }
+    }
+    const traderHere = !!(s.trader && s.trader.until > s.t);
+    const items = groups.map(g => ({ title: g.title, n: g.n, t0: g.t0, t1: g.t1,
+      text: g.kind === 'boss' ? 'Weitergezogen, bevor du zurück warst.'
+        : g.kind === 'haendler' && !traderHere ? 'Angedockt und weitergezogen, bevor du zurück warst.'
+          : (g.sum && g.n > 1 ? 'Zusammen: ' + W.lootText(g.sum) + '.' : mergeTexts(g.texts.slice(0, 3))) +
+            (g.lost ? ' Verloren: ' + fmt(g.lost) + (g.lost === 1 ? ' Schiff.' : ' Schiffe.') : '') }));      // ein Sieg, der Schiffe kostet, soll im Bericht nicht wie ein glatter aussehen
+    const drop = {};
+    for (const m of rt) drop[m.id] = 1;
+    s.msgs = s.msgs.filter(m => !drop[m.id]);
+    const d = msg(s, 'ereignis', 'Schichtbericht: ' + rt.length + ' Meldungen', items.map(i => (i.n > 1 ? i.n + '× ' : '') + i.title).join(', ') + '.',
+      { kind: 'digest', from: from, to: s.t, n: rt.length, items: items });
+    s._dirty = true;
+    return { n: rt.length, digest: d };
+  };
+
   /* ================= Galaxiekarte: Zeichen für Lohnendes =================
      Je System, was auf der Karte ein Zeichen bekommt:
      trm    Trümmerfelder ab lohnender Größe (Summe Erz und Silikat)
@@ -4526,7 +4623,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   const E = window.SW, D = E.D, K = D.K;
   const U = window.SWUI = { E: E, D: D };
   U.S = null;                                   // Spielstand
-  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null, qtab: 'auf', swOpen: null };
+  U.ui = { view: 'basis', sub: 'gebaeude', more: null, pid: 0, gsys: K.homeSys, gview: 'karte', werkX: 0, sheet: null, qty: {}, market: { from: 'erz', to: 'sil' }, filter: 'alle', dip: '', ach: '', legend: false, msgAll: false, uopen: null, qtab: 'auf', swOpen: null, fresh: {} };
   /* Spielstand, stündliche Sicherung, ältere Sicherung (etwa ein Tag), deren Zeitstempel, ein Stand, der sich nicht laden ließ, und das Fehlerprotokoll */
   const SAVE_KEY = 'sternwerk:save', BAK_KEY = 'sternwerk:backup', BAK2_KEY = 'sternwerk:backup2', BAK_T = 'sternwerk:backup:t', BROKEN_KEY = 'sternwerk:kaputt', ERR_KEY = 'sternwerk:fehler';
 
@@ -4719,7 +4816,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     else if (msgId) { el.dataset.a = 'msg'; el.dataset.id = msgId; el.insertAdjacentHTML('beforeend', '<span>Ansehen</span>'); }
     box.appendChild(el);
     U.placeToasts();
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, act ? 6000 : msgId ? 4900 : 3000);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, act ? act.ms || 6000 : msgId ? 4900 : 3000);
     return el;
   };
   /* Meldungen stehen unten: über der Tableiste, bei offenem Blatt über dessen Fußzeile.
@@ -4816,7 +4913,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   U.renderMain = function (force) {
     const ui = U.ui, key = [ui.view, ui.sub, ui.more, ui.gview, ui.dip, ui.ach, ui.filter, ui.qtab].join('/');      // gleiche Seite: Scrollstand bleibt, sonst von oben
     if (U._view !== key && ui.uopen) { ui.qty[ui.uopen] = ''; ui.uopen = null; }                           // andere Seite: die offene Werftzeile klappt zu
-    if (U._view !== key) ui.swOpen = null;                                                                 // und eine aufgewischte Nachricht auch
+    if (U._view !== key) { ui.swOpen = null; if (ui.view !== 'mehr' || ui.more !== 'nachrichten') ui.fresh = {}; }      // und eine aufgewischte Nachricht auch; die Punkte für „neu“ gelten für einen Besuch der Liste, über ihre Filter hinweg
     const main = $('#main'), html = U.views[U.ui.view]();
     if (html === U._main && !force) return;
     if (!force && (typing(main) || U.dragging)) return;      // nicht unter den Fingern neu zeichnen
@@ -4892,8 +4989,23 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       full.forEach(el => { const k = el.dataset.full; setText(el, p.res[k] >= r.cap[k] ? 'voll' : r.prod[k] > 0 ? U.dur((r.cap[k] - p.res[k]) / r.prod[k] * 3600e3) : 'nie'); });
     }
   };
+  /* Gesehen ist gelesen. Vor dem Zeichnen wird vermerkt, was der Spieler jetzt vor sich hat: die Nachrichtenliste (alles, was ihr Filter
+     zeigt, auch die älteren hinter „ältere zeigen“) und die Zeilen im Blatt „Während du weg warst“. Jede Zeile sagt, worum es geht, also muss
+     niemand eine Nachricht öffnen, nur damit sie als gelesen gilt. Das geschieht hier und nicht in den Ansichten, damit die Zahl am
+     Briefumschlag schon im selben Bild stimmt. ui.fresh merkt sich, was in der Liste eben erst gesehen wurde: Diese Zeilen behalten ihren
+     Punkt, solange die Liste offen ist. */
+  U.markSeen = function () {
+    const ui = U.ui, S = U.S, sh = ui.sheet;
+    if (ui.view === 'mehr' && ui.more === 'nachrichten') {
+      const f = ui.filter, fresh = ui.fresh || (ui.fresh = {});
+      for (const m of S.msgs) if (!m.read && !m.seen && (f === 'alle' || U.msgCat(m) === f)) { m.seen = true; fresh[m.id] = 1; S._dirty = true; }
+    }
+    if (sh && sh.type === 'away' && Array.isArray(sh.news) && sh.news.length) {
+      for (const m of S.msgs) if (!m.seen && sh.news.indexOf(m.id) >= 0) { m.seen = true; S._dirty = true; }
+    }
+  };
   U.renderAll = function (force) {
-    U.planCheck();
+    U.planCheck(); U.markSeen();
     U.renderHeader(); U.renderTabs(); U.renderMain(force); U.renderSheet(force); U.patchLive(); U.placeToasts();
   };
   /* Bauplan: einmal melden, sobald nichts mehr fehlt */
@@ -4981,11 +5093,11 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   };
 
   /* ---------- Takt ---------- */
-  let ticks = 0, hiddenAt = 0;
+  let ticks = 0;
   U.tick = function () {
     if (!U.S) return;
     try {
-      if (Date.now() - U.S.t > 3 * 60e3 && !U.ui.sheet) { U.catchUp(); U.renderAll(true); return; }   // Gerät hat geschlafen
+      if (Date.now() - U.S.t > 3 * 60e3) { const had = U.ui.sheet; U.catchUp(); U.renderAll(U.ui.sheet !== had); return; }   // Gerät hat geschlafen
       E.advance(U.S, Date.now());
       flushLog();
       U.renderAll();
@@ -4993,16 +5105,37 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       if (++ticks % 5 === 0) { U.save(); if (U.drawWerk) U.drawWerk(); }      // Füllstände in der Werksansicht nachziehen
     } catch (e) { U.fail(e, 'Takt'); }
   };
-  /* Nach längerer Abwesenheit: alles nachrechnen und zusammenfassen statt mit Meldungen zu überschütten */
+  /* Nach einer Abwesenheit: aufholen, Routine-Meldungen zum Schichtbericht bündeln (world2.js) und alles Neue im Blatt
+     „Während du weg warst“ zeigen. Was dort steht, gilt als gesehen (U.markSeen vermerkt es, sobald das Blatt wirklich gezeigt wird):
+     Niemand soll morgens ein Dutzend Meldungen einzeln antippen müssen.
+     War beim Weggehen ein Blatt offen (ein Bericht, eine halb zusammengestellte Flotte), bleibt es stehen; das Blatt zur Abwesenheit
+     kommt dann, sobald es geschlossen wird. Ohne Abwesenheit ist das hier ein gewöhnlicher Rechenschritt. */
   U.catchUp = function () {
-    const S = U.S, now = Date.now(), away = now - S.t;
+    const S = U.S, now = Date.now(), away = now - S.t, wasAway = away > 3 * 60e3;
     const before = {}; for (const k of D.RES) before[k] = S.planets.reduce((a, p) => a + p.res[k], 0);
-    const unread0 = E.unread(S);
+    const id0 = S.nextId, t0 = S.t;
     E.advance(S, now);
-    const log = flushLog(away > 3 * 60e3);
-    if (away > 3 * 60e3 && !S.intro) {
+    if (wasAway) E.foldAway(S, id0, t0);
+    const log = flushLog(wasAway);
+    if (wasAway && !S.intro) {
       const diff = {}; for (const k of D.RES) diff[k] = S.planets.reduce((a, p) => a + p.res[k], 0) - before[k];
-      U.ui.sheet = { type: 'away', away: away, diff: diff, log: log.filter(l => l.type === 'bau' || l.type === 'forschung').slice(-8), news: E.unread(S) - unread0 };
+      const sheet = { type: 'away', away: away, diff: diff, log: log.filter(l => l.type === 'bau' || l.type === 'forschung').slice(-8), news: S.msgs.filter(m => m.id >= id0 && !m.read && !m.seen).map(m => m.id) };
+      const cur = U.ui.sheet;
+      if (!cur || cur.type === 'away') U.ui.sheet = sheet;
+      else if (!cur.back || cur.back.type === 'away') cur.back = sheet;
+    }
+  };
+  /* Worum es in einer Nachricht geht, für Listen: der erste Satz, bei sehr kurzem ersten Satz auch der zweite */
+  U.gist = function (m) {
+    const b = String(m.body || '');
+    if (m.data && m.data.kind === 'digest') return b;
+    let end = 0;
+    for (;;) {
+      const i = b.slice(end).search(/[.!?](\s|$)/);
+      if (i < 0) return b;
+      end += i + 1;
+      if (end >= 36 || end >= b.length) return b.slice(0, end);
+      end++;
     }
   };
   function boot(hot) {
@@ -5014,8 +5147,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     U.save();
     setInterval(U.tick, 1000);
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { hiddenAt = Date.now(); U.save(); }
-      else if (U.S) { if (hiddenAt && Date.now() - hiddenAt > 3 * 60e3 && !U.ui.sheet) U.catchUp(); else E.advance(U.S, Date.now()); U.renderAll(true); }
+      if (document.hidden) U.save();
+      else if (U.S) { U.catchUp(); U.renderAll(true); }
     });
     window.addEventListener('pagehide', U.save);
     window.addEventListener('resize', U.drawCanvases);
@@ -6810,25 +6943,31 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   /* ================= Mehr ================= */
   const MORE = {};
   const CAT = { kampf: 'kampf', alarm: 'kampf', spio: 'flotte', flotte: 'flotte', expedition: 'flotte', ereignis: 'ereignis', system: 'ereignis' };
+  U.msgCat = m => CAT[m.type];
   const MSG_ICON = { kampf: 'waffen', alarm: 'alarm', spio: 'spio', flotte: 't_flotte', expedition: 'tief', ereignis: 'en', system: 'funk' };
   /* Unterseiten geben entweder HTML zurück oder { head, body }: head bleibt mit der Titelleiste oben stehen. */
   MORE.nachrichten = function () {
     const S = U.S, f = U.ui.filter;
     const head = '<div class="chips fbar">' +
-      [['alle', 'Alle'], ['kampf', 'Kämpfe'], ['flotte', 'Flotten'], ['ereignis', 'Ereignisse']].map(c => '<button class="chip" data-a="filter" data-v="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('') +
-      (E.unread(S) ? '<button class="chip" data-a="readAll">Alle gelesen</button>' : '') + '</div>';
+      [['alle', 'Alle'], ['kampf', 'Kämpfe'], ['flotte', 'Flotten'], ['ereignis', 'Ereignisse']].map(c => '<button class="chip" data-a="filter" data-v="' + c[0] + '" aria-pressed="' + (f === c[0]) + '">' + c[1] + '</button>').join('') + '</div>';
     const list = S.msgs.filter(m => f === 'alle' || CAT[m.type] === f);
-    if (!list.length) return { head: head, body: '<p class="empty">Hier ist noch nichts eingegangen.</p>' };
-    const cap = U.ui.msgAll ? list.length : 40;
+    if (!list.length) return { head: head, body: '<p class="empty">' + (f === 'alle' || !S.msgs.length ? 'Keine Nachrichten.' : 'Keine Nachrichten in dieser Auswahl.') + '</p>' };
+    const cap = U.ui.msgAll ? list.length : 40, fresh = U.ui.fresh || {};      // was eben erst gesehen wurde, trägt für diesen Besuch einen Punkt (U.markSeen, ui-core.js)
+    const act = '<button class="btn ghost sm" data-a="delAll" aria-label="' + (list.length === 1 ? 'Die angezeigte Nachricht löschen' : 'Alle ' + list.length + ' angezeigten Nachrichten löschen') + '">' + ic('loeschen') + 'Leeren</button>';
     let h = '';
     /* Jede Zeile lässt sich nach links wischen (ui-sheets.js): Dahinter liegt „Löschen“. Solange die Zeile zu ist, bleibt der Knopf dahinter auch für Vorleser verborgen;
        „Nachricht löschen“ steht für alle, die nicht wischen, im geöffneten Blatt. */
     for (const m of list.slice(0, cap)) h += '<div class="swr' + (U.ui.swOpen === m.id ? ' open' : '') + '" data-sw="' + m.id + '">' +
       '<button class="swr-del" data-a="delMsg" data-id="' + m.id + '" tabindex="-1" aria-hidden="' + (U.ui.swOpen !== m.id) + '" aria-label="Nachricht löschen: ' + esc(m.title) + '"><span>' + ic('loeschen') + 'Löschen</span></button>' +
-      '<button class="row tap cmp q' + (m.read ? '' : ' msg-unread') + '" data-a="msg" data-id="' + m.id + '"><span class="ico sm">' + ic(MSG_ICON[m.type] || 'funk') + '</span><span class="grow"><span class="ttl">' + esc(m.title) + '</span></span>' +
-      '<span class="when">' + U.clock(m.t) + '</span></button></div>';
+      U.msgRow(m, !m.read && !!fresh[m.id]) + '</div>';
     if (list.length > cap) h += '<div class="act-row"><button class="btn ghost" data-a="msgAll">' + (list.length - cap) + ' ältere zeigen</button></div>';
-    return { head: head, body: (S.settings.swiped ? '' : '<p class="tip">' + ic('loeschen') + 'Nach links wischen löscht eine Nachricht.</p>') + h };
+    return { head: head, act: act, body: (S.settings.swiped ? '' : '<p class="tip">' + ic('loeschen') + 'Nach links wischen löscht eine Nachricht.</p>') + h };
+  };
+  /* Zeile einer Nachricht: Symbol, Titel, Kurzfassung, Uhrzeit. Auch das Blatt „Während du weg warst“ benutzt sie. */
+  U.msgRow = function (m, dot, attrs) {
+    const g = U.gist(m);
+    return '<button class="row tap cmp q' + (dot ? ' msg-unread' : '') + '" data-a="msg" data-id="' + m.id + '"' + (attrs || '') + '><span class="ico sm">' + ic(m.data && m.data.kind === 'digest' ? 'bericht' : MSG_ICON[m.type] || 'funk') + '</span>' +
+      '<span class="grow"><span class="ttl">' + esc(m.title) + '</span>' + (g ? '<span class="sub c2">' + esc(g) + '</span>' : '') + '</span><span class="when">' + U.clock(m.t) + '</span></button>';
   };
   /* Die Seite „Aufträge“ (Laufbahn, Kontrakte, Tagesaufträge, Wegweiser) steht in ui-quest.js */
   MORE.haendler = function () {
@@ -6962,7 +7101,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
       sec('Kontrakte', 'Unter Mehr, Aufträge stehen immer drei Kontrakte, ab Dienstgrad 5 vier. Sie richten sich nach deinem Stand: eine Mine ausbauen, forschen, Schiffe bauen, ein stärkeres Piratennest schlagen, Trümmer bergen. Eine Frist gibt es nicht. Für jeden abgeholten rückt ein neuer nach. Die Belohnung wächst mit deiner Förderung, ist aber nie höher als die Hälfte dessen, was das Ziel selbst kostet. Passt dir ein Kontrakt nicht, tippe ihn an und tausche ihn: einmal am Tag frei, danach für ein Relikt. Ist die Auftragskette durch, steht auf der Basis der Kontrakt, der am weitesten ist.') +
       sec('Wegweiser', 'Der dritte Reiter unter Mehr, Aufträge. Wegweiser sind einmalige Aufgaben, die zu Dingen führen, die man leicht übersieht: Flaggschiff, Module, Offiziere, Flottenvorlagen, Daueraufträge, Diplomatie, Megaprojekte, die Sicherung des Spielstands. Sie erscheinen, sobald dein Werk so weit ist. „Zeigen“ führt an die richtige Stelle. Hast du etwas davon schon getan, wartet die Belohnung bereits.') +
       sec('Meldungen', 'Kurze Meldungen erscheinen unten über der Tableiste und verschwinden von selbst. Sie verdecken keine Schaltfläche: Was darunter liegt, lässt sich weiter antippen. Nur Meldungen mit „Ansehen“ oder „Rückgängig“ sind selbst ein Knopf.') +
-      sec('Nachrichten löschen', 'Wisch eine Nachricht in der Liste nach links: Ein kurzer Zug legt „Löschen“ frei, ein weiter Zug löscht beim Loslassen sofort. Ein paar Sekunden lang holt „Rückgängig“ sie zurück. Wer nicht wischen mag, findet „Nachricht löschen“ auch im geöffneten Bericht.') +
+      sec('Nachrichten', 'Jede Zeile der Liste sagt gleich, worum es geht. Öffnen musst du eine Nachricht nur, wenn du mehr wissen willst, etwa den Kampfverlauf. Was du in der Liste oder im Blatt „Während du weg warst“ gesehen hast, gilt als gelesen: Die Zahl am Briefumschlag verschwindet von selbst. Der gelbe Punkt zeigt, was seit deinem letzten Blick neu ist.') +
+      sec('Schichtbericht', 'Warst du länger weg, fasst das Spiel alles zusammen, was keine Entscheidung braucht und keinen Verlust meldet: Erzadern, Sonneneruptionen, einen Wanderhändler oder eine Bossflotte, die schon wieder fort sind, und die Erfolgsmeldungen deiner Daueraufträge. Daraus wird eine einzige Nachricht, gleiche Meldungen zusammengezählt. Überfälle, Niederlagen und Entscheidungen bleiben einzeln stehen. Die Warnung vor einem Angriff verschwindet, sobald der Kampfbericht da ist.') +
+      sec('Nachrichten löschen', 'Wisch eine Nachricht in der Liste nach links: Ein kurzer Zug legt „Löschen“ frei, ein weiter Zug löscht beim Loslassen sofort. „Leeren“ oben rechts löscht alles, was die Liste gerade zeigt, mit einem Filter also nur diese Sorte. Ein paar Sekunden lang holt „Rückgängig“ das Gelöschte zurück. Wer nicht wischen mag, findet „Nachricht löschen“ auch im geöffneten Bericht.') +
       sec('Relikte', 'Relikte findest du auf Expeditionen und bekommst sie für Aufträge, Kontrakte und jeden neuen Dienstgrad. Damit schließt du laufende Bauten und Forschungen sofort ab, heuerst Offiziere an oder kaufst beim Wanderhändler ein.');
   };
   U.MORE = MORE;
@@ -6972,7 +7113,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const S = U.S, ui = U.ui;
     if (ui.more && MORE[ui.more]) {                     // Unterseite: Titelleiste mit Zurück bleibt oben stehen
       const r = MORE[ui.more](), head = r && r.head ? r.head : '', body = r && r.body != null ? r.body : r;
-      return '<div class="sticky"><div class="pbar"><button class="nav-b" data-a="more" data-v="" aria-label="Zurück zur Übersicht">' + ic('back') + '</button><h2>' + TITLE[ui.more] + '</h2></div>' + head + '</div>' + body;
+      return '<div class="sticky"><div class="pbar"><button class="nav-b" data-a="more" data-v="" aria-label="Zurück zur Übersicht">' + ic('back') + '</button><h2>' + TITLE[ui.more] + '</h2>' + (r && r.act ? r.act : '') + '</div>' + head + '</div>' + body;
     }
     const un = E.unread(S), cl = E.claimable(S), ach = E.achOpen(S);
     /* Marke an der Kachel: eine Zahl, wenn etwas zu zählen ist, sonst ein Punkt. Was sie bedeutet, steht für Vorleser im Namen der Kachel. */
@@ -7020,10 +7161,18 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     for (const k of D.RES) rows += '<tr><td><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span></td><td class="' + (sh.diff[k] < 0 ? 'loss' : 'gain') + '">' + (sh.diff[k] < 0 ? '−' : '+') + num(Math.abs(sh.diff[k])) + '</td></tr>';
     return { title: 'Während du weg warst',
       body: '<p>Du warst ' + U.dur(sh.away) + ' weg. So hat sich dein Lager verändert:</p><table class="tbl"><tbody>' + rows + '</tbody></table>' +
-        (sh.log.length ? '<h3>Fertig geworden</h3>' + sh.log.map(l => '<div class="row" style="min-height:0;padding:8px 0">' + ic('check') + '<span class="grow">' + esc(l.text) + '</span></div>').join('') : '') +
-        (sh.news > 0 ? '<p style="margin-top:12px">' + sh.news + (sh.news === 1 ? ' neue Nachricht wartet' : ' neue Nachrichten warten') + ' auf dich.</p>' : ''),
-      foot: (sh.news > 0 ? '<button class="btn ghost wide" data-a="go" data-v="nachrichten">Nachrichten lesen</button>' : '') + '<button class="btn wide" data-a="close">Weiter</button>' };
+        (sh.log.length ? '<h3>Fertig geworden</h3>' + sh.log.map(l => '<div class="row" style="min-height:0;padding:8px 0">' + ic('check') + '<span class="grow">' + esc(l.text) + '</span></div>').join('') : '') + awayNews(sh),
+      foot: '<button class="btn wide" data-a="close">Weiter</button>' };
   };
+  /* Was eingegangen ist, steht gleich hier, mit Kurzfassung: Wer das Blatt gelesen hat, muss nichts mehr einzeln öffnen.
+     Antippen öffnet eine Nachricht trotzdem; Schließen führt dann hierher zurück. */
+  const AWAY_MAX = 8;
+  function awayNews(sh) {
+    const ids = Array.isArray(sh.news) ? sh.news : [], list = U.S.msgs.filter(m => ids.indexOf(m.id) >= 0);
+    if (!list.length) return '';
+    return '<h3>Eingegangen</h3><div class="flush away-n">' + list.slice(0, AWAY_MAX).map(m => U.msgRow(m, false, ' data-back="1"')).join('') + '</div>' +
+      (list.length > AWAY_MAX ? '<p class="note" style="margin-top:8px">Dazu ' + (list.length - AWAY_MAX) + ' weitere unter Mehr, Nachrichten.</p>' : '');
+  }
   SH.text = function (sh) {
     return { title: sh.title, body: '<div class="field"><label for="f-text">' + sh.label + '</label><input id="f-text" data-f="value" maxlength="22" autocomplete="off" value="' + esc(sh.value || '') + '"></div>',
       foot: '<button class="btn wide" data-a="textOk">Übernehmen</button>' };
@@ -7402,7 +7551,13 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!m) return null;
     const d = m.data || {}, p = U.cur();
     let body = (m.body ? '<p>' + esc(m.body) + '</p>' : '') + '<p class="num">' + U.clock(m.t) + '</p>', foot = '';
-    if (d.kind === 'battle') {
+    if (d.kind === 'digest' && Array.isArray(d.items)) {      // Schichtbericht: was während der Abwesenheit ohne Folgen geschah, gleiche Meldungen zusammengezählt
+      const fin = x => typeof x === 'number' && isFinite(x);
+      const when = i => (!fin(i.t0) || !fin(i.t1) ? '' : i.n > 2 ? U.clock(i.t0) + ' bis ' + U.clock(i.t1) : i.n === 2 ? U.clock(i.t0) + ', ' + U.clock(i.t1) : U.clock(i.t0));
+      body = '<p>Das geschah, während du weg warst' + (fin(d.from) && fin(d.to) ? ', von ' + U.clock(d.from) + ' bis ' + U.clock(d.to) + ' Uhr' : '') + '. Nichts davon braucht eine Entscheidung.</p><div class="dg">' +
+        d.items.filter(i => i && typeof i === 'object').map(i => '<div class="dg-i"><span class="dg-n num">' + (i.n > 1 ? esc(i.n) + '×' : '') + '</span><div class="grow"><div class="ttl">' + esc(i.title || '') + '</div>' +
+          (i.text ? '<div class="sub">' + esc(i.text) + '</div>' : '') + '<div class="when">' + when(i) + '</div></div></div>').join('') + '</div>';
+    } else if (d.kind === 'battle') {
       body = U.kampfHtml(m) + body + battleBlock(d) + U.x.msgBody(d);
       if (!d.exp && !d.defend && S.npc[d.co[0] + ':' + d.co[1]] && !S.npc[d.co[0] + ':' + d.co[1]].v) foot += '<button class="btn wide" data-a="sendTo" data-s="' + d.co[0] + '" data-p="' + d.co[1] + '" data-m="angriff">Erneut angreifen</button>';
       const bossHere = d.boss && S.boss && S.boss.id === d.boss, dc = d.dco || (d.exp ? null : d.co);
@@ -7436,7 +7591,8 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   A.sub = d => { U.ui.sub = d.v; };
   A.more = d => { U.ui.more = d.v || null; U.ui.msgAll = false; };
   A.go = d => { go('mehr', d.v); U.ui.sheet = null; };
-  A.close = () => { if (U.ui.sheet && U.ui.sheet.type === 'welcome') U.S.intro = false; U.ui.sheet = null; };
+  /* Schließen führt zum Blatt davor zurück, wenn es eines gab (Nachricht aus „Während du weg warst“ geöffnet) */
+  A.close = () => { const sh = U.ui.sheet; if (sh && sh.type === 'welcome') U.S.intro = false; U.ui.sheet = sh && sh.back ? sh.back : null; };
   A.closeBack = A.close;
   A.startGame = () => { U.S.intro = false; U.ui.sheet = null; U.save(); };
   A.planets = () => { U.ui.sheet = { type: 'planets' }; };
@@ -7630,7 +7786,10 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   };
   A.recall = d => { if (say(E.recall(U.S, +d.id))) U.toast('Flotte kehrt um'); };
 
-  A.msg = d => { const m = U.S.msgs.find(x => x.id === +d.id); if (m) { U.kampfOpen(m, !m.read); m.read = true; U.ui.sheet = { type: 'msg', id: m.id }; } };
+  A.msg = d => {
+    const m = U.S.msgs.find(x => x.id === +d.id), from = d.back && U.ui.sheet && U.ui.sheet.type === 'away' ? U.ui.sheet : null;
+    if (m) { U.kampfOpen(m, !m.read); m.read = true; U.ui.sheet = { type: 'msg', id: m.id }; if (from) U.ui.sheet.back = from; }
+  };
   A.kampfPlay = () => { U.kampfStart(); };
   A.kampfSkip = () => { U.kampfSkip(); };
   A.gview = d => { U.ui.gview = d.v; };
@@ -7641,25 +7800,35 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   A.mapTap = (d, el, e) => { U.mapTap(el, e); };
   A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };
-  A.readAll = () => { for (const m of U.S.msgs) m.read = true; };
-  /* Nachricht löschen, mit kurzer Frist zum Zurückholen: Wer wischt, löscht auch einmal die falsche. */
+  /* Nachrichten löschen, mit kurzer Frist zum Zurückholen: Wer wischt, löscht auch einmal die falsche. Ein Eintrag hält eine oder viele Nachrichten. */
   U.undos = [];
-  U.delMsg = function (id) {
-    const S = U.S, i = S.msgs.findIndex(m => m.id === id), now = Date.now();
-    if (i < 0) return false;
-    const m = S.msgs.splice(i, 1)[0];
-    U.undos = U.undos.filter(u => now - u.t < 20000).slice(-5); U.undos.push({ m: m, t: now });
-    if (U.ui.swOpen === id) U.ui.swOpen = null;
-    U.toast('Nachricht gelöscht', false, 0, { a: 'undoMsg', label: 'Rückgängig' }).dataset.id = id;
-    return true;
+  let undoNo = 0;
+  function drop(ids, text) {
+    const S = U.S, now = Date.now(), hit = {}, gone = [];
+    for (const id of ids) hit[id] = 1;
+    S.msgs = S.msgs.filter(m => (hit[m.id] ? (gone.push(m), false) : true));
+    if (!gone.length) return 0;
+    const key = ++undoNo;
+    U.undos = U.undos.filter(u => now - u.t < 20000).slice(-5); U.undos.push({ key: key, ms: gone, t: now });
+    if (hit[U.ui.swOpen]) U.ui.swOpen = null;
+    U.toast(text(gone.length), false, 0, { a: 'undoMsg', label: 'Rückgängig', ms: gone.length > 1 ? 10000 : 6000 }).dataset.id = key;      // wer alles auf einmal löscht, bekommt mehr Zeit, es sich anders zu überlegen
+    return gone.length;
+  }
+  U.delMsg = id => drop([id], () => 'Nachricht gelöscht') > 0;
+  A.delMsg = d => { const sh = U.ui.sheet; U.delMsg(+d.id); U.ui.sheet = sh && sh.back ? sh.back : null; };
+  /* „Leeren“ in der Kopfzeile: alles, was die Liste mit dem gewählten Filter zeigt */
+  const FILTER_N = { kampf: ['Kampfbericht', 'Kampfberichte'], flotte: ['Flottenmeldung', 'Flottenmeldungen'], ereignis: ['Ereignis', 'Ereignisse'] };
+  A.delAll = () => {
+    const f = U.ui.filter, w = FILTER_N[f] || ['Nachricht', 'Nachrichten'];
+    drop(U.S.msgs.filter(m => f === 'alle' || U.msgCat(m) === f).map(m => m.id), n => n + ' ' + w[n === 1 ? 0 : 1] + ' gelöscht');
+    U.ui.msgAll = false; U.sfx('tap');
   };
-  A.delMsg = d => { U.delMsg(+d.id); U.ui.sheet = null; };
   A.undoMsg = (d, el) => {
-    const S = U.S, k = U.undos.findIndex(u => u.m.id === +d.id), u = k >= 0 ? U.undos.splice(k, 1)[0] : null;
-    if (u && !S.msgs.some(m => m.id === u.m.id)) {      // zurück an ihren Platz: Die Liste ist nach Nummer geordnet, die neueste zuerst
-      let i = S.msgs.findIndex(m => m.id < u.m.id);
-      if (i < 0) i = S.msgs.length;
-      S.msgs.splice(i, 0, u.m);
+    const S = U.S, k = U.undos.findIndex(u => u.key === +d.id), u = k >= 0 ? U.undos.splice(k, 1)[0] : null;
+    if (u) {                                              // zurück an ihren Platz: Die Liste ist nach Nummer geordnet, die neueste zuerst
+      const have = {};
+      for (const m of S.msgs) have[m.id] = 1;
+      S.msgs = S.msgs.concat(u.ms.filter(m => !have[m.id])).sort((a, b) => b.id - a.id);
     }
     if (el && el.parentNode) el.parentNode.removeChild(el);
   };

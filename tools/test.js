@@ -1337,4 +1337,152 @@ test('Galaxiekarte: Zeichen für lohnende Trümmer, bekannte Beute, die besten f
   const m4 = E.mapMarks(s, s.t); assert(m4.n.alarm === 1 && m4.sys[tgt.sys].alarm === true);
 });
 
+/* ================= Version 1.7.1: weniger Nachrichten ================= */
+test('Überfall: Die Warnung verschwindet, sobald der Kampfbericht da ist', () => {
+  const s = E.newGame(T0, 51), p = rich(s, 1e5); p.def = { flak: 400 };
+  E._w.spawnRaid(s, s.t, { budget: 9000, target: p, delay: 10 * MIN });
+  const raid = s.fleets.find(f => f.own === 'n'), warn = s.msgs[0];
+  assert(warn.type === 'alarm' && warn.data.kind === 'raid' && warn.data.fid === raid.id && warn.data.pid === p.id, JSON.stringify(warn.data));
+  /* ein zweiter Verband auf dieselbe Welt, später */
+  E._w.spawnRaid(s, s.t, { budget: 9000, target: p, delay: 40 * MIN });
+  const warn2 = s.msgs[0]; assert(warn2.id !== warn.id && warn2.data.fid !== raid.id);
+  E.advance(s, s.t + 12 * MIN);
+  assert(!s.msgs.some(m => m.id === warn.id), 'die erste Warnung ist weg'); assert(s.msgs.some(m => m.id === warn2.id), 'die zweite steht noch: Ihr Verband fliegt noch an');
+  assert(/Angriff abgewehrt/.test(s.msgs[0].title) && s.msgs[0].data.kind === 'battle', s.msgs[0].title);
+  E.advance(s, s.t + 40 * MIN);
+  assert(!s.msgs.some(m => m.data && m.data.kind === 'raid'), 'nach dem zweiten Kampf ist keine Warnung mehr da');
+  assert.strictEqual(s.msgs.filter(m => m.data && m.data.kind === 'battle').length, 2);
+  /* Warnungen aus älteren Spielständen kennen ihre Flotte nicht: Sie gehen, wenn sonst nichts mehr auf den Planeten zuläuft */
+  E._w.spawnRaid(s, s.t, { budget: 9000, target: p, delay: 10 * MIN }); delete s.msgs[0].data.fid;
+  E._w.spawnRaid(s, s.t, { budget: 9000, target: p, delay: 30 * MIN }); delete s.msgs[0].data.fid;
+  E.advance(s, s.t + 12 * MIN); assert.strictEqual(s.msgs.filter(m => m.data && m.data.kind === 'raid').length, 2, 'noch einer im Anflug: Beide alten Warnungen bleiben');
+  E.advance(s, s.t + 30 * MIN); assert.strictEqual(s.msgs.filter(m => m.data && m.data.kind === 'raid').length, 0);
+});
+
+test('Schichtbericht: Routine-Meldungen einer Abwesenheit werden zu einer Nachricht, Wichtiges bleibt einzeln', () => {
+  const s = E.newGame(T0, 52), p = rich(s, 1e6); s.msgs = [];
+  const id0 = s.nextId, t0 = s.t, at = min => { s.t = t0 + min * MIN; };
+  const ev = id => D.EVENTS.find(e => e.id === id), say = id => I.msg(s, 'ereignis', ev(id).t, ev(id).d.replace('{p}', p.name));
+  at(38); say('meteor'); at(127); say('silfund'); at(197); say('erzader');
+  at(239); I.msg(s, 'ereignis', 'Entscheidung: Fremde Sonde im Orbit', 'Über ' + p.name + ' hängt eine Sonde.', { kind: 'story' });
+  at(246); I.msg(s, 'kampf', 'Angriff abgewehrt: ' + p.name, 'Piraten sind an deiner Verteidigung gescheitert.', { kind: 'battle', defend: true, co: [p.sys, p.pos], r: { winner: 'def', rounds: 1 } });
+  at(285); say('solar'); at(352); say('solar'); at(459); say('silfund'); at(519); say('erzader'); at(530); say('haendler');
+  at(560);
+  assert.strictEqual(E.unread(s), 10);
+  const r = E.foldAway(s, id0, t0);
+  assert(r.n === 8 && r.digest === s.msgs[0], JSON.stringify(r.n));
+  assert.deepStrictEqual(s.msgs.map(m => m.title), ['Schichtbericht: 8 Meldungen', 'Angriff abgewehrt: ' + p.name, 'Entscheidung: Fremde Sonde im Orbit'], 'der Bericht obenauf, Kampf und Entscheidung einzeln');
+  const d = r.digest;
+  assert(d.type === 'ereignis' && !d.read && d.t === s.t && d.data.kind === 'digest' && d.data.n === 8 && d.data.from === t0 && d.data.to === s.t);
+  assert.strictEqual(d.body, 'Meteoritenschauer, 2× Reine Silikatschicht, 2× Erzader entdeckt, 2× Sonneneruption, Wanderhändler.');
+  assert.deepStrictEqual(d.data.items.map(i => i.n + ' ' + i.title), ['1 Meteoritenschauer', '2 Reine Silikatschicht', '2 Erzader entdeckt', '2 Sonneneruption', '1 Wanderhändler']);
+  const sil = d.data.items[1]; assert(sil.t0 === t0 + 127 * MIN && sil.t1 === t0 + 459 * MIN && /Silikatwerk auf Heimatwelt/.test(sil.text), JSON.stringify(sil));
+  assert(/eitergezogen, bevor du zurück warst\./.test(d.data.items[4].text), 'der Händler ist längst fort: ' + d.data.items[4].text);
+  assert.strictEqual(d.data.items[3].text, ev('solar').d, 'zweimal derselbe Wortlaut steht einmal da');
+  assert.strictEqual(E.unread(s), 3);
+  /* noch einmal aufrufen ändert nichts mehr, und der Spielstand lädt ohne Reparatur */
+  assert.strictEqual(E.foldAway(s, id0, t0).n, 0); assert.strictEqual(s.msgs.length, 3);
+  const j = E.serialize(s), b = E.deserialize(j); assert.strictEqual(b._fixed, undefined); assert.strictEqual(E.serialize(b), j);
+  /* gesehen zählt wie gelesen */
+  s.msgs[1].seen = true; assert.strictEqual(E.unread(s), 2); s.msgs[2].read = true; assert.strictEqual(E.unread(s), 1);
+});
+
+test('Schichtbericht: Schwelle, Bossflotte, Händler am Dock, Daueraufträge', () => {
+  const s = E.newGame(T0, 53), p = rich(s, 1e6); s.msgs = [];
+  const ev = id => D.EVENTS.find(e => e.id === id), say = id => I.msg(s, 'ereignis', ev(id).t, ev(id).d.replace('{p}', p.name));
+  /* zwei Meldungen sind noch kein Bericht */
+  let id0 = s.nextId, t0 = s.t; s.t += HOUR; say('solar'); s.t += HOUR; say('erzader');
+  assert.strictEqual(E.foldAway(s, id0, t0).n, 0); assert.strictEqual(s.msgs.length, 2);
+  /* Überschriften aus einem eingespielten Spielstand, die wie Eigenschaften jedes Objekts heißen, sind keine Ereignisse und bringen nichts durcheinander */
+  for (const t of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) I.msg(s, 'ereignis', t, 'x');
+  assert.strictEqual(E.foldAway(s, id0, t0).n, 0, 'fremde Überschriften zählen nicht als Routine'); assert.strictEqual(s.msgs.length, 6);
+  say('solar'); const odd = E.foldAway(s, id0, t0); assert(odd.n === 3 && s.msgs.length === 5 && odd.digest.data.items.length === 2, JSON.stringify(odd.digest && odd.digest.data.items));
+  s.msgs = [];
+  /* was vor der Abwesenheit kam oder schon gelesen ist, bleibt, wo es ist */
+  id0 = s.nextId; t0 = s.t; s.t += HOUR; say('solar'); say('gaswolke'); s.msgs[0].read = true;
+  assert.strictEqual(E.foldAway(s, id0, t0).n, 0, 'nur eine ungelesene neue: ' + s.msgs.length);
+  /* Bossflotte: solange sie da ist, bleibt ihre Meldung einzeln; ist sie fort, wandert sie in den Bericht */
+  s.msgs = []; id0 = s.nextId; t0 = s.t; s.t += HOUR;
+  s.boss = { id: 9, n: 'Die Rostflut', born: s.t, until: s.t + 6 * HOUR, sys: 19 };
+  I.msg(s, 'ereignis', 'Bossflotte gesichtet: Die Rostflut', 'Die Rostflut kreuzt in System 19.', { kind: 'boss', sys: 19 });
+  s.t += HOUR; say('solar'); say('erzader'); say('silfund');
+  /* ein Händler, der noch am Dock liegt, ist eine Gelegenheit: Auch seine Meldung bleibt einzeln (ein älterer, längst fort, zählt zum Bericht) */
+  say('haendler'); s.t += 50 * MIN;
+  s.trader = { until: s.t + 20 * MIN, offers: [] }; s.trader.mid = say('haendler').id;
+  let r = E.foldAway(s, id0, t0);
+  assert.deepStrictEqual(s.msgs.map(m => m.title), ['Schichtbericht: 4 Meldungen', 'Wanderhändler', 'Bossflotte gesichtet: Die Rostflut'], 'Boss und Händler noch da');
+  assert(r.n === 4 && r.digest.data.items[3].title === 'Wanderhändler' && r.digest.data.items[3].n === 1, JSON.stringify(r.digest.data.items[3]));
+  s.trader.until = s.t - 1; s.msgs.shift();                                        // derselbe Händler, inzwischen fort: Jetzt ist seine Meldung Routine
+  say('solar'); say('erzader');
+  r = E.foldAway(s, id0, t0);
+  assert(r.n === 3 && /eitergezogen, bevor du zurück warst\./.test(r.digest.data.items[0].text), JSON.stringify(r.digest.data.items));
+  s.msgs = []; id0 = s.nextId; t0 = s.t; s.t += HOUR;
+  I.msg(s, 'ereignis', 'Bossflotte gesichtet: Der Aschenschwarm', 'Der Aschenschwarm kreuzt in System 30.', { kind: 'boss', sys: 30 });
+  s.boss = null; s.t += 7 * HOUR; say('solar'); say('erzader');
+  I.msg(s, 'ereignis', ev('erzader').t, ev('erzader').d.replace('{p}', 'Kolonie 1'));
+  r = E.foldAway(s, id0, t0);
+  assert(r.n === 4 && s.msgs.length === 1 && /eitergezogen, bevor du zurück warst\./.test(r.digest.data.items[0].text), JSON.stringify(r.digest.data.items[0]));
+  const erz = r.digest.data.items[2]; assert(erz.n === 2 && /auf Heimatwelt/.test(erz.text) && /auf Kolonie 1/.test(erz.text), 'zwei Planeten, beide genannt: ' + erz.text);
+  /* Meteoritenschauer über zwei Welten: der gemeinsame Schlusssatz steht nur einmal da, und Zahlen mit Punkt werden nicht zerteilt */
+  s.msgs = []; id0 = s.nextId; t0 = s.t; s.t += HOUR; say('meteor');
+  I.msg(s, 'ereignis', ev('meteor').t, ev('meteor').d.replace('{p}', 'Kolonie 1')); say('solar');
+  I.msg(s, 'flotte', 'Trümmerfeld [1:2] abgebaut', 'Geborgen: 1.234 Erz und 300 Silikat. Es ist noch etwas übrig.', { kind: 'haul', order: 3, got: { erz: 1234, sil: 300, he3: 0 } });
+  r = E.foldAway(s, id0, t0);
+  assert.strictEqual(r.digest.data.items[0].text, 'Über Heimatwelt ist ein Trümmerfeld entstanden. Über Kolonie 1 ist ein Trümmerfeld entstanden. Ein Bergungsschiff kann es einsammeln.');
+  assert.strictEqual(r.digest.data.items[2].text, 'Geborgen: 1.234 Erz und 300 Silikat. Es ist noch etwas übrig.');
+  /* Daueraufträge: Siege und Bergungen sind Routine und werden zusammengezählt; eine Niederlage und das Ende des Auftrags bleiben einzeln */
+  s.msgs = []; id0 = s.nextId; t0 = s.t;
+  const win = loot => I.msg(s, 'kampf', 'Sieg: Rosthorst [1:2]', 'Beute: x.', { kind: 'battle', co: [1, 2], name: 'Rosthorst', r: { winner: 'att', rounds: 2 }, loot: loot, order: 7 });
+  s.t += HOUR; win({ erz: 1000, sil: 500, he3: 100 }); s.t += HOUR; win({ erz: 2000, sil: 700, he3: 0 }); s.t += HOUR; win({ erz: 500, sil: 100, he3: 50 });
+  s.msgs[1].data.r.att = { before: { korvette: 10, falke: 4 }, after: { korvette: 7, falke: 4 } }; s.msgs[1].data.fixed = { korvette: 1 };      // der zweite Sieg hat drei Korvetten gekostet, eine kam aus der Feldreparatur zurück
+  s.msgs[0].data.r.att = { before: { korvette: 8 }, after: { korvette: 8 } };
+  I.msg(s, 'flotte', 'Trümmerfeld [1:2] abgebaut', 'Geborgen: 900 Erz und 300 Silikat.', { kind: 'haul', order: 8, got: { erz: 900, sil: 300, he3: 0 } });
+  I.msg(s, 'kampf', 'Sieg: Krähennest [2:5]', 'Beute: y.', { kind: 'battle', co: [2, 5], name: 'Krähennest', r: { winner: 'att', rounds: 2 }, loot: { erz: 9, sil: 9, he3: 9 } });      // von Hand geschickt
+  I.msg(s, 'kampf', 'Niederlage: Rosthorst [1:2]', 'Deine Flotte wurde vollständig zerstört.', { kind: 'battle', co: [1, 2], name: 'Rosthorst', r: { winner: 'def', rounds: 3 }, order: 7 });
+  I.msg(s, 'flotte', 'Dauerauftrag beendet: Angreifen [1:2]', 'Die Flotte ist im Kampf gefallen.');
+  r = E.foldAway(s, id0, t0);
+  assert.strictEqual(r.n, 4); assert.deepStrictEqual(s.msgs.map(m => m.title), ['Schichtbericht: 4 Meldungen', 'Dauerauftrag beendet: Angreifen [1:2]', 'Niederlage: Rosthorst [1:2]', 'Sieg: Krähennest [2:5]']);
+  const it = r.digest.data.items; assert(it.length === 2 && it[0].n === 3 && it[0].title === 'Sieg: Rosthorst [1:2]' && /^Zusammen: /.test(it[0].text) && /3\.500 Erz/.test(it[0].text) && /1\.300 Silikat/.test(it[0].text), JSON.stringify(it[0]));
+  assert(/ Verloren: 2 Schiffe\.$/.test(it[0].text), 'Verluste der Siege stehen dabei: ' + it[0].text);
+  assert(it[1].n === 1 && it[1].text === 'Geborgen: 900 Erz und 300 Silikat.', JSON.stringify(it[1]));
+  assert.strictEqual(r.digest.body, '3× Sieg: Rosthorst [1:2], Trümmerfeld [1:2] abgebaut.');
+});
+
+test('Schichtbericht im Spiel: Eine Nacht mit Zufallsereignissen ergibt eine Nachricht statt vieler', () => {
+  const s = E.newGame(T0, 54), p = rich(s, 1e6); s.msgs = []; s.timers.story = s.t + 99 * 24 * HOUR; s.timers.event = s.t + 10 * MIN;      // rich() stellt die Zufallsereignisse sonst ab
+  const id0 = s.nextId, t0 = s.t;
+  E.advance(s, s.t + 9 * HOUR);
+  const fresh = s.msgs.filter(m => m.id >= id0), evt = fresh.filter(m => m.type === 'ereignis' && !m.data);
+  assert(evt.length >= 4, 'in neun Stunden kommen einige Zufallsereignisse: ' + evt.length);
+  const others = fresh.length - evt.length, r = E.foldAway(s, id0, t0);
+  assert(r.n >= evt.length && s.msgs.filter(m => m.id >= id0).length === fresh.length - r.n + 1, r.n + ' gefaltet, übrig ' + s.msgs.length);
+  assert(s.msgs[0].data.kind === 'digest' && s.msgs[0].data.items.reduce((a, i) => a + i.n, 0) === r.n);
+  const single = s.msgs.filter(m => m.id >= id0 && m.type === 'ereignis' && !m.data);
+  assert(single.length === 0 || (single.length === 1 && s.trader && s.trader.mid === single[0].id), 'kein einzelnes Zufallsereignis mehr in der Liste, höchstens der Händler am Dock');
+  assert(others >= 0 && p.id === s.planets[0].id);
+});
+
+test('Schichtbericht im Spiel: Die Siege eines Dauerauftrags stehen zusammengezählt im Bericht, der einzelne Kampf von Hand bleibt stehen', () => {
+  const s = E.newGame(T0, 96), p = rich(s, 1e9); strong(s);
+  const k = nestNear(s), to = k.split(':').map(Number);
+  E._w.touchNpc(s, s.npc[k], s.t);
+  p.ships = { kreuzer: 600, frachter: 60 }; s.msgs = [];
+  const id0 = s.nextId, t0 = s.t;
+  const r = E.orderCreate(s, p, { to: to, m: 'angriff', ships: { kreuzer: 200, frachter: 20 }, pause: 0 }); assert(r.ok, r.err);
+  for (let i = 0; i < 30; i++) { s.npc[k].r = [4e6, 4e6, 4e6]; E.advance(s, s.t + MIN); }
+  const wins = s.msgs.filter(m => m.data && m.data.kind === 'battle' && m.data.order === r.order.id);
+  assert(wins.length >= 3 && wins.every(m => /^Sieg: /.test(m.title) && m.data.loot), 'jeder Flug des Auftrags meldet seinen Sieg und trägt die Nummer des Auftrags: ' + wins.length);
+  /* ein Angriff von Hand auf dasselbe Nest: gleiche Überschrift, aber kein Auftrag */
+  s.npc[k].r = [4e6, 4e6, 4e6];
+  const h = E.sendFleet(s, p, { to: to, m: 'angriff', ships: { kreuzer: 200, frachter: 20 } }); assert(h.ok, h.err);
+  E.advance(s, h.fleet.t1 + 1000);
+  const hand = s.msgs.find(m => m.data && m.data.kind === 'battle' && !m.data.order); assert(hand && /^Sieg: /.test(hand.title), 'der Kampf von Hand hat seinen Bericht');
+  const wins2 = s.msgs.filter(m => m.data && m.data.kind === 'battle' && m.data.order === r.order.id), erz = wins2.reduce((a, m) => a + m.data.loot.erz, 0);
+  const f = E.foldAway(s, id0, t0);
+  assert.strictEqual(f.n, wins2.length, 'nur die Siege des Auftrags sind Routine');
+  const it = f.digest.data.items; assert(it.length === 1 && it[0].n === wins2.length && it[0].title === wins2[0].title, JSON.stringify(it));
+  assert(it[0].text.indexOf('Zusammen: ' + E._w.lootText({ erz: erz, sil: 0, he3: 0 }).split(',')[0].split(' und ')[0]) === 0, it[0].text + ' / ' + erz);
+  assert(s.msgs.indexOf(hand) >= 0 && !s.msgs.some(m => m.data && m.data.order), 'der Bericht von Hand steht noch einzeln da');
+});
+
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

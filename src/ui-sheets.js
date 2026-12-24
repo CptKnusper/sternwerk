@@ -23,10 +23,18 @@
     for (const k of D.RES) rows += '<tr><td><span class="c c-' + k + '">' + ic(k) + D.RES_NAME[k] + '</span></td><td class="' + (sh.diff[k] < 0 ? 'loss' : 'gain') + '">' + (sh.diff[k] < 0 ? '−' : '+') + num(Math.abs(sh.diff[k])) + '</td></tr>';
     return { title: 'Während du weg warst',
       body: '<p>Du warst ' + U.dur(sh.away) + ' weg. So hat sich dein Lager verändert:</p><table class="tbl"><tbody>' + rows + '</tbody></table>' +
-        (sh.log.length ? '<h3>Fertig geworden</h3>' + sh.log.map(l => '<div class="row" style="min-height:0;padding:8px 0">' + ic('check') + '<span class="grow">' + esc(l.text) + '</span></div>').join('') : '') +
-        (sh.news > 0 ? '<p style="margin-top:12px">' + sh.news + (sh.news === 1 ? ' neue Nachricht wartet' : ' neue Nachrichten warten') + ' auf dich.</p>' : ''),
-      foot: (sh.news > 0 ? '<button class="btn ghost wide" data-a="go" data-v="nachrichten">Nachrichten lesen</button>' : '') + '<button class="btn wide" data-a="close">Weiter</button>' };
+        (sh.log.length ? '<h3>Fertig geworden</h3>' + sh.log.map(l => '<div class="row" style="min-height:0;padding:8px 0">' + ic('check') + '<span class="grow">' + esc(l.text) + '</span></div>').join('') : '') + awayNews(sh),
+      foot: '<button class="btn wide" data-a="close">Weiter</button>' };
   };
+  /* Was eingegangen ist, steht gleich hier, mit Kurzfassung: Wer das Blatt gelesen hat, muss nichts mehr einzeln öffnen.
+     Antippen öffnet eine Nachricht trotzdem; Schließen führt dann hierher zurück. */
+  const AWAY_MAX = 8;
+  function awayNews(sh) {
+    const ids = Array.isArray(sh.news) ? sh.news : [], list = U.S.msgs.filter(m => ids.indexOf(m.id) >= 0);
+    if (!list.length) return '';
+    return '<h3>Eingegangen</h3><div class="flush away-n">' + list.slice(0, AWAY_MAX).map(m => U.msgRow(m, false, ' data-back="1"')).join('') + '</div>' +
+      (list.length > AWAY_MAX ? '<p class="note" style="margin-top:8px">Dazu ' + (list.length - AWAY_MAX) + ' weitere unter Mehr, Nachrichten.</p>' : '');
+  }
   SH.text = function (sh) {
     return { title: sh.title, body: '<div class="field"><label for="f-text">' + sh.label + '</label><input id="f-text" data-f="value" maxlength="22" autocomplete="off" value="' + esc(sh.value || '') + '"></div>',
       foot: '<button class="btn wide" data-a="textOk">Übernehmen</button>' };
@@ -405,7 +413,13 @@
     if (!m) return null;
     const d = m.data || {}, p = U.cur();
     let body = (m.body ? '<p>' + esc(m.body) + '</p>' : '') + '<p class="num">' + U.clock(m.t) + '</p>', foot = '';
-    if (d.kind === 'battle') {
+    if (d.kind === 'digest' && Array.isArray(d.items)) {      // Schichtbericht: was während der Abwesenheit ohne Folgen geschah, gleiche Meldungen zusammengezählt
+      const fin = x => typeof x === 'number' && isFinite(x);
+      const when = i => (!fin(i.t0) || !fin(i.t1) ? '' : i.n > 2 ? U.clock(i.t0) + ' bis ' + U.clock(i.t1) : i.n === 2 ? U.clock(i.t0) + ', ' + U.clock(i.t1) : U.clock(i.t0));
+      body = '<p>Das geschah, während du weg warst' + (fin(d.from) && fin(d.to) ? ', von ' + U.clock(d.from) + ' bis ' + U.clock(d.to) + ' Uhr' : '') + '. Nichts davon braucht eine Entscheidung.</p><div class="dg">' +
+        d.items.filter(i => i && typeof i === 'object').map(i => '<div class="dg-i"><span class="dg-n num">' + (i.n > 1 ? esc(i.n) + '×' : '') + '</span><div class="grow"><div class="ttl">' + esc(i.title || '') + '</div>' +
+          (i.text ? '<div class="sub">' + esc(i.text) + '</div>' : '') + '<div class="when">' + when(i) + '</div></div></div>').join('') + '</div>';
+    } else if (d.kind === 'battle') {
       body = U.kampfHtml(m) + body + battleBlock(d) + U.x.msgBody(d);
       if (!d.exp && !d.defend && S.npc[d.co[0] + ':' + d.co[1]] && !S.npc[d.co[0] + ':' + d.co[1]].v) foot += '<button class="btn wide" data-a="sendTo" data-s="' + d.co[0] + '" data-p="' + d.co[1] + '" data-m="angriff">Erneut angreifen</button>';
       const bossHere = d.boss && S.boss && S.boss.id === d.boss, dc = d.dco || (d.exp ? null : d.co);
@@ -439,7 +453,8 @@
   A.sub = d => { U.ui.sub = d.v; };
   A.more = d => { U.ui.more = d.v || null; U.ui.msgAll = false; };
   A.go = d => { go('mehr', d.v); U.ui.sheet = null; };
-  A.close = () => { if (U.ui.sheet && U.ui.sheet.type === 'welcome') U.S.intro = false; U.ui.sheet = null; };
+  /* Schließen führt zum Blatt davor zurück, wenn es eines gab (Nachricht aus „Während du weg warst“ geöffnet) */
+  A.close = () => { const sh = U.ui.sheet; if (sh && sh.type === 'welcome') U.S.intro = false; U.ui.sheet = sh && sh.back ? sh.back : null; };
   A.closeBack = A.close;
   A.startGame = () => { U.S.intro = false; U.ui.sheet = null; U.save(); };
   A.planets = () => { U.ui.sheet = { type: 'planets' }; };
@@ -633,7 +648,10 @@
   };
   A.recall = d => { if (say(E.recall(U.S, +d.id))) U.toast('Flotte kehrt um'); };
 
-  A.msg = d => { const m = U.S.msgs.find(x => x.id === +d.id); if (m) { U.kampfOpen(m, !m.read); m.read = true; U.ui.sheet = { type: 'msg', id: m.id }; } };
+  A.msg = d => {
+    const m = U.S.msgs.find(x => x.id === +d.id), from = d.back && U.ui.sheet && U.ui.sheet.type === 'away' ? U.ui.sheet : null;
+    if (m) { U.kampfOpen(m, !m.read); m.read = true; U.ui.sheet = { type: 'msg', id: m.id }; if (from) U.ui.sheet.back = from; }
+  };
   A.kampfPlay = () => { U.kampfStart(); };
   A.kampfSkip = () => { U.kampfSkip(); };
   A.gview = d => { U.ui.gview = d.v; };
@@ -644,25 +662,35 @@
   A.mapTap = (d, el, e) => { U.mapTap(el, e); };
   A.jump = d => { U.ui.view = d.v; U.ui.more = null; U.ui.sheet = null; if (d.s) U.ui.sub = d.s; if (d.g) U.ui.gview = d.g; };
   A.filter = d => { U.ui.filter = d.v; };
-  A.readAll = () => { for (const m of U.S.msgs) m.read = true; };
-  /* Nachricht löschen, mit kurzer Frist zum Zurückholen: Wer wischt, löscht auch einmal die falsche. */
+  /* Nachrichten löschen, mit kurzer Frist zum Zurückholen: Wer wischt, löscht auch einmal die falsche. Ein Eintrag hält eine oder viele Nachrichten. */
   U.undos = [];
-  U.delMsg = function (id) {
-    const S = U.S, i = S.msgs.findIndex(m => m.id === id), now = Date.now();
-    if (i < 0) return false;
-    const m = S.msgs.splice(i, 1)[0];
-    U.undos = U.undos.filter(u => now - u.t < 20000).slice(-5); U.undos.push({ m: m, t: now });
-    if (U.ui.swOpen === id) U.ui.swOpen = null;
-    U.toast('Nachricht gelöscht', false, 0, { a: 'undoMsg', label: 'Rückgängig' }).dataset.id = id;
-    return true;
+  let undoNo = 0;
+  function drop(ids, text) {
+    const S = U.S, now = Date.now(), hit = {}, gone = [];
+    for (const id of ids) hit[id] = 1;
+    S.msgs = S.msgs.filter(m => (hit[m.id] ? (gone.push(m), false) : true));
+    if (!gone.length) return 0;
+    const key = ++undoNo;
+    U.undos = U.undos.filter(u => now - u.t < 20000).slice(-5); U.undos.push({ key: key, ms: gone, t: now });
+    if (hit[U.ui.swOpen]) U.ui.swOpen = null;
+    U.toast(text(gone.length), false, 0, { a: 'undoMsg', label: 'Rückgängig', ms: gone.length > 1 ? 10000 : 6000 }).dataset.id = key;      // wer alles auf einmal löscht, bekommt mehr Zeit, es sich anders zu überlegen
+    return gone.length;
+  }
+  U.delMsg = id => drop([id], () => 'Nachricht gelöscht') > 0;
+  A.delMsg = d => { const sh = U.ui.sheet; U.delMsg(+d.id); U.ui.sheet = sh && sh.back ? sh.back : null; };
+  /* „Leeren“ in der Kopfzeile: alles, was die Liste mit dem gewählten Filter zeigt */
+  const FILTER_N = { kampf: ['Kampfbericht', 'Kampfberichte'], flotte: ['Flottenmeldung', 'Flottenmeldungen'], ereignis: ['Ereignis', 'Ereignisse'] };
+  A.delAll = () => {
+    const f = U.ui.filter, w = FILTER_N[f] || ['Nachricht', 'Nachrichten'];
+    drop(U.S.msgs.filter(m => f === 'alle' || U.msgCat(m) === f).map(m => m.id), n => n + ' ' + w[n === 1 ? 0 : 1] + ' gelöscht');
+    U.ui.msgAll = false; U.sfx('tap');
   };
-  A.delMsg = d => { U.delMsg(+d.id); U.ui.sheet = null; };
   A.undoMsg = (d, el) => {
-    const S = U.S, k = U.undos.findIndex(u => u.m.id === +d.id), u = k >= 0 ? U.undos.splice(k, 1)[0] : null;
-    if (u && !S.msgs.some(m => m.id === u.m.id)) {      // zurück an ihren Platz: Die Liste ist nach Nummer geordnet, die neueste zuerst
-      let i = S.msgs.findIndex(m => m.id < u.m.id);
-      if (i < 0) i = S.msgs.length;
-      S.msgs.splice(i, 0, u.m);
+    const S = U.S, k = U.undos.findIndex(u => u.key === +d.id), u = k >= 0 ? U.undos.splice(k, 1)[0] : null;
+    if (u) {                                              // zurück an ihren Platz: Die Liste ist nach Nummer geordnet, die neueste zuerst
+      const have = {};
+      for (const m of S.msgs) have[m.id] = 1;
+      S.msgs = S.msgs.concat(u.ms.filter(m => !have[m.id])).sort((a, b) => b.id - a.id);
     }
     if (el && el.parentNode) el.parentNode.removeChild(el);
   };

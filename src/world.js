@@ -399,7 +399,8 @@
     const rest = d.erz + d.sil >= 2;
     if (!rest) delete s.debris[k];
     stat(s, 'recycledRuns'); stat(s, 'recycled', e + si);
-    msg(s, 'flotte', 'Trümmerfeld ' + coord(f.to) + ' abgebaut', 'Geborgen: ' + fmt(e) + ' Erz und ' + fmt(si) + ' Silikat.' + (rest ? ' Es ist noch etwas übrig.' : ''));
+    msg(s, 'flotte', 'Trümmerfeld ' + coord(f.to) + ' abgebaut', 'Geborgen: ' + fmt(e) + ' Erz und ' + fmt(si) + ' Silikat.' + (rest ? ' Es ist noch etwas übrig.' : ''),
+      f.order ? { kind: 'haul', order: f.order, got: { erz: e, sil: si, he3: 0 } } : undefined);
     back(s, f, T);
   }
 
@@ -411,7 +412,8 @@
     if (n.k === 'wrack') {
       const got = takeLoot(s, f, n.r, 1), left = n.r[0] + n.r[1] + n.r[2];
       stat(s, 'looted', got.erz + got.sil + got.he3);
-      msg(s, 'flotte', 'Außenposten geplündert ' + co, 'Niemand zu Hause. Mitgenommen: ' + lootText(got) + '.' + (left >= 3 ? ' Es liegt noch mehr dort. Bring beim nächsten Mal mehr Laderaum mit.' : ''));
+      msg(s, 'flotte', 'Außenposten geplündert ' + co, 'Niemand zu Hause. Mitgenommen: ' + lootText(got) + '.' + (left >= 3 ? ' Es liegt noch mehr dort. Bring beim nächsten Mal mehr Laderaum mit.' : ''),
+        f.order ? { kind: 'haul', order: f.order, got: got } : undefined);
       if (left < 3) delete s.npc[k];
       return back(s, f, T);
     }
@@ -424,6 +426,7 @@
     n.spy = null;
     const data = { kind: 'battle', co: f.to, name: n.n, lvl: lvl, r: r, debris: deb };
     if (fixed) data.fixed = fixed;
+    if (f.order) data.order = f.order;                    // Flug eines Dauerauftrags (für den Schichtbericht, world2.js)
     if (r.winner === 'att') {
       data.loot = takeLoot(s, f, n.r, K.lootShare);
       n.b = (n.b || 0) + 1;
@@ -742,10 +745,11 @@
     const fl = fleetForBudget(o.budget), p = o.target, from = o.from || raidOrigin(s, p);
     o.delay += Math.min(10, s.tech.radar || 0) * 2 * MIN;                 // Tiefenradar: Angreifer werden früher entdeckt
     o.delay += E.hooks.raidDelay ? E.hooks.raidDelay(s) : 0;              // Tiefraumohr. Muss vor dem Start der Flotte stehen: Sonst nennt die Meldung eine Frist, die der Angriff nicht einhält.
-    s.fleets.push({ id: s.nextId++, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, from: from, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
+    const fid = s.nextId++;
+    s.fleets.push({ id: fid, own: 'n', m: 'raid', src: o.src || 'pirat', tpid: p.id, from: from, to: [p.sys, p.pos], ships: fl.ships, tech: fl.tech, budget: o.budget, t0: T, t1: T + Math.round(o.delay), st: 'hin' });
     const who = D.FACTION[o.src] ? 'Eine Flotte ' + D.FACTION[o.src].adj : o.src === 'inv' ? 'Ein Verband der Stillen' : 'Eine Piratenflotte';
     msg(s, 'alarm', 'Angriff auf ' + p.name + ' im Anflug',
-      who + ' aus System ' + from[0] + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Die rote Leiste oben zeigt die Lage: Dort kannst du mit Schiffen und Fracht ausweichen. Sonst gib die Rohstoffe vorher aus oder verstärke die Abwehr.', { kind: 'raid', pid: p.id });
+      who + ' aus System ' + from[0] + ' hält auf ' + p.name + ' ' + coord([p.sys, p.pos]) + ' zu und trifft in etwa ' + Math.round(o.delay / MIN) + ' Minuten ein. Angreifer erbeuten bis zur Hälfte der Rohstoffe im Lager. Die rote Leiste oben zeigt die Lage: Dort kannst du mit Schiffen und Fracht ausweichen. Sonst gib die Rohstoffe vorher aus oder verstärke die Abwehr.', { kind: 'raid', pid: p.id, fid: fid });
   }
   function retaliate(s, n, f, T, lvl) {
     s.hostility[n.f] = Math.min(5, (s.hostility[n.f] || 0) + 1);
@@ -784,6 +788,10 @@
       title = 'Angriff abgewehrt: ' + p.name;
       body = who + ' sind an deiner Verteidigung gescheitert.' + (data.debris.erz + data.debris.sil > 0 ? ' Über dem Planeten treibt jetzt ein Trümmerfeld.' : '');
     }
+    /* Die Warnung „im Anflug“ hat ausgedient, sobald der Bericht da ist: Zwei Nachrichten für einen Überfall sind eine zu viel.
+       Warnungen aus älteren Spielständen kennen ihre Flotte nicht; sie gehen, wenn auf den Planeten sonst nichts mehr zuläuft. */
+    const more = s.fleets.some(x => x.own === 'n' && x.st === 'hin' && x.tpid === p.id);
+    s.msgs = s.msgs.filter(m => !(m.data && m.data.kind === 'raid' && (m.data.fid === f.id || (m.data.fid == null && m.data.pid === p.id && !more))));
     msg(s, 'kampf', title, body, data);
   }
 
@@ -929,7 +937,7 @@
       msg(s, 'ereignis', e.t, e.d.replace('{p}', p.name));
     } else if (e.id === 'haendler') {
       spawnTrader(s, T);
-      msg(s, 'ereignis', e.t, e.d);
+      s.trader.mid = msg(s, 'ereignis', e.t, e.d).id;      // solange er am Dock liegt, bleibt seine Meldung einzeln stehen (Schichtbericht, world2.js)
     }
   }
   E.hooks.timer = function (s, name, T) {

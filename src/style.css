@@ -590,3 +590,19 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .lg .mk { width: 14px; height: 14px; }
 .lg .ring { width: 11px; height: 11px; border: 2px solid var(--alarm); }
 @media (prefers-reduced-motion: reduce) { .swr > .row, .swr.gone, .swr-del span { transition: none; } }
+
+/* ---------- Version 1.7.1: Nachrichten mit Kurzfassung, Schichtbericht ---------- */
+.row[data-a="msg"] { align-items: flex-start; }
+.row[data-a="msg"] .ico { margin-top: 1px; }
+.row[data-a="msg"] .when { margin-top: 3px; }
+.row[data-a="msg"] .sub { margin-top: 1px; }
+.pbar .btn { flex: none; gap: 6px; }
+.pbar .btn .ic { width: 16px; height: 16px; }
+.away-n { margin-top: 2px; border-top: 1px solid var(--hair); }
+.away-n .sub.c2 { -webkit-line-clamp: 4; }
+.dg { margin: 10px 0 12px; border-top: 1px solid var(--hair); }
+.dg-i { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+.dg-n { flex: none; width: 30px; color: var(--signal); font-weight: 600; text-align: right; }
+.dg-i .ttl { font-weight: 600; }
+.dg-i .sub { color: var(--mute); font-size: 14.5px; line-height: 1.3; margin-top: 1px; }
+.dg-i .when { margin-top: 2px; white-space: normal; }

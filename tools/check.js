@@ -66,7 +66,8 @@ function fixture() {
       ['Blatt Planeten', `U.ui.sheet={type:'planets'}`, 1], ['Blatt Förderung', `U.ui.sheet={type:'prod'}`, 1], ['Blatt Daueraufträge', `U.ui.sheet={type:'orders'}`, 1], ['Blatt Ziel', `U.ui.gsys=${lage.home[0]};U.actions.target({s:'${lage.home[0]}',p:'${lage.home[1]}'})`, 1],
       ['Blatt Schiff', `U.actions.info({k:'ship',id:'kreuzer'})`, 1], ['Blatt Gebäude', `U.actions.info({k:'bld',id:'silmine'})`, 1],
       ['Blatt Lagebild', `U.actions.evade({})`, 1], ['Blatt Rohstoffe holen', `U.ui.sheet={type:'collect',pid:U.S.planets[0].id}`, 1], ['Blatt Gebäude der Kolonie', `U.ui.sheet={type:'pbld',pid:U.S.planets[1].id}`, 1],
-      ['Blatt Laufbahn', `U.ui.sheet={type:'career'}`, 1], ['Blatt Kontrakt', `U.ui.sheet={type:'contract',id:U.S.q.slots[0].id}`, 1]];
+      ['Blatt Laufbahn', `U.ui.sheet={type:'career'}`, 1], ['Blatt Kontrakt', `U.ui.sheet={type:'contract',id:U.S.q.slots[0].id}`, 1],
+      ['Blatt Während du weg warst', `U.ui.sheet={type:'away',away:9*3600e3,diff:{erz:5,sil:5,he3:5},log:[],news:U.S.msgs.slice(0,4).map(m=>m.id)}`, 1]];
     const busy = [];
     for (const [name, code, sheet] of views) {
       await page.evaluate('(() => { const U = window.SWUI; U.ui.sheet = null; ' + code + '; U.renderAll(true); })()');
@@ -94,6 +95,8 @@ function fixture() {
       ['Laufbahn und Kontrakte kaputt', mut(s => { s.q = { xp: 'viel', lvl: -3, slots: [7, { id: 1 }, null], way: 'x', nid: null }; }), 'fixed'],
       ['Spielstand aus 1.6 ohne Laufbahn', mut(s => { delete s.q; }), ''],
       ['Auswahl der Kartenzeichen ist Unsinn', mut(s => { s.settings.marks = 'alle'; s.settings.swiped = { a: 1 }; }), ''],
+      ['Schichtbericht ohne Inhalt', mut(s => { s.msgs.unshift({ id: s.nextId++, t: s.t, type: 'ereignis', title: 'Schichtbericht: 3 Meldungen', body: 'x', read: false, data: { kind: 'digest', items: 'kaputt' } }, { id: s.nextId++, t: s.t, type: 'ereignis', title: 'B', body: 'y', read: false, seen: 'ja', data: { kind: 'digest' } },
+        { id: s.nextId++, t: s.t, type: 'ereignis', title: 'C', body: 'z', read: false, data: { kind: 'digest', from: 'x', items: [null, 7, { n: 'viele' }, { title: 5, n: 2, text: {} }] } }); }), ''],
       ['abgeschnitten, heile Sicherung daneben', good.slice(0, 5000), 'bak', good],
       ['abgeschnitten, nur die ältere Sicherung heil', good.slice(0, 5000), 'bak2', 'kaputt', good],
       ['nichts zu retten', '{"planets":[{"id":1}],"t":"x"}', 'neu'],
@@ -103,6 +106,12 @@ function fixture() {
       const { ctx, page, errs } = await open({ 'sternwerk:save': save, 'sternwerk:backup': bak, 'sternwerk:backup2': bak2 });
       const r = await page.evaluate(() => { const U = window.SWUI, S = U && U.S, n0 = (U.errors || []).length; let tick = '';
         try { for (let i = 0; i < 3; i++) U.tick(); } catch (e) { tick = e.message; }
+        try {                                             // auch die Nachrichtenliste und jedes Blatt eines Schichtberichts müssen mit dem Stand zurechtkommen
+          const keep = [U.ui.view, U.ui.more, U.ui.sheet];
+          U.ui.sheet = null; U.ui.view = 'mehr'; U.ui.more = 'nachrichten'; U.renderAll(true);
+          for (const m of S.msgs.filter(x => x.data && x.data.kind === 'digest')) { U.ui.sheet = { type: 'msg', id: m.id }; U.renderAll(true); }
+          U.ui.view = keep[0]; U.ui.more = keep[1]; U.ui.sheet = keep[2]; U.renderAll(true);
+        } catch (e) { tick = 'Nachrichten: ' + e.message; }
         return { runs: !!S && S.planets.length >= 1 && document.getElementById('main').innerHTML.length > 500 && !tick && (U.errors || []).length === n0, how: U.rescue ? U.rescue.how : '', kept: !!localStorage.getItem('sternwerk:kaputt'), sheet: (document.querySelector('.sheet h2') || {}).textContent || '' }; });
       ok(name + ': App läuft' + (want ? ', Rettung „' + r.how + '“ mit Blatt „' + r.sheet + '“, Original aufgehoben' : ''), r.runs && !errs.length && r.how === want && (!want || r.kept));
       await ctx.close();
@@ -129,12 +138,15 @@ function fixture() {
       S.msgs.slice(0, 2).forEach((m, i) => { m.title = X(60 + i); m.body = X(70 + i); });
       E.advance(S, S.t + 2 * 3600e3); U.ui.sheet = null;
       S.q.slots.forEach((c, i) => { c.t = X(80 + i); c.d = X(84 + i); c.who = X(88); c.go = X(89); });          // ein Spielstand lässt sich als Text einspielen: Auch die Texte der Kontrakte sind fremde Eingabe
+      const dg = E._.msg(S, 'ereignis', X(91), X(92), { kind: 'digest', from: S.t - 3600e3, to: S.t, n: 2, items: [{ title: X(93), n: 2, t0: S.t - 100, t1: S.t, text: X(94) }, { title: X(95), n: 1, t0: S.t, t1: S.t, text: X(96) }] });
+      window.__dg = dg.id;                                                                                       // ein Schichtbericht mit fremden Texten
       U.renderAll(true); U.toast(X(90)); });
     const steps = [`U.ui.view='basis'`, `U.ui.sheet={type:'planets'}`, `U.ui.sheet={type:'prod'}`, `U.ui.view='ausbau';U.ui.sub='gebaeude'`, `U.ui.sub='werft'`, `U.ui.view='flotte'`, `U.ui.sheet={type:'flag'}`, `U.ui.sheet={type:'orders'}`, `U.ui.sheet={type:'tpls'}`,
       `U.actions.sendTo({s:String(U.S.planets[1].sys),p:String(U.S.planets[1].pos),m:'transport'})`, `U.ui.view='galaxie';U.ui.gview='karte'`, `U.ui.gview='system';U.ui.gsys=U.S.planets[0].sys`, `U.ui.gsys=U.S.planets[1].sys;U.actions.target({s:String(U.S.planets[1].sys),p:String(U.S.planets[1].pos)})`,
       `const k=Object.keys(U.S.npc).find(k=>/id=x50/.test(U.S.npc[k].n||'')).split(':');U.ui.gsys=+k[0];U.actions.target({s:k[0],p:k[1]})`, `U.ui.view='mehr';U.ui.more='nachrichten';U.ui.msgAll=true`, `U.ui.sheet={type:'msg',id:U.S.msgs.find(m=>/id=x6/.test(m.title)).id}`,
       `U.ui.more='haendler'`, `U.ui.more='imperium'`, `U.ui.more='rangliste'`, `U.ui.more='einstellungen'`, `U.ui.more='diplomatie'`,
-      `U.ui.more='auftraege';U.ui.qtab='auf'`, `U.ui.sheet={type:'contract',id:U.S.q.slots[0].id}`, `U.S.mission=U.D.MISSIONS.length;U.ui.view='basis';U.ui.more=null`, `U.actions.swapCon({id:String(U.S.q.slots[1].id)})`];
+      `U.ui.more='auftraege';U.ui.qtab='auf'`, `U.ui.sheet={type:'contract',id:U.S.q.slots[0].id}`, `U.S.mission=U.D.MISSIONS.length;U.ui.view='basis';U.ui.more=null`, `U.actions.swapCon({id:String(U.S.q.slots[1].id)})`,
+      `U.ui.view='mehr';U.ui.more='nachrichten';U.ui.sheet={type:'msg',id:window.__dg}`, `U.ui.sheet={type:'away',away:3600e3,diff:{erz:1,sil:1,he3:1},log:[],news:U.S.msgs.slice(0,3).map(m=>m.id)}`];
     let hit = [], shown = 0;
     for (const code of steps) {
       await page.evaluate('(() => { const U = window.SWUI; U.ui.sheet = null; ' + code + '; U.renderAll(true); })()');

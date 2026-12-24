@@ -832,6 +832,76 @@
     return ok({ fleet: f, plan: o });
   };
 
+  /* ================= Schichtbericht: Nachrichten einer Abwesenheit bündeln =================
+     Wer morgens zurückkommt, soll nicht ein Dutzend Meldungen einzeln durchgehen. Was während der Abwesenheit geschah und weder eine
+     Entscheidung braucht noch einen Verlust meldet, wandert in eine einzige Nachricht, den Schichtbericht:
+     Zufallsereignisse (Erzader, Sonneneruption, ein Händler, der schon weitergezogen ist), eine Bossflotte, die schon wieder fort ist,
+     und die Erfolgsmeldungen der Daueraufträge. Überfälle, Niederlagen, Entscheidungen und alles, was noch eine Gelegenheit ist, bleiben einzeln stehen.
+     Die Oberfläche ruft E.foldAway nach dem Aufholen auf. sinceId: die erste Nummer, die während der Abwesenheit vergeben wurde; from: ihr Beginn. */
+  const EVT = Object.create(null);                        // nach Überschrift; ohne Vorfahren, damit eine Nachricht namens „constructor“ aus einem eingespielten Spielstand nichts trifft
+  for (const e of D.EVENTS) EVT[e.t] = e.id;
+  function routine(s, m) {
+    const d = m.data;
+    if (!d) return m.type === 'ereignis' && !!EVT[m.title] && !(s.trader && s.trader.mid === m.id && s.trader.until > s.t);      // ein Händler, der noch am Dock liegt, ist eine Gelegenheit
+    if (d.kind === 'boss') return !(s.boss && s.boss.born === m.t);            // nur, wenn der Verband nicht mehr da ist
+    if (d.order) return d.kind === 'haul' || (d.kind === 'battle' && !!d.r && d.r.winner === 'att' && !d.conq);
+    return false;
+  }
+  /* eigene Schiffe, die ein gewonnener Kampf gekostet hat (was die Feldreparatur zurückgebracht hat, zählt nicht) */
+  function shipsLost(d) {
+    const a = d && d.r && d.r.att;
+    if (!a || !a.before) return 0;
+    let n = 0;
+    for (const id in a.before) n += Math.max(0, (a.before[id] || 0) - ((a.after && a.after[id]) || 0));
+    if (d.fixed) for (const id in d.fixed) n -= d.fixed[id] || 0;
+    return Math.max(0, Math.round(n) || 0);
+  }
+  /* Mehrere Wortlaute derselben Meldung (Erzader auf zwei Planeten) zu einem Text: jeden Satz einmal, erst alle ersten Sätze, dann die zweiten.
+     So steht ein gemeinsamer Schlusssatz nur einmal da. Getrennt wird nur an Satzzeichen vor einem Leerraum, also nicht in „1.234“. */
+  function sentences(t) {
+    const out = [];
+    let rest = String(t);
+    for (;;) {
+      const i = rest.search(/[.!?]\s/);
+      if (i < 0) { if (rest) out.push(rest); return out; }
+      out.push(rest.slice(0, i + 1)); rest = rest.slice(i + 1).replace(/^\s+/, '');
+    }
+  }
+  function mergeTexts(texts) {
+    if (texts.length < 2) return texts[0] || '';
+    const parts = texts.map(sentences), out = [], max = parts.reduce((a, p) => Math.max(a, p.length), 0);
+    for (let i = 0; i < max; i++) for (const p of parts) if (p[i] && out.indexOf(p[i]) < 0) out.push(p[i]);
+    return out.join(' ');
+  }
+  E.foldAway = function (s, sinceId, from) {
+    ensure(s);
+    const rt = s.msgs.filter(m => m.id >= sinceId && !m.read && routine(s, m)).sort((a, b) => a.id - b.id);
+    if (rt.length < K.foldMin) return { n: 0, digest: null };
+    const groups = [], by = Object.create(null);
+    for (const m of rt) {                                 // gleiche Meldungen zusammenzählen, in der Reihenfolge, in der sie zuerst kamen
+      let g = by[m.title];
+      if (!g) { g = by[m.title] = { title: m.title, n: 0, t0: m.t, t1: m.t, texts: [], sum: null, lost: 0, kind: m.data ? m.data.kind : EVT[m.title] }; groups.push(g); }
+      g.n++; g.t1 = m.t;
+      if (m.data && m.data.kind === 'battle') g.lost += shipsLost(m.data);
+      if (m.body && g.texts.indexOf(m.body) < 0) g.texts.push(m.body);      // dieselbe Meldung für verschiedene Planeten: jeden Wortlaut einmal
+      const got = m.data && (m.data.got || m.data.loot);
+      if (got) { g.sum = g.sum || { erz: 0, sil: 0, he3: 0 }; for (const k of D.RES) g.sum[k] += got[k] || 0; }
+    }
+    const traderHere = !!(s.trader && s.trader.until > s.t);
+    const items = groups.map(g => ({ title: g.title, n: g.n, t0: g.t0, t1: g.t1,
+      text: g.kind === 'boss' ? 'Weitergezogen, bevor du zurück warst.'
+        : g.kind === 'haendler' && !traderHere ? 'Angedockt und weitergezogen, bevor du zurück warst.'
+          : (g.sum && g.n > 1 ? 'Zusammen: ' + W.lootText(g.sum) + '.' : mergeTexts(g.texts.slice(0, 3))) +
+            (g.lost ? ' Verloren: ' + fmt(g.lost) + (g.lost === 1 ? ' Schiff.' : ' Schiffe.') : '') }));      // ein Sieg, der Schiffe kostet, soll im Bericht nicht wie ein glatter aussehen
+    const drop = {};
+    for (const m of rt) drop[m.id] = 1;
+    s.msgs = s.msgs.filter(m => !drop[m.id]);
+    const d = msg(s, 'ereignis', 'Schichtbericht: ' + rt.length + ' Meldungen', items.map(i => (i.n > 1 ? i.n + '× ' : '') + i.title).join(', ') + '.',
+      { kind: 'digest', from: from, to: s.t, n: rt.length, items: items });
+    s._dirty = true;
+    return { n: rt.length, digest: d };
+  };
+
   /* ================= Galaxiekarte: Zeichen für Lohnendes =================
      Je System, was auf der Karte ein Zeichen bekommt:
      trm    Trümmerfelder ab lohnender Größe (Summe Erz und Silikat)
