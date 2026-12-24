@@ -303,10 +303,22 @@
     U._main = html; U._view = key;
     main.innerHTML = html;
     U.patchLive();                                   // laufende Werte gleich eintragen, noch bevor der Browser die Seite zum ersten Mal vermisst
+    U.fitEnergy();
     main.scrollTop = top;
     U.drawCanvases();
     const werk = $('#werk'); if (werk) werk.scrollLeft = U.ui.werkX;
     const tree = $('#tree'); if (tree) tree.scrollLeft = U.ui.treeX || 0;
+  };
+  /* Energiezahl in den Gebäudelisten (upRow in ui-views.js): Sie steht klein rechts neben Name und Stufe. Passt sie dort nicht mehr in die Zeile,
+     würde sie umbrechen und die Zeile um eine Textzeile höher machen. Dann rückt sie ans Ende der Kosten (Klasse enlow), wo meist ohnehin Platz ist.
+     Ob sie passt, zeigt erst die vermessene Zeile, darum nach dem Zeichnen und nach einer Größenänderung; erst alles lesen, dann alles setzen. */
+  U.fitEnergy = function () {
+    const tags = document.querySelectorAll('.ttl > .enr');
+    if (!tags.length) return;
+    for (const x of tags) x.parentNode.parentNode.classList.remove('enlow');
+    const low = [];
+    for (const x of tags) if (x.getBoundingClientRect().top - x.parentNode.getBoundingClientRect().top > 8) low.push(x.parentNode.parentNode);
+    for (const g of low) g.classList.add('enlow');
   };
   U.drawCanvases = function () {
     const cv = $('#heroCv'); if (cv) U.drawHero(cv, U.cur());
@@ -328,6 +340,7 @@
     const body = $('.sheet-body', root), same = !!body && U._sheetType === sh.type, top = same ? body.scrollTop : 0;
     U._sheet = html; U._sheetType = sh.type; root.innerHTML = html;
     U.patchLive();
+    U.fitEnergy();
     if (same) $('.sheet', root).style.animation = 'none';      // hochfahren soll das Blatt nur beim Öffnen, nicht bei jedem Neuzeichnen
     const nb = $('.sheet-body', root); if (nb) nb.scrollTop = top;
     if (U.afterSheet) U.afterSheet(sh);
@@ -534,9 +547,9 @@
       else if (U.S) { U.catchUp(); U.renderAll(true); }
     });
     window.addEventListener('pagehide', U.save);
-    window.addEventListener('resize', U.drawCanvases);
+    window.addEventListener('resize', () => { U.drawCanvases(); U.fitEnergy(); });
     document.addEventListener('scroll', e => { const t = e.target; if (t && t.id === 'werk') U.ui.werkX = t.scrollLeft; else if (t && t.id === 'tree') U.ui.treeX = t.scrollLeft; }, true);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(U.drawCanvases);      // Beschriftung der Karte braucht die Schrift
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { U.drawCanvases(); U.fitEnergy(); });      // Beschriftung der Karte braucht die Schrift, und mit ihr ändern sich die Breiten in den Zeilen
     try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: E.serialize(U.S) })); } catch (e) { /* nur in der Claude-Vorschau vorhanden */ }
     /* Den Browser bitten, den Spielstand nicht von sich aus wegzuräumen, wenn der Gerätespeicher knapp wird. Ob er zusagt, entscheidet er selbst. */
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) { /* ältere Browser kennen das nicht */ }

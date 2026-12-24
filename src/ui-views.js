@@ -182,24 +182,32 @@
     if (!queued) return lvl ? 'Stufe ' + lvl : none;
     return lvl ? 'Stufe ' + lvl + ', +' + queued + ' in Arbeit' : 'Stufe ' + queued + ' in Arbeit';
   }
-  /* Energie einer Ausbaustufe, bei den Kosten: was die nächste Stufe einer Mine braucht (−) oder die eines Kraftwerks bringt (+), und dahinter die
-     Bilanz des Planeten danach, samt allem, was schon in der Bauschleife steht. Rot, wenn der Strom dann nicht reicht: Dann laufen alle Minen langsamer.
+  /* Energie einer Ausbaustufe: was die nächste Stufe einer Mine braucht (−) oder die eines Kraftwerks bringt (+). Rot, wenn der Strom dann nicht
+     reicht (dann laufen alle Minen langsamer); dabei zählt mit, was schon in der Bauschleife steht.
+     In den Listen steht nur die Zahl, klein und rechts in der Zeile mit dem Namen, damit die Zeile nicht höher wird (short).
+     Im Blatt des Gebäudes steht sie bei den Kosten, mit der Bilanz danach.
      Die Zahlen ändern sich nur, wenn etwas fertig wird oder eine Sonneneruption beginnt oder endet; sie laufen nicht mit. */
   const signed = v => (v >= 0 ? '+' : '−') + num(Math.abs(v));
-  function energyTag(p, id) {
+  function energyTag(p, id, short) {
     const o = E.energyAfter(U.S, p, id);
     if (!o) return '';
     const d = Math.round(o.delta), a = Math.round(o.before) + d;      // gerundet wie die Kopfzeile: Ihre Zahl plus die Marke ergibt genau „danach“, solange nichts in der Schleife steht
     if (!d) return '';
+    const dry = a < 0 ? '<span class="vh">, der Strom reicht dann nicht</span>' : '';
+    if (short) return '<span class="enr' + (a < 0 ? ' lack' : '') + '">' + ic('en') + '<span class="vh">Energie </span>' + signed(d) + dry + '</span>';
     return '<span class="enx"><span class="c c-en' + (d < 0 && a < 0 ? ' lack' : '') + '">' + ic('en') + '<span class="vh">Energie </span>' + signed(d) + '</span>' +
-      '<span class="af' + (a < 0 ? ' lack' : '') + '"><span class="vh">, </span>danach ' + signed(a) + (a < 0 ? '<span class="vh">, der Strom reicht dann nicht</span>' : '') + '</span></span>';
+      '<span class="af' + (a < 0 ? ' lack' : '') + '"><span class="vh">, </span>danach ' + signed(a) + dry + '</span></span>';
   }
   U.energyTag = energyTag;
   /* Zeile in den Listen: links Symbol, Name mit Stufe, darunter Kosten und Dauer (ein Tipp öffnet die Details), rechts der Knopf */
   /* pid: Zeile für einen anderen als den gewählten Planeten (Blatt im Leitstand). Der Knopf baut dann dort, die Zeile selbst öffnet nichts. */
   function upRow(k, id, name, lv, i, p, act, label, sub, inPlan, pid) {
-    const body = i.locked ? lockLine(i.miss) : (sub ? '<span class="sub">' + sub + '</span>' : '') + '<span class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + (k === 'bld' ? energyTag(p, id) : '') + whyNot(i, pid) + '</span>';
-    const left = '<span class="ico">' + ic(id) + '</span><span class="grow"><span class="ttl">' + name + ' <span class="lv">' + lv + '</span></span>' + body + '</span>';
+    /* Die Energiezahl steht rechts in der Zeile mit dem Namen. Passt sie dort nicht mehr hinein (langer Titel wie „Stufe 16, +1 in Arbeit“,
+       schmales Gerät), würde sie eine eigene Zeile aufmachen; dann zeigt U.fitEnergy stattdessen die zweite Stelle am Ende der Kosten.
+       Darum steht sie zweimal im Text der Zeile, zu sehen ist immer nur eine (style.css). */
+    const en = k === 'bld' && !i.locked ? energyTag(p, id, true) : '';
+    const body = i.locked ? lockLine(i.miss) : (sub ? '<span class="sub">' + sub + '</span>' : '') + '<span class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + en + whyNot(i, pid) + '</span>';
+    const left = '<span class="ico">' + ic(id) + '</span><span class="grow"><span class="ttl">' + name + ' <span class="lv">' + lv + '</span>' + en + '</span>' + body + '</span>';
     return '<div class="row cmp' + (i.locked ? ' locked' : '') + '">' + (pid ? '<div class="rowb">' + left + '</div>' : '<button class="rowb" data-a="info" data-k="' + k + '" data-id="' + id + '">' + left + '</button>') +
       (i.locked ? (inPlan || pid ? '' : planBtn(k, id)) : '<button class="btn sm" data-a="' + act + '" data-id="' + id + '"' + (pid ? ' data-pid="' + pid + '"' : '') + (i.err ? ' disabled' : '') + '>' + label + '</button>') + '</div>';
   }
@@ -649,7 +657,7 @@
     const sec = U.helpSec;
     return sec('So läuft das Werk', 'Minen fördern Erz, Silikat und Helium-3, auch wenn die App zu ist. Ist ein Lager voll, steht die Förderung für diesen Rohstoff. Vor längeren Pausen lohnt sich ein größeres Lager.') +
       sec('Kopfzeile', 'Oben links steht der gewählte Planet, ein Tipp wechselt ihn. Daneben siehst du, was dort gerade gebaut, im Labor erforscht und in der Werft gefertigt wird, jeweils mit Restzeit und Fortschritt; ein Tipp führt zur Schleife. Darunter stehen Erz, Silikat, Helium-3, Energie und Relikte, bei den Rohstoffen mit der Förderung je Stunde. Ein Tipp auf einen Vorrat zeigt Förderung, Lagergröße und wann das Lager voll ist. Die Kopfzeile bleibt auf jeder Seite stehen. Belohnungen gehen ins Lager des gewählten Planeten. Passt eine nicht hinein, fragt das Spiel vorher, wohin damit.') +
-      sec('Energie', 'Jede Mine braucht Strom. Steht bei der Energie ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen. In der Gebäudeliste steht bei Minen und Kraftwerken hinter den Kosten ein Blitz: wie viel Energie die nächste Stufe braucht oder bringt, und daneben, wie die Energie danach steht. Was schon in der Bauschleife ist, zählt dabei mit. Rot heißt: Der Strom reicht dann nicht.') +
+      sec('Energie', 'Jede Mine braucht Strom. Steht bei der Energie ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen. In der Gebäudeliste steht bei Minen und Kraftwerken rechts neben der Stufe ein kleiner Blitz: wie viel Energie die nächste Stufe braucht oder bringt. Rot heißt: Der Strom reicht dann nicht; was schon in der Bauschleife ist, zählt dabei mit. Ein Tipp auf die Zeile zeigt bei den Kosten auch, wie die Energie danach steht.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
       sec('Forschung', 'Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager des gewählten Planeten, das Tempo bestimmt das Labor dort. Der Baum hat drei Äste: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet über dem Baum um.') +
       sec('Ausbau, Werft und Abwehr', 'In den Listen stehen je Zeile Stufe, Kosten und Dauer. Ein Tipp auf die Zeile öffnet die Einzelheiten: bei Gebäuden und Technologien, was die nächste Stufe bringt, bei Schiffen und Abwehranlagen das Modell mit allen Werten. Schiffe und Abwehr baust du gleich in der Liste: „+“ zählt ein Stück dazu, „max“ nimmt alles, was das Lager hergibt, darunter erscheinen Stückzahl, Summe und der Knopf zum Bauen. Die kleine Zahl am Bild ist dein Bestand. Abwehr bleibt am Boden und schützt nur ihren Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.') +

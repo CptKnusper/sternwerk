@@ -607,8 +607,18 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .dg-i .sub { color: var(--mute); font-size: 14.5px; line-height: 1.3; margin-top: 1px; }
 .dg-i .when { margin-top: 2px; white-space: normal; }
 
-/* ---------- Version 1.7.2: Energie einer Ausbaustufe bei den Kosten ---------- */
-/* Bedarf oder Gewinn als Marke wie die Rohstoffe, daneben die Bilanz danach. Bricht als Ganzes in die nächste Zeile; erst wenn auch das nicht reicht, in sich. */
+/* ---------- Version 1.7.2: Energie einer Ausbaustufe ---------- */
+/* Im Blatt des Gebäudes, bei den Kosten: Bedarf oder Gewinn als Marke wie die Rohstoffe, daneben die Bilanz danach. */
 .enx { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-variant-numeric: tabular-nums; }
 .enx .af { color: var(--mute); white-space: nowrap; }
 .enx .af.lack { color: var(--alarm); }
+/* In den Listen: nur die Zahl, klein und rechts in der Zeile mit dem Namen. So bleibt die Zeile so hoch wie ohne sie, und die Zahlen stehen untereinander.
+   Passt sie neben Name und Stufe nicht mehr in die Zeile, zeigt U.fitEnergy (ui-core.js) die zweite Stelle am Ende der Kosten (enlow): hinter dem roten
+   „reicht in …“, das meist ohnehin eine eigene Zeile hat; auf sehr schmalen Geräten hinter der Dauer, weil die dort schon umbricht. */
+.enr { margin-left: auto; font-weight: 400; font-size: 13.5px; color: var(--mute); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.enr .ic { width: 12px; height: 12px; margin-right: 2px; vertical-align: -1px; color: var(--en); }
+.enr.lack { color: var(--alarm); font-weight: 600; }
+.meta .enr { display: none; }
+.enlow > .ttl .enr { display: none; }
+.enlow > .meta .enr { display: inline; order: 9; }
+@media (max-width: 349px) { .enlow > .meta .enr { order: 0; } }

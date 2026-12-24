@@ -76,7 +76,7 @@ Seit Version 1.7.1:
 
 Seit Version 1.7.2:
 
-- Energie einer Ausbaustufe: In der Gebäudeliste und im Blatt eines Gebäudes steht bei den Kosten, wie viel Energie die nächste Stufe einer Mine braucht oder die eines Kraftwerks bringt, und daneben die Bilanz danach (`E.energyAfter`, gerechnet über `E.rates` wie der Ratgeber). Was in der Bauschleife steht, zählt als gebaut. Rot, wenn der Strom dann nicht reicht.
+- Energie einer Ausbaustufe: In der Gebäudeliste steht klein rechts neben Name und Stufe, wie viel Energie die nächste Stufe einer Mine braucht oder die eines Kraftwerks bringt (`E.energyAfter`, gerechnet über `E.rates` wie der Ratgeber). Rot, wenn der Strom dann nicht reicht; was in der Bauschleife steht, zählt als gebaut. Im Blatt des Gebäudes steht die Zahl bei den Kosten, mit der Bilanz danach. Passt sie in der Liste nicht mehr neben den Namen, zeigt `U.fitEnergy` sie am Ende der Kosten, damit die Zeile nicht höher wird.
 - Lange Abwesenheit: Während die Oberfläche nachholt, darf die Nachrichtenliste vorübergehend bis zu 1.000 Einträge halten (`s._hold`, `K.msgHold`), damit Routine nichts verdrängt, bevor der Schichtbericht sie bündelt. Danach wird auf 80 gekürzt (`E.trimMsgs`).
 
 ## Aufs iPhone bringen
