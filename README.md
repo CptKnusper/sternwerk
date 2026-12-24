@@ -74,6 +74,11 @@ Seit Version 1.7.1:
 - Nachrichtenliste: Kurzfassung in jeder Zeile; gesehen gilt als gelesen (`seen` neben `read`, vermerkt von `U.markSeen` vor dem Zeichnen); „Leeren“ löscht alles, was der Filter zeigt, mit „Rückgängig“.
 - Das Blatt „Während du weg warst“ zeigt gleich, was eingegangen ist. War beim Weggehen ein anderes Blatt offen, bleibt es stehen, und das Blatt zur Abwesenheit kommt beim Schließen.
 
+Seit Version 1.7.2:
+
+- Energie einer Ausbaustufe: In der Gebäudeliste und im Blatt eines Gebäudes steht bei den Kosten, wie viel Energie die nächste Stufe einer Mine braucht oder die eines Kraftwerks bringt, und daneben die Bilanz danach (`E.energyAfter`, gerechnet über `E.rates` wie der Ratgeber). Was in der Bauschleife steht, zählt als gebaut. Rot, wenn der Strom dann nicht reicht.
+- Lange Abwesenheit: Während die Oberfläche nachholt, darf die Nachrichtenliste vorübergehend bis zu 1.000 Einträge halten (`s._hold`, `K.msgHold`), damit Routine nichts verdrängt, bevor der Schichtbericht sie bündelt. Danach wird auf 80 gekürzt (`E.trimMsgs`).
+
 ## Aufs iPhone bringen
 
 1. Dieses Repository auf GitHub veröffentlichen und unter **Settings → Pages** als Quelle den Branch `main`, Ordner `/ (root)` wählen.

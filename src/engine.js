@@ -189,10 +189,15 @@
     const m = { id: s.nextId++, t: s.t, type: type, title: title, body: body || '', read: false };
     if (data) m.data = data;
     s.msgs.unshift(m);
-    if (s.msgs.length > K.msgMax) s.msgs.length = K.msgMax;
+    /* Die Liste fasst K.msgMax Nachrichten, die älteste fällt heraus. Holt die Oberfläche eine längere Abwesenheit nach (s._hold), darf sie
+       vorübergehend weit mehr halten: Sonst drängen nach ein paar Tagen achtzig Erzadern und Siege der Daueraufträge alles andere hinaus,
+       bevor der Schichtbericht sie zusammenfassen kann, und er zählte nur noch den Rest. Danach kürzt E.trimMsgs. */
+    const cap = s._hold ? K.msgHold : K.msgMax;
+    if (s.msgs.length > cap) s.msgs.length = cap;
     log(s, type, title, m);
     return m;
   }
+  E.trimMsgs = function (s) { if (s.msgs.length > K.msgMax) { s.msgs.length = K.msgMax; s._dirty = true; } };
   /* Flüchtiges Protokoll für die Oberfläche (Meldungen am Bildschirmrand, Blitze auf der Karte); wird nicht gespeichert */
   function log(s, type, text, m, extra) {
     const e = { type: type, text: text, t: s.t };

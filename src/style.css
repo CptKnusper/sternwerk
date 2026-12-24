@@ -606,3 +606,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .dg-i .ttl { font-weight: 600; }
 .dg-i .sub { color: var(--mute); font-size: 14.5px; line-height: 1.3; margin-top: 1px; }
 .dg-i .when { margin-top: 2px; white-space: normal; }
+
+/* ---------- Version 1.7.2: Energie einer Ausbaustufe bei den Kosten ---------- */
+/* Bedarf oder Gewinn als Marke wie die Rohstoffe, daneben die Bilanz danach. Bricht als Ganzes in die nächste Zeile; erst wenn auch das nicht reicht, in sich. */
+.enx { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-variant-numeric: tabular-nums; }
+.enx .af { color: var(--mute); white-space: nowrap; }
+.enx .af.lack { color: var(--alarm); }

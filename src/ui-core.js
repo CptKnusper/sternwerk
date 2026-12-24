@@ -496,8 +496,9 @@
     const S = U.S, now = Date.now(), away = now - S.t, wasAway = away > 3 * 60e3;
     const before = {}; for (const k of D.RES) before[k] = S.planets.reduce((a, p) => a + p.res[k], 0);
     const id0 = S.nextId, t0 = S.t;
-    E.advance(S, now);
-    if (wasAway) E.foldAway(S, id0, t0);
+    if (wasAway) S._hold = true;                    // die Liste darf solange mehr halten: Erst wird gebündelt, dann gekürzt (msg in engine.js)
+    try { E.advance(S, now); } finally { S._hold = false; }
+    if (wasAway) { E.foldAway(S, id0, t0); E.trimMsgs(S); }
     const log = flushLog(wasAway);
     if (wasAway && !S.intro) {
       const diff = {}; for (const k of D.RES) diff[k] = S.planets.reduce((a, p) => a + p.res[k], 0) - before[k];

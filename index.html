@@ -628,6 +628,12 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
 .dg-i .sub { color: var(--mute); font-size: 14.5px; line-height: 1.3; margin-top: 1px; }
 .dg-i .when { margin-top: 2px; white-space: normal; }
 
+/* ---------- Version 1.7.2: Energie einer Ausbaustufe bei den Kosten ---------- */
+/* Bedarf oder Gewinn als Marke wie die Rohstoffe, daneben die Bilanz danach. Bricht als Ganzes in die nächste Zeile; erst wenn auch das nicht reicht, in sich. */
+.enx { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-variant-numeric: tabular-nums; }
+.enx .af { color: var(--mute); white-space: nowrap; }
+.enx .af.lack { color: var(--alarm); }
+
 </style>
 </head>
 <body>
@@ -788,7 +794,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
   'use strict';
   const D = {};
 
-  D.VERSION = '1.7.1';
+  D.VERSION = '1.7.2';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -818,7 +824,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
     systems: 60, positions: 8, deepPos: 9, bossPos: 10, invPos: 11, homeSys: 6, homePos: 4,   // bossPos, invPos: Scheinplätze für Bossflotte und Schwarm der Invasion
-    msgMax: 80,
+    msgMax: 80, msgHold: 1000,                       // Nachrichten in der Liste; so viele darf sie halten, während eine Abwesenheit nachgeholt wird
     foldMin: 3                                                // ab so vielen Routine-Meldungen während einer Abwesenheit entsteht ein Schichtbericht
   };
 
@@ -1507,10 +1513,15 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const m = { id: s.nextId++, t: s.t, type: type, title: title, body: body || '', read: false };
     if (data) m.data = data;
     s.msgs.unshift(m);
-    if (s.msgs.length > K.msgMax) s.msgs.length = K.msgMax;
+    /* Die Liste fasst K.msgMax Nachrichten, die älteste fällt heraus. Holt die Oberfläche eine längere Abwesenheit nach (s._hold), darf sie
+       vorübergehend weit mehr halten: Sonst drängen nach ein paar Tagen achtzig Erzadern und Siege der Daueraufträge alles andere hinaus,
+       bevor der Schichtbericht sie zusammenfassen kann, und er zählte nur noch den Rest. Danach kürzt E.trimMsgs. */
+    const cap = s._hold ? K.msgHold : K.msgMax;
+    if (s.msgs.length > cap) s.msgs.length = cap;
     log(s, type, title, m);
     return m;
   }
+  E.trimMsgs = function (s) { if (s.msgs.length > K.msgMax) { s.msgs.length = K.msgMax; s._dirty = true; } };
   /* Flüchtiges Protokoll für die Oberfläche (Meldungen am Bildschirmrand, Blitze auf der Karte); wird nicht gespeichert */
   function log(s, type, text, m, extra) {
     const e = { type: type, text: text, t: s.t };
@@ -3718,6 +3729,21 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     return { one: one, pairs: pairs };
   }
   E.paybacks = (s, p) => advCalc(s, p).one;
+  /* Energie nach einem Ausbau, für die Anzeige bei den Kosten: wie viel die nächste Stufe braucht (delta < 0) oder bringt (delta > 0) und wie die
+     Bilanz des Planeten danach steht. Gerechnet wird wie beim Ratgeber über E.rates, also mit allem, was gerade gilt (Technik, Lage des Planeten,
+     Sonneneruption, Auslastung des Meilers). Solange nichts in der Bauschleife steht, ist „danach“ die Zahl aus der Kopfzeile plus delta.
+     Was schon in der Schleife steht, zählt als gebaut: Wer drei Minen einreiht, sieht bei der dritten, dass der Strom dafür nicht mehr reicht.
+     null für Gebäude, die mit Energie nichts zu tun haben. */
+  E.energyAfter = function (s, p, id) {
+    if (MINES.indexOf(id) < 0 && POWER.indexOf(id) < 0) return null;
+    const bld = {};
+    for (const b of D.BLD_ORDER) bld[b] = E.queuedLvl(p, b);
+    const rate = b => E.rates(s, Object.assign({}, p, { bld: b }), s.t), bal = r => r.enProd - r.enUse;
+    const r0 = rate(bld);
+    bld[id]++;
+    const r1 = rate(bld);
+    return { delta: bal(r1) - bal(r0), before: bal(r0), after: bal(r1), factor: r1.factor };
+  };
   E.advise = function (s, p) {
     const c = advCalc(s, p), all = c.one, r = E.rates(s, p, s.t);
     let best = null;
@@ -5114,8 +5140,9 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const S = U.S, now = Date.now(), away = now - S.t, wasAway = away > 3 * 60e3;
     const before = {}; for (const k of D.RES) before[k] = S.planets.reduce((a, p) => a + p.res[k], 0);
     const id0 = S.nextId, t0 = S.t;
-    E.advance(S, now);
-    if (wasAway) E.foldAway(S, id0, t0);
+    if (wasAway) S._hold = true;                    // die Liste darf solange mehr halten: Erst wird gebündelt, dann gekürzt (msg in engine.js)
+    try { E.advance(S, now); } finally { S._hold = false; }
+    if (wasAway) { E.foldAway(S, id0, t0); E.trimMsgs(S); }
     const log = flushLog(wasAway);
     if (wasAway && !S.intro) {
       const diff = {}; for (const k of D.RES) diff[k] = S.planets.reduce((a, p) => a + p.res[k], 0) - before[k];
@@ -6623,10 +6650,23 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     if (!queued) return lvl ? 'Stufe ' + lvl : none;
     return lvl ? 'Stufe ' + lvl + ', +' + queued + ' in Arbeit' : 'Stufe ' + queued + ' in Arbeit';
   }
+  /* Energie einer Ausbaustufe, bei den Kosten: was die nächste Stufe einer Mine braucht (−) oder die eines Kraftwerks bringt (+), und dahinter die
+     Bilanz des Planeten danach, samt allem, was schon in der Bauschleife steht. Rot, wenn der Strom dann nicht reicht: Dann laufen alle Minen langsamer.
+     Die Zahlen ändern sich nur, wenn etwas fertig wird oder eine Sonneneruption beginnt oder endet; sie laufen nicht mit. */
+  const signed = v => (v >= 0 ? '+' : '−') + num(Math.abs(v));
+  function energyTag(p, id) {
+    const o = E.energyAfter(U.S, p, id);
+    if (!o) return '';
+    const d = Math.round(o.delta), a = Math.round(o.before) + d;      // gerundet wie die Kopfzeile: Ihre Zahl plus die Marke ergibt genau „danach“, solange nichts in der Schleife steht
+    if (!d) return '';
+    return '<span class="enx"><span class="c c-en' + (d < 0 && a < 0 ? ' lack' : '') + '">' + ic('en') + '<span class="vh">Energie </span>' + signed(d) + '</span>' +
+      '<span class="af' + (a < 0 ? ' lack' : '') + '"><span class="vh">, </span>danach ' + signed(a) + (a < 0 ? '<span class="vh">, der Strom reicht dann nicht</span>' : '') + '</span></span>';
+  }
+  U.energyTag = energyTag;
   /* Zeile in den Listen: links Symbol, Name mit Stufe, darunter Kosten und Dauer (ein Tipp öffnet die Details), rechts der Knopf */
   /* pid: Zeile für einen anderen als den gewählten Planeten (Blatt im Leitstand). Der Knopf baut dann dort, die Zeile selbst öffnet nichts. */
   function upRow(k, id, name, lv, i, p, act, label, sub, inPlan, pid) {
-    const body = i.locked ? lockLine(i.miss) : (sub ? '<span class="sub">' + sub + '</span>' : '') + '<span class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + whyNot(i, pid) + '</span>';
+    const body = i.locked ? lockLine(i.miss) : (sub ? '<span class="sub">' + sub + '</span>' : '') + '<span class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + (k === 'bld' ? energyTag(p, id) : '') + whyNot(i, pid) + '</span>';
     const left = '<span class="ico">' + ic(id) + '</span><span class="grow"><span class="ttl">' + name + ' <span class="lv">' + lv + '</span></span>' + body + '</span>';
     return '<div class="row cmp' + (i.locked ? ' locked' : '') + '">' + (pid ? '<div class="rowb">' + left + '</div>' : '<button class="rowb" data-a="info" data-k="' + k + '" data-id="' + id + '">' + left + '</button>') +
       (i.locked ? (inPlan || pid ? '' : planBtn(k, id)) : '<button class="btn sm" data-a="' + act + '" data-id="' + id + '"' + (pid ? ' data-pid="' + pid + '"' : '') + (i.err ? ' disabled' : '') + '>' + label + '</button>') + '</div>';
@@ -7077,7 +7117,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
     const sec = U.helpSec;
     return sec('So läuft das Werk', 'Minen fördern Erz, Silikat und Helium-3, auch wenn die App zu ist. Ist ein Lager voll, steht die Förderung für diesen Rohstoff. Vor längeren Pausen lohnt sich ein größeres Lager.') +
       sec('Kopfzeile', 'Oben links steht der gewählte Planet, ein Tipp wechselt ihn. Daneben siehst du, was dort gerade gebaut, im Labor erforscht und in der Werft gefertigt wird, jeweils mit Restzeit und Fortschritt; ein Tipp führt zur Schleife. Darunter stehen Erz, Silikat, Helium-3, Energie und Relikte, bei den Rohstoffen mit der Förderung je Stunde. Ein Tipp auf einen Vorrat zeigt Förderung, Lagergröße und wann das Lager voll ist. Die Kopfzeile bleibt auf jeder Seite stehen. Belohnungen gehen ins Lager des gewählten Planeten. Passt eine nicht hinein, fragt das Spiel vorher, wohin damit.') +
-      sec('Energie', 'Jede Mine braucht Strom. Steht bei der Energie ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen.') +
+      sec('Energie', 'Jede Mine braucht Strom. Steht bei der Energie ein Minus, laufen alle Minen nur noch anteilig. Solarfelder liefern nah an der Sonne mehr, He-3-Sammler auf kalten Außenplätzen. In der Gebäudeliste steht bei Minen und Kraftwerken hinter den Kosten ein Blitz: wie viel Energie die nächste Stufe braucht oder bringt, und daneben, wie die Energie danach steht. Was schon in der Bauschleife ist, zählt dabei mit. Rot heißt: Der Strom reicht dann nicht.') +
       sec('Werksansicht', 'Auf der Basis-Seite siehst du dein Werk von der Oberfläche aus. Wisch seitlich durch die Anlage. Jedes Gebäude wächst mit seiner Stufe, Lager zeigen ihren Füllstand, Baustellen tragen ein Gerüst. Antippen öffnet das Gebäude zum Ausbauen.') +
       sec('Forschung', 'Forschung gilt für alle Planeten. Bezahlt wird aus dem Lager des gewählten Planeten, das Tempo bestimmt das Labor dort. Der Baum hat drei Äste: Wirtschaft, Raumfahrt und Kampf. Linien zeigen, was worauf aufbaut. Durchgezogen heißt erfüllt, gestrichelt fehlt noch etwas. Eine gelb umrandete Technologie kannst du sofort erforschen. Wer lieber eine Liste hat, schaltet über dem Baum um.') +
       sec('Ausbau, Werft und Abwehr', 'In den Listen stehen je Zeile Stufe, Kosten und Dauer. Ein Tipp auf die Zeile öffnet die Einzelheiten: bei Gebäuden und Technologien, was die nächste Stufe bringt, bei Schiffen und Abwehranlagen das Modell mit allen Werten. Schiffe und Abwehr baust du gleich in der Liste: „+“ zählt ein Stück dazu, „max“ nimmt alles, was das Lager hergibt, darunter erscheinen Stückzahl, Summe und der Knopf zum Bauen. Die kleine Zahl am Bild ist dein Bestand. Abwehr bleibt am Boden und schützt nur ihren Planeten. Nach einem Kampf werden etwa 70 % der zerstörten Anlagen von selbst repariert.') +
@@ -7285,7 +7325,7 @@ textarea { width: 100%; min-height: 96px; font: 13px/1.3 ui-monospace, Menlo, mo
         rows += '<tr' + (l === lvl ? ' class="me"' : '') + '><td>Stufe ' + l + '</td><td>' + eff + '</td><td>' + U.short(c[0] + c[1] + c[2]) + '</td></tr>';
       }
       const i = E.buildInfo(S, p, id), queued = i.lvl - 1 - lvl, pay = i.locked ? null : E.paybacks(S, p)[id];
-      const foot = i.locked ? planFoot('bld', id) : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span></div>' +
+      const foot = i.locked ? planFoot('bld', id) : '<div class="meta">' + U.cost(i.cost, p) + '<span class="t">' + ic('uhr') + U.dur(i.time) + '</span>' + U.energyTag(p, id) + '</div>' +
         (i.err === 'Rohstoffe fehlen' ? '<div class="eta" data-eta="' + i.cost.join(',') + '"></div>' : i.err ? '<div class="eta">' + i.err + '</div>' : '') +
         '<button class="btn wide" data-a="build" data-id="' + id + '"' + (i.err ? ' disabled' : '') + '>' + (lvl || queued ? 'Ausbauen auf Stufe ' + i.lvl : 'Bauen') + '</button>';
       return { title: def.name, body: '<p>' + def.desc + '</p><p>' + (lvl ? 'Aktuell Stufe ' + lvl : 'Noch nicht gebaut') + (queued ? ', ' + (queued === 1 ? 'eine Stufe' : queued + ' Stufen') + ' in der Bauschleife' : '') + '. ' +

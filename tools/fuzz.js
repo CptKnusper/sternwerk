@@ -58,6 +58,12 @@ const acts = {
     if (r.n && (s.msgs.length !== n0 - r.n + 1 || s.msgs[0] !== r.digest || r.digest.data.items.reduce((a, i) => a + i.n, 0) !== r.n)) throw new Error('Schichtbericht zählt falsch: ' + r.n + ' / ' + n0 + ' → ' + s.msgs.length);
     for (let i = 1; i < s.msgs.length; i++) if (s.msgs[i].id >= s.msgs[i - 1].id) throw new Error('Nachrichten nicht mehr nach Nummer geordnet bei ' + i);
     if (!(E.unread(s) >= 0 && E.unread(s) <= s.msgs.length)) throw new Error('unread'); return { ok: true }; },
+  energy: () => { const p = pick(s.planets), r = E.rates(s, p, s.t);                                                                         // Energie nach dem Ausbau, für jedes Gebäude
+    for (const id of D.BLD_ORDER) { const o = E.energyAfter(s, p, id), en = ['erzmine', 'silmine', 'he3', 'solar', 'fusion'].indexOf(id) >= 0;
+      if (!en) { if (o !== null) throw new Error('Energie für ' + id); continue; }
+      if (!o || ![o.delta, o.before, o.after, o.factor].every(Number.isFinite) || Math.abs(o.before + o.delta - o.after) > 1e-6 || o.factor < 0 || o.factor > 1 || (o.after < -1e-9) !== (o.factor < 1 - 1e-12)) throw new Error('Energie nach dem Ausbau, ' + id + ': ' + JSON.stringify(o));
+      if (!p.bq.length && Math.abs(o.before - (r.enProd - r.enUse)) > 1e-6) throw new Error('ohne Bauschleife muss „vorher“ die Bilanz von jetzt sein: ' + id); }
+    return { ok: true }; },
   gift: () => { const p = pick(s.planets); p.res.erz += 2e5; p.res.sil += 2e5; p.res.he3 += 1e5; s.relikte += 3; return { ok: true }; },       // damit das Spiel vorankommt
 };
 const names = Object.keys(acts);

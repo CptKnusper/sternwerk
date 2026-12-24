@@ -750,6 +750,21 @@
     return { one: one, pairs: pairs };
   }
   E.paybacks = (s, p) => advCalc(s, p).one;
+  /* Energie nach einem Ausbau, für die Anzeige bei den Kosten: wie viel die nächste Stufe braucht (delta < 0) oder bringt (delta > 0) und wie die
+     Bilanz des Planeten danach steht. Gerechnet wird wie beim Ratgeber über E.rates, also mit allem, was gerade gilt (Technik, Lage des Planeten,
+     Sonneneruption, Auslastung des Meilers). Solange nichts in der Bauschleife steht, ist „danach“ die Zahl aus der Kopfzeile plus delta.
+     Was schon in der Schleife steht, zählt als gebaut: Wer drei Minen einreiht, sieht bei der dritten, dass der Strom dafür nicht mehr reicht.
+     null für Gebäude, die mit Energie nichts zu tun haben. */
+  E.energyAfter = function (s, p, id) {
+    if (MINES.indexOf(id) < 0 && POWER.indexOf(id) < 0) return null;
+    const bld = {};
+    for (const b of D.BLD_ORDER) bld[b] = E.queuedLvl(p, b);
+    const rate = b => E.rates(s, Object.assign({}, p, { bld: b }), s.t), bal = r => r.enProd - r.enUse;
+    const r0 = rate(bld);
+    bld[id]++;
+    const r1 = rate(bld);
+    return { delta: bal(r1) - bal(r0), before: bal(r0), after: bal(r1), factor: r1.factor };
+  };
   E.advise = function (s, p) {
     const c = advCalc(s, p), all = c.one, r = E.rates(s, p, s.t);
     let best = null;

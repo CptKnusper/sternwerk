@@ -1485,4 +1485,63 @@ test('Schichtbericht im Spiel: Die Siege eines Dauerauftrags stehen zusammengez�
   assert(s.msgs.indexOf(hand) >= 0 && !s.msgs.some(m => m.data && m.data.order), 'der Bericht von Hand steht noch einzeln da');
 });
 
+test('Energie nach dem Ausbau: Bedarf der Minen, Gewinn der Kraftwerke, Bilanz danach samt Bauschleife', () => {
+  const s = E.newGame(T0, 7), p = rich(s, 1e9), near = (x, y, m) => assert(Math.abs(x - y) < 1e-6, (m || 'Zahl') + ': ' + x + ' statt ' + y);
+  Object.assign(p.bld, { erzmine: 19, silmine: 16, he3: 15, solar: 18, fusion: 7 }); s.tech.energie = 10; s.boosts = [];
+  const bal = () => { const r = E.rates(s, p, s.t); return r.enProd - r.enUse; };
+  const use = (id, l) => E.bldEffect(s, p, id, l).use, en = (id, l) => E.bldEffect(s, p, id, l).en;
+  for (const id of D.BLD_ORDER) if (MINES.indexOf(id) < 0 && POWER.indexOf(id) < 0) assert.strictEqual(E.energyAfter(s, p, id), null, id + ' hat mit Energie nichts zu tun');
+  /* nichts in der Schleife: „danach“ ist die Zahl der Kopfzeile plus das, was die Stufe braucht oder bringt */
+  for (const id of MINES) {
+    const l = p.bld[id], o = E.energyAfter(s, p, id);
+    near(o.delta, -(use(id, l + 1) - use(id, l)), id + ' braucht'); near(o.before, bal()); near(o.after, bal() + o.delta, id + ' danach');
+    assert.strictEqual(o.factor < 1, o.after < 0, 'unter null laufen die Minen langsamer');
+    assert.strictEqual(E.paybacks(s, p)[id].dry, o.factor < 1, 'der Ratgeber sieht denselben Strommangel: ' + id);
+  }
+  for (const id of POWER) { const l = p.bld[id], o = E.energyAfter(s, p, id); near(o.delta, en(id, l + 1) - en(id, l), id + ' bringt'); assert(o.delta > 0 && o.factor === 1 && o.after > o.before); }
+  /* der Stand vom Bildschirmfoto: Der Überschuss reicht für das Silikatwerk, für Erzmine und He-3-Sammler nicht */
+  const b0 = bal(); assert(b0 > 100 && b0 < 250, 'kleiner Überschuss: ' + b0);
+  assert(E.energyAfter(s, p, 'silmine').after > 0 && E.energyAfter(s, p, 'erzmine').after < 0 && E.energyAfter(s, p, 'he3').after < 0);
+  /* was in der Bauschleife steht, zählt als gebaut */
+  const dSil = E.energyAfter(s, p, 'silmine').delta;
+  assert(E.build(s, p, 'silmine').ok); near(bal(), b0, 'noch nicht fertig: Die Kopfzeile bleibt');
+  let o = E.energyAfter(s, p, 'erzmine'); near(o.before, b0 + dSil, 'die eingereihte Stufe ist mitgerechnet'); near(o.after, b0 + dSil + o.delta);
+  o = E.energyAfter(s, p, 'silmine'); near(o.delta, -(use('silmine', 18) - use('silmine', 17)), 'für das Silikatwerk geht es jetzt um die übernächste Stufe'); assert(o.after < 0, 'und für die reicht es nicht mehr');
+  E.advance(s, s.t + 3 * HOUR); assert(p.bld.silmine === 17 && !p.bq.length);
+  near(bal(), b0 + dSil, 'fertig gebaut: Jetzt steht es in der Kopfzeile'); near(E.energyAfter(s, p, 'erzmine').before, bal());
+  /* eine Sonneneruption zählt mit, solange sie läuft: Die Rechnung passt weiter zur Kopfzeile */
+  const calm = E.energyAfter(s, p, 'solar').delta;
+  s.boosts.push({ key: 'solar', mult: 1.4, until: s.t + 30 * MIN });
+  o = E.energyAfter(s, p, 'solar'); near(o.delta, calm * 1.4, 'Solarfeld während der Eruption'); near(o.before, bal()); near(o.after, bal() + o.delta);
+  s.t += 31 * MIN; near(E.energyAfter(s, p, 'solar').delta, calm, 'und danach wieder wie zuvor');
+  /* ganz am Anfang: ohne Solarfeld reicht der Strom für keine Mine, das Solarfeld bringt welchen */
+  const n = E.newGame(T0, 3), np = n.planets[0];
+  assert(E.energyAfter(n, np, 'erzmine').after < 0 && E.energyAfter(n, np, 'solar').delta > 0);
+});
+
+test('Lange Abwesenheit: Beim Nachholen drängt die Routine nichts aus der Liste, der Schichtbericht zählt alles, danach wird gekürzt', () => {
+  const mk = () => { const s = E.newGame(T0, 31); rich(s, 1e7); s.timers.event = s.t + 10 * MIN;
+    for (let i = 0; i < 5; i++) I.msg(s, 'kampf', 'Merker ' + i + ': Kampfbericht vom Vorabend', 'x', { kind: 'battle' }).read = true; return s; };
+  const marker = s => s.msgs.filter(m => /^Merker/.test(m.title)).length;
+  /* Kontrolle, wie es ohne das Halten wäre: Nach sechs Tagen haben die Ereignisse die Berichte vom Vorabend verdrängt */
+  const a = mk(); E.advance(a, a.t + 6 * 24 * HOUR);
+  assert(a.msgs.length === K.msgMax && marker(a) === 0, 'Kontrolle: ohne Halten sind die alten Berichte weg (' + a.msgs.length + ', ' + marker(a) + ')');
+  /* so holt die Oberfläche nach (U.catchUp): halten, bündeln, kürzen */
+  const s = mk(), id0 = s.nextId, t0 = s.t;
+  s._hold = true; E.advance(s, s.t + 6 * 24 * HOUR); s._hold = false;
+  const made = s.msgs.filter(m => m.id >= id0), rout = made.filter(m => m.type === 'ereignis' && !m.data).length;
+  assert(made.length > K.msgMax && s.msgs.length === made.length + 6, 'alles aus sechs Tagen steht noch da, davor die fünf Berichte und der Willkommensgruß: ' + made.length + ' / ' + s.msgs.length);
+  const r = E.foldAway(s, id0, t0); E.trimMsgs(s);
+  assert(r.n >= rout - 1 && r.n > K.msgMax, 'der Schichtbericht zählt alle Ereignisse der sechs Tage, nicht nur die letzten achtzig: ' + r.n + ' von ' + rout);
+  assert.strictEqual(r.digest.data.items.reduce((x, i) => x + i.n, 0), r.n);
+  assert(s.msgs.length <= K.msgMax && marker(s) === 5, 'die Berichte vom Vorabend sind noch da: ' + marker(s) + ' in ' + s.msgs.length);
+  assert(s.msgs[0] === r.digest && s.msgs.every((m, i) => !i || m.id < s.msgs[i - 1].id), 'der Bericht steht oben, die Reihenfolge stimmt');
+  assert.strictEqual(JSON.parse(E.serialize(s))._hold, undefined, 'das Halten wird nicht gespeichert');
+  /* auch beim Halten gibt es eine Grenze, und das Kürzen danach lässt die neuesten stehen */
+  const b = mk(); b._hold = true; for (let i = 0; i < K.msgHold + 50; i++) I.msg(b, 'system', 'Nr. ' + i, 'x'); b._hold = false;
+  assert.strictEqual(b.msgs.length, K.msgHold); E.trimMsgs(b);
+  assert(b.msgs.length === K.msgMax && b.msgs[0].title === 'Nr. ' + (K.msgHold + 49) && b._dirty, 'gekürzt auf ' + b.msgs.length);
+  I.msg(b, 'system', 'danach', 'x'); assert.strictEqual(b.msgs.length, K.msgMax, 'ohne Halten gilt wieder die gewöhnliche Grenze');
+});
+
 console.log('\n' + passed + ' Tests bestanden' + (process.exitCode ? ', es gab Fehler' : ''));

@@ -8,7 +8,7 @@
   'use strict';
   const D = {};
 
-  D.VERSION = '1.7.1';
+  D.VERSION = '1.7.2';
   D.SAVE_VERSION = 1;
 
   D.RES = ['erz', 'sil', 'he3'];
@@ -38,7 +38,7 @@
     resValue: { erz: 1, sil: 1.6, he3: 3.2 },
     npcResRegenH: 10, npcUnitRegenH: 10,
     systems: 60, positions: 8, deepPos: 9, bossPos: 10, invPos: 11, homeSys: 6, homePos: 4,   // bossPos, invPos: Scheinplätze für Bossflotte und Schwarm der Invasion
-    msgMax: 80,
+    msgMax: 80, msgHold: 1000,                       // Nachrichten in der Liste; so viele darf sie halten, während eine Abwesenheit nachgeholt wird
     foldMin: 3                                                // ab so vielen Routine-Meldungen während einer Abwesenheit entsteht ein Schichtbericht
   };
 
